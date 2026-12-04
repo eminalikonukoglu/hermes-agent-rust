@@ -8,9 +8,28 @@ description = "Web tool'ları: arama, fetch ve crawl; egress politikası hermes-
 [dependencies]
 hermes-core = { workspace = true }
 hermes-tools = { workspace = true }
-hermes-security = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
+
+# reqwest crate-local pini (0.12): workspace tablosunda yok; root Cargo.toml'a
+# dokunulmaz. `default-features = false` — gzip/zlib gibi C-bağımlı özellikleri
+# devre dışı bırakır (windows-gnu derleme sorunsuzluğu); `rustls-tls` native-tls
+# yerine rustls kullanır (hermes-provider-compatible crate'indeki aynı profil:
+# native-tls schannel/openssl zinciri GNU ortamında ek sistem kitaplığı ister,
+# rustls saf Rust'tır). `charset`/`http2`/`stream` bu crate'in ihtiyacını aşar;
+# yalnızca `json` + `rustls-tls` tutuldu (gerekçe: minimum bağımlılık grafiği).
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[dev-dependencies]
+# wiremock 0.6: offline test sunucusu (gerçek ağa bağlanma yasağı). Sürüm
+# workspace Cargo.lock'unda zaten çözümlü (hermes-provider-compatible), aynı
+# hattı paylaşır.
+wiremock = "0.6"
 
 [lints]
 workspace = true

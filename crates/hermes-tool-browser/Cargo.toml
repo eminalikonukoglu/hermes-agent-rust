@@ -8,9 +8,28 @@ description = "CDP tabanlı browser tool'ları: gezinme, tıklama, çıkarma, ek
 [dependencies]
 hermes-core = { workspace = true }
 hermes-tools = { workspace = true }
-hermes-security = { workspace = true }
-tokio = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+futures-util = "0.3"
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["net", "io-util", "process"] }
+tokio-util = { workspace = true }
 tracing = { workspace = true }
+
+# tokio-tungstenite crate-local pini (0.26): workspace tablosunda yok; root
+# Cargo.toml'a dokunulmaz. `default-features = false` — TLS özelliklerini
+# (rustls/native-tls + webpki-roots) devre dışı bırakır: CDP bağlantısı her
+# zaman yerel loopback ws:// adresine yapılır (docs/10 §10: "CDP her zaman
+# localhost TCP"), TLS istemcisi gereksizdir ve windows-gnu derleme
+# sorunsuzluğu korunur. `connect` + `handshake`: istemci bağlanışı ve
+# testlerdeki fake CDP sunucusunun accept yolu için.
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }
+
+# reqwest crate-local pini (0.12): /json hedef keşfi HTTP GET istekleri için.
+# `default-features = false` + `rustls-tls`: native-tls yerine rustls —
+# windows-gnu derleme sorunsuzluğu (hermes-provider-compatible profili).
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 
 [lints]
 workspace = true
