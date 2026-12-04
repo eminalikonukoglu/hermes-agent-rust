@@ -13,7 +13,7 @@
 //!   dashboard/tarayıcı hedefi olan uç noktaların ham veri kaynağıdır.
 //!
 //! Anlamsal not: histogram'ın `count`/`sum` alanları *tüm* gözlem ömrünü sayar;
-//! p50/p95/p99 ise yalnız ring buffer'daki son [`RING_CAPACITY`] gözlem
+//! p50/p95/p99 ise yalnız ring buffer'daki son `RING_CAPACITY` gözlem
 //! penceresinden hesaplanır (uzun ömürlü süreçlerde eski dağılımı unutmak
 //! istenir).
 
