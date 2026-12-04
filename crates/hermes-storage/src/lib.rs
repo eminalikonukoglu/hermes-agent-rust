@@ -22,20 +22,19 @@
 //! # hermes-core sözleşmesi
 //!
 //! `hermes_core::Message` serde türevlidir; alanları (`id`, `role`,
-//! `content: Vec<ContentBlock>`, `tool_calls: Vec<ToolCall>`,
-//! `tool_call_id`) bu crate'te **sütun projeksiyonları** olarak saklanır:
+//! `content: Vec<ContentBlock>`, `tool_calls`, `tool_call_id`) bu crate'te
+//! **sütun projeksiyonları** olarak saklanır:
 //!
 //! | Message alanı | Kolon |
 //! |---|---|
-//! | `role` | `messages.role` (serde metni) |
+//! | `role` | `messages.role` (serde metni: `"user"`, `"assistant"`, …) |
 //! | `content` | `messages.content` (JSON) |
-//! | `tool_calls` | `messages.tool_calls` (JSON, boşsa NULL) |
+//! | `tool_calls` | `messages.tool_calls` (JSON, `None` ise NULL) |
 //! | `tool_call_id` | `messages.tool_call_id` |
 //!
-//! `Message.id` kalıcı kimlik değildir; transcript kimliği `seq`'dir. Bir
-//! satırı geri `Message`'a çevirmek tüketici işidir (`serde_json::from_value`
-//! ve seq'ten kimlik üretimi) — sözleşme kesinleşince bu köprü ortak bir
-//! yardımcıya taşınabilir.
+//! `Message.id` kalıcı kimlik değildir; transcript kimliği `seq`'dir.
+//! Köprüler: `MessageInput::from(&Message)` ile yazma, `Message::try_from(&
+//! StoredMessage)` ile geri okuma (`repo_sessions` modülünde).
 //!
 //! # Kullanım
 //!

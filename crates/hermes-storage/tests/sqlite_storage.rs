@@ -20,16 +20,75 @@ fn file_storage(dir: &TempDir, name: &str) -> Storage {
 }
 
 /// Sözleşme biçiminde örnek mesaj girdisi üretir (hermes_core::Message
-/// alan adlarıyla aynı serde şekli).
+/// alan adlarıyla aynı serde şekli; ToolCall.arguments JSON *metnidir*).
 fn sample_message(role: &str, text: &str, tool_call_id: Option<&str>) -> MessageInput {
     let mut message = MessageInput::new(role, json!([{ "type": "text", "text": text }]));
     if let Some(call_id) = tool_call_id {
         message.tool_calls = Some(json!([
-            { "id": call_id, "name": "read_file", "arguments": { "path": "src/lib.rs" } }
+            { "id": call_id, "name": "read_file", "arguments": "{\"path\":\"src/lib.rs\"}" }
         ]));
         message.tool_call_id = Some(call_id.to_owned());
     }
     message
+}
+
+/// Gerçek `hermes_core::Message` köprüsünün (From/TryFrom) çalıştığını
+/// kanıtlayan round-trip testi.
+#[tokio::test]
+async fn core_message_round_trip_via_bridge() {
+    use hermes_core::{Message, Role, ToolCall};
+
+    let dir = TempDir::new().unwrap();
+    let storage = file_storage(&dir, "core.db");
+    let sessions = storage.sessions();
+
+    sessions
+        .create_session("sess-core", &json!({}))
+        .await
+        .unwrap();
+
+    // 1) assistant(tool_calls) mesajı
+    let issued = Message::assistant_tool_calls(vec![ToolCall::new(
+        "call-1",
+        "read_file",
+        r#"{"path":"a.txt"}"#,
+    )]);
+    let seq = sessions
+        .append_message("sess-core", &MessageInput::from(&issued))
+        .await
+        .unwrap();
+    assert_eq!(seq, 1);
+
+    // 2) tool-result mesajı (persist-before-execute diziliminin ikinci yarısı)
+    let answered = Message::tool_result("call-1", "file content");
+    sessions
+        .append_message("sess-core", &MessageInput::from(&answered))
+        .await
+        .unwrap();
+
+    let stored = sessions.load_messages("sess-core", 0).await.unwrap();
+    assert_eq!(stored.len(), 2);
+
+    // Kolon projeksiyonları serde karşılıklarıyla dolu.
+    assert_eq!(stored[0].role, "assistant");
+    assert_eq!(stored[1].role, "tool");
+    assert!(stored[0].tool_calls.is_some());
+    assert_eq!(stored[1].tool_call_id.as_deref(), Some("call-1"));
+
+    // Geri okuma: Message::try_from(&StoredMessage)
+    let back_issued = Message::try_from(&stored[0]).unwrap();
+    assert_eq!(back_issued.role, Role::Assistant);
+    assert_eq!(back_issued.tool_calls().unwrap()[0].name, "read_file");
+    assert!(back_issued.content.is_empty());
+
+    let back_answered = Message::try_from(&stored[1]).unwrap();
+    assert_eq!(back_answered.role, Role::Tool);
+    assert_eq!(back_answered.tool_call_id.as_deref(), Some("call-1"));
+    assert_eq!(back_answered.text(), "file content");
+
+    // Atanan MessageId depoda kalıcı kimlik değildir (seq'dir): geri okumada
+    // None gelir — bilinçli V1 kararı.
+    assert!(back_issued.id.is_none());
 }
 
 fn text_of(message: &StoredMessage) -> String {

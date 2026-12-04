@@ -16,6 +16,7 @@
 //! kullanıldığı için ayrıca saklanmaz (bkz. crate seviyesi belge).
 
 use async_trait::async_trait;
+use hermes_core::{ContentBlock, Message, Role, ToolCall};
 use rusqlite::params;
 use serde_json::Value;
 
@@ -304,4 +305,52 @@ fn foreign_key_to_not_found(err: rusqlite::Error, session_id: &str) -> StorageEr
         return StorageError::NotFound(format!("session: {session_id}"));
     }
     StorageError::Sqlite(err)
+}
+
+// ---------------------------------------------------------------------------
+// hermes-core köprüsü — docs/06 §4 "L2 Episodic, ham madde = session store"
+// hizalaması: agent loop `hermes_core::Message` ile konuşur, depolama
+// projeksiyonlarla saklar. Serde yapısal uyum sayesinde kayıp alan yok;
+// `name` gibi ilan dışı alanlar content kolonunun JSON'unda kalır.
+// ---------------------------------------------------------------------------
+
+/// `hermes_core::Message` → depolama girdisi (rol/icerik/tool projeksiyonları).
+impl From<&Message> for MessageInput {
+    fn from(message: &Message) -> Self {
+        Self {
+            role: message.role.as_str().to_owned(),
+            content: serde_json::to_value(&message.content).unwrap_or(Value::Null),
+            tool_calls: message
+                .tool_calls
+                .as_ref()
+                .map(|calls| serde_json::to_value(calls).unwrap_or(Value::Null)),
+            tool_call_id: message.tool_call_id.clone(),
+        }
+    }
+}
+
+/// Depolama satırı → `hermes_core::Message`.
+///
+/// `Message.id` depolanmadığı için (kalıcı kimlik `seq`'dir) geri yüklemede
+/// `None` gelir; `name` alanı bu bakışta da `None`'dur (ilgilenen katman
+/// transcript JSON'undan geri okuyabilir — bkz. crate belgesi).
+impl TryFrom<&StoredMessage> for Message {
+    type Error = serde_json::Error;
+
+    fn try_from(stored: &StoredMessage) -> Result<Self, Self::Error> {
+        let role: Role = serde_json::from_value(Value::String(stored.role.clone()))?;
+        let content: Vec<ContentBlock> = serde_json::from_value(stored.content.clone())?;
+        let tool_calls: Option<Vec<ToolCall>> = match &stored.tool_calls {
+            Some(calls) => Some(serde_json::from_value(calls.clone())?),
+            None => None,
+        };
+        Ok(Self {
+            id: None,
+            role,
+            content,
+            tool_calls,
+            tool_call_id: stored.tool_call_id.clone(),
+            name: None,
+        })
+    }
 }
