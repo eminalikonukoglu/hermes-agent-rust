@@ -688,11 +688,14 @@ dependencies = [
 name = "hermes-memory"
 version = "0.1.0"
 dependencies = [
- "hermes-core",
- "hermes-storage",
+ "async-trait",
+ "rusqlite",
  "serde",
+ "serde_json",
+ "thiserror",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

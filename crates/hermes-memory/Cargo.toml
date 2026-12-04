@@ -6,11 +6,30 @@ license.workspace = true
 description = "Beş katmanlı memory engine (L1-L5): hibrit retrieval, decay, provenance ve onaylı güncelleme."
 
 [dependencies]
-hermes-core = { workspace = true }
-hermes-storage = { workspace = true }
-tokio = { workspace = true }
+# Trait'lerde async fn (docs/06 port deseni; dyn-compatible).
+async-trait = { workspace = true }
+# SQLite sürücüsü — crate-local pin (hermes-skills deseni), gerekçe:
+# 1) `bundled`: bu makinede sistem sqlite3 kütüphanesi yok; GNU toolchain ile
+#    offline derleme için amalgamation kaynak kodu bizimle derlenir
+#    (hermes-storage'ın aynı pin'i ile tek SQLite derlemesi paylaşılır).
+# 2) FTS5: libsqlite3-sys 0.40'ın bundled derlemesi SQLITE_ENABLE_FTS5
+#    bayrağını varsayılan içerir (build.rs); ek feature gerekmez. rusqlite
+#    0.43'te `fts5` adlı feature bulunmaz (sanal-tablo API binding'i kaldırılmış
+#    olabilir) — biz düz SQL (`CREATE VIRTUAL TABLE ... USING fts5`,
+#    `bm25()`) kullandığımızdan yeterlidir.
+# 3) Sürüm 0.43, hermes-storage'ın rusqlite sürümüyle kasıtlı aynıdır:
+#    libsqlite3-sys 0.40 ortak çıkarım ile çift C derlemesi önlenir. Workspace
+#    tablosuna taşıma ayrı PR konusudur; kök Cargo.toml'a dokunulmaz.
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
 tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+# Kayıt serde round-trip testleri.
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
