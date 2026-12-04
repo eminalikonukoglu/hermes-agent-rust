@@ -1,1 +1,43 @@
-//! Learning loop: sonuç değerlendirme, tekrarlanabilir desen tespiti ve onaylı skill taslağı üretimi.
+//! Learning loop iskeleti (docs/08-skills-learning.md §5 pipeline'ının
+//! deterministik katmanları; Phase 2–3): görev sonrası outcome değerlendirme,
+//! tekrar sinyali tespiti, skill taslağı üretimi, doğrulama, onay kapısı ve
+//! sürüm depositini kullanan iyileştirme döngüsü.
+//!
+//! Pipeline ile modül eşlemesi:
+//!
+//! - [`outcome`] — TASK COMPLETED çıktısı [`OutcomeRecord`].
+//! - [`evaluator`] — OUTCOME EVALUATION + REUSABLE PATTERN DETECTED
+//!   ([`OutcomeEvaluator`] trait'i; kural tabanlı varsayılan).
+//! - [`draft`] — SKILL DRAFT ([`SkillDraftGenerator`]; frontmatter alanları
+//!   `hermes-skills` manifest şemasıyla birebir).
+//! - [`validation`] — VALIDATION dry-run ([`ValidationStage`]; Pass/Fail raporu).
+//! - [`approval`] — USER/POLICY APPROVAL ([`ApprovalGate`]; varsayılan
+//!   `RequireApproval`: onaysız taslak registry'ye girmez) + SKILL REGISTRY
+//!   yazma çağrısı ([`SkillRegistryWrite`] → `hermes-skills::ContentStore`).
+//! - [`improve`] — mevcut skill için patch önerisi ve geri alınabilir sürüm
+//!   geçişi ([`ImprovementLoop`]; registry versiyonlaması üzerinden).
+//!
+//! LLM'e dayalı aşamalar (review fork, sınıflandırma) bu crate'te değildir;
+//! docs/08 §5 tablosundaki "deterministik" sahiplik burada koda çevrilir.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+pub mod approval;
+pub mod draft;
+pub mod error;
+pub mod evaluator;
+pub mod improve;
+pub mod outcome;
+pub mod validation;
+
+pub use approval::{
+    ApprovalAction, ApprovalEvent, ApprovalGate, ApprovalPolicy, GateSubmission, InstalledSkill,
+    PendingDraft, SkillRegistryWrite,
+};
+pub use draft::{SkillDraft, SkillDraftGenerator, SkillTestCase, TestCaseKind};
+pub use error::LearnError;
+pub use evaluator::{Evaluation, OutcomeEvaluator, ReusableVerdict, RuleBasedEvaluator, Signal};
+pub use improve::{ImprovementLoop, PatchProposal};
+pub use outcome::{OutcomeRecord, UserFeedback};
+pub use validation::{CheckResult, ValidationReport, ValidationStage, Verdict};
