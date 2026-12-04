@@ -1,0 +1,7 @@
+# HERMES RUST — araç zinciri
+# Kanal: stable (PLAN §18 kararlarının güncel Rust gereksinimleriyle hizalı;
+# edition 2024 için Rust 1.85+ gerekir — [workspace.package].rust-version).
+
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

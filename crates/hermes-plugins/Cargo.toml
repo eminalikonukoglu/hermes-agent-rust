@@ -1,0 +1,17 @@
+[package]
+name = "hermes-plugins"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Plugin runtime: native-WASM-HTTP plugin tipleri, manifest, izinler ve lifecycle hook'ları."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-tools = { workspace = true }
+hermes-security = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "hermes-state"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Session ve mesaj durum modeli; kalıcılık çekirdeki saklama trait'leri üzerinden yapılır."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-storage = { workspace = true }
+tokio = { workspace = true }
+
+[lints]
+workspace = true

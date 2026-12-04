@@ -1,0 +1,14 @@
+[package]
+name = "hermes-testing"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Test yardımcıları: sahte provider-tool-memory uygulamaları, fixture'lar ve entegrasyon yardımcıları."
+
+[dependencies]
+hermes-core = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,15 @@
+[package]
+name = "hermes-acp"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "ACP adaptörü: IDE entegrasyonu (Zed ve uyumlu editörler)."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-agent = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

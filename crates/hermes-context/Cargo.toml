@@ -1,0 +1,15 @@
+[package]
+name = "hermes-context"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Context engine: dinamik derleme, sıkıştırma, token bütçesi ve prompt-cache dostu stabil prefix yönetimi."
+
+[dependencies]
+hermes-core = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

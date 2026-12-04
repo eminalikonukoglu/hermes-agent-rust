@@ -1,0 +1,13 @@
+[package]
+name = "hermes-observability"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Tracing, metrik ve OpenTelemetry entegrasyonu."
+
+[dependencies]
+hermes-core = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

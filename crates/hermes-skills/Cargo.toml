@@ -1,0 +1,15 @@
+[package]
+name = "hermes-skills"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Skill kayıt, doğrulama ve versiyonlama; agentskills.io uyumlu format."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-tools = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+
+[lints]
+workspace = true

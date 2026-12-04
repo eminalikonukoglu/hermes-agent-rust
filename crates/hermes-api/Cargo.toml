@@ -1,0 +1,16 @@
+[package]
+name = "hermes-api"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "OpenAI-uyumlu HTTP API sunucusu (Axum)."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-agent = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

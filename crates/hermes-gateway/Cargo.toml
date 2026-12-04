@@ -1,0 +1,15 @@
+[package]
+name = "hermes-gateway"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Gateway engine: kanal adaptörleri, kimlik çözümleme, oturum yönlendirme ve mesaj normalizasyonu."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-agent = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

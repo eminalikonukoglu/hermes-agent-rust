@@ -1,0 +1,14 @@
+[package]
+name = "hermes-provider-google"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Google Gemini API adaptörü."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-providers = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

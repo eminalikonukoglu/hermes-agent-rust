@@ -1,0 +1,16 @@
+[package]
+name = "hermes-mcp"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "MCP istemci ve sunucu; MCP tool'larını çekirdek Tool trait'ine köprüler."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-tools = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
