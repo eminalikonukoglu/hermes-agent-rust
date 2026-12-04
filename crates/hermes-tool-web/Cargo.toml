@@ -1,0 +1,16 @@
+[package]
+name = "hermes-tool-web"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Web tool'ları: arama, fetch ve crawl; egress politikası hermes-security ile."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-tools = { workspace = true }
+hermes-security = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

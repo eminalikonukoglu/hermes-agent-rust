@@ -1,0 +1,15 @@
+[package]
+name = "hermes-multiagent"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Multi-agent orkestrasyon: paralel delegasyon, bağımlılık grafiği, sonuç toplama ve çakışma çözümü."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-agent = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

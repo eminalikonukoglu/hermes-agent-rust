@@ -1,0 +1,16 @@
+[package]
+name = "hermes-tool-code"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Kod yürütme tool'ları: çalıştırma, test ve doğrulama; kaynak limitleri ile."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-tools = { workspace = true }
+hermes-security = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

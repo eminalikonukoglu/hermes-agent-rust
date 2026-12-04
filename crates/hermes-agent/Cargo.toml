@@ -1,0 +1,20 @@
+[package]
+name = "hermes-agent"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Agent loop: session manager, context orkestrasyonu, streaming yanıt ayrıştırma, paralel tool yürütme ve bütçe-iptal kontrolleri."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-state = { workspace = true }
+hermes-planner = { workspace = true }
+hermes-providers = { workspace = true }
+hermes-tools = { workspace = true }
+hermes-context = { workspace = true }
+hermes-security = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

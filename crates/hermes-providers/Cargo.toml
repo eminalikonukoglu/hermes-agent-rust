@@ -1,0 +1,15 @@
+[package]
+name = "hermes-providers"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Provider kayıt defteri, yönlendirme (routing), fallback zinciri ve sağlık skoru altyapısı."
+
+[dependencies]
+hermes-core = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

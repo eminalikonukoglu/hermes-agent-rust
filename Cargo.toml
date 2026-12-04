@@ -1,0 +1,130 @@
+# HERMES RUST — workspace kökü
+# Plan: PLAN.md §2 (workspace yapısı) ve §18 (teknik kararlar).
+# Crate adları PLAN §2 ağacıyla birebir aynıdır (34 crate).
+
+[workspace]
+resolver = "2"
+members = [
+    # Çekirdek grup
+    "crates/hermes-core",
+    "crates/hermes-runtime",
+    "crates/hermes-agent",
+    "crates/hermes-planner",
+    "crates/hermes-state",
+    # Provider grubu
+    "crates/hermes-providers",
+    "crates/hermes-provider-openai",
+    "crates/hermes-provider-anthropic",
+    "crates/hermes-provider-google",
+    "crates/hermes-provider-openrouter",
+    "crates/hermes-provider-ollama",
+    "crates/hermes-provider-compatible",
+    # Tool grubu
+    "crates/hermes-tools",
+    "crates/hermes-tool-terminal",
+    "crates/hermes-tool-filesystem",
+    "crates/hermes-tool-browser",
+    "crates/hermes-tool-web",
+    "crates/hermes-tool-code",
+    # Bellek/bağlam grubu
+    "crates/hermes-memory",
+    "crates/hermes-context",
+    "crates/hermes-skills",
+    "crates/hermes-learning",
+    "crates/hermes-mcp",
+    # Ekosistem grubu
+    "crates/hermes-multiagent",
+    "crates/hermes-scheduler",
+    "crates/hermes-gateway",
+    "crates/hermes-plugins",
+    "crates/hermes-api",
+    "crates/hermes-acp",
+    "crates/hermes-voice",
+    # Altyapı grubu
+    "crates/hermes-security",
+    "crates/hermes-observability",
+    "crates/hermes-storage",
+    "crates/hermes-testing",
+]
+
+[workspace.package]
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+rust-version = "1.85"
+authors = ["HERMES RUST contributors"]
+
+# ---------------------------------------------------------------------------
+# Harici temel bağımlılıklar — sürümler YALNIZCA burada sabitlenir.
+# Crate'ler `serde = { workspace = true }` biçiminde referans verir.
+# Provider/DB/WASM gibi alana özgü bağımlılıklar (reqwest, sqlx, wasmtime…)
+# ilgili modül tasarım dokümanı onaylandıktan sonra buraya eklenir.
+# ---------------------------------------------------------------------------
+[workspace.dependencies]
+# Dahili crate'ler
+hermes-core = { path = "crates/hermes-core" }
+hermes-runtime = { path = "crates/hermes-runtime" }
+hermes-agent = { path = "crates/hermes-agent" }
+hermes-planner = { path = "crates/hermes-planner" }
+hermes-state = { path = "crates/hermes-state" }
+hermes-providers = { path = "crates/hermes-providers" }
+hermes-provider-openai = { path = "crates/hermes-provider-openai" }
+hermes-provider-anthropic = { path = "crates/hermes-provider-anthropic" }
+hermes-provider-google = { path = "crates/hermes-provider-google" }
+hermes-provider-openrouter = { path = "crates/hermes-provider-openrouter" }
+hermes-provider-ollama = { path = "crates/hermes-provider-ollama" }
+hermes-provider-compatible = { path = "crates/hermes-provider-compatible" }
+hermes-tools = { path = "crates/hermes-tools" }
+hermes-tool-terminal = { path = "crates/hermes-tool-terminal" }
+hermes-tool-filesystem = { path = "crates/hermes-tool-filesystem" }
+hermes-tool-browser = { path = "crates/hermes-tool-browser" }
+hermes-tool-web = { path = "crates/hermes-tool-web" }
+hermes-tool-code = { path = "crates/hermes-tool-code" }
+hermes-memory = { path = "crates/hermes-memory" }
+hermes-context = { path = "crates/hermes-context" }
+hermes-skills = { path = "crates/hermes-skills" }
+hermes-learning = { path = "crates/hermes-learning" }
+hermes-mcp = { path = "crates/hermes-mcp" }
+hermes-multiagent = { path = "crates/hermes-multiagent" }
+hermes-scheduler = { path = "crates/hermes-scheduler" }
+hermes-gateway = { path = "crates/hermes-gateway" }
+hermes-plugins = { path = "crates/hermes-plugins" }
+hermes-api = { path = "crates/hermes-api" }
+hermes-acp = { path = "crates/hermes-acp" }
+hermes-voice = { path = "crates/hermes-voice" }
+hermes-security = { path = "crates/hermes-security" }
+hermes-observability = { path = "crates/hermes-observability" }
+hermes-storage = { path = "crates/hermes-storage" }
+hermes-testing = { path = "crates/hermes-testing" }
+
+# Temel harici bağımlılıklar (§18 kararlarıyla hizalı)
+anyhow = "1.0"
+async-trait = "0.1"
+axum = "0.8"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
+tracing = "0.1"
+uuid = { version = "1", features = ["serde", "v4", "v7"] }
+
+# ---------------------------------------------------------------------------
+# Workspace çapında lint taban çizgisi (her crate `[lints] workspace = true`
+# ile opt-in eder). Katı mod CI'da `-D warnings` ile zorlanır.
+# ---------------------------------------------------------------------------
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+todo = "warn"
+
+# Release profili: performance-first hedefine uygun başlangıç ayarları.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

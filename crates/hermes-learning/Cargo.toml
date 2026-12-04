@@ -1,0 +1,16 @@
+[package]
+name = "hermes-learning"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Learning loop: sonuç değerlendirme, tekrarlanabilir desen tespiti ve onaylı skill taslağı üretimi."
+
+[dependencies]
+hermes-core = { workspace = true }
+hermes-skills = { workspace = true }
+hermes-memory = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

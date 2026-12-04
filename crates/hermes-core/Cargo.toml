@@ -1,0 +1,18 @@
+[package]
+name = "hermes-core"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Sürücü-bağımsız çekirdek sözleşmeler: alan tipleri, temel trait'ler (ModelProvider, Tool, MemoryStore) ve ortak hata-kimlik tipleri."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+async-trait = { workspace = true }
+uuid = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

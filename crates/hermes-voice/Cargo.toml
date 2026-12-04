@@ -1,0 +1,14 @@
+[package]
+name = "hermes-voice"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Ses hattı: STT, TTS ve streaming."
+
+[dependencies]
+hermes-core = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
