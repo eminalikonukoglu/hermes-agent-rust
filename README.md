@@ -31,10 +31,15 @@ cargo test
 
 ## Durum
 
-- [x] Repo kuruldu, proje iskeleti oluşturuluyor
-- [ ] Çekirdek agent döngüsü
-- [ ] Tool çağrıları / JSONL protokolü
-- [ ] Testler ve CI
+> Son güncelleme: 2026-12-04 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
+
+- [x] Phase 0 — Teknik tasarım: 10/11 doküman merge'li, `11-cross-cutting` (3 ADR) merge bekliyor
+- [x] Phase 1 — `hermes-core` ortak tip/trait sözleşmeleri (merge'li)
+- [x] CI — GitHub Actions: fmt/clippy/test, 3 OS
+- [ ] Phase 1 — Agent iskeleti, filesystem tools, context, skills, scheduler, native terminal *(commit'li, merge bekliyor)*
+- [ ] Phase 1 — Provider-compatible adapter ve SQLite storage *(aktif geliştirme)*
+- [ ] Phase 1 — CLI + ilk agent demo'su + ilk benchmark raporu *(başlanmadı)*
+- [ ] Phase 2+ — Memory engine, gateway, plugin ekosistemi, v1.0 lansmanı
 
 ## Lisans
 

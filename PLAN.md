@@ -975,47 +975,50 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 
 ## 22. İlk 7 gün planı
 
-### Gün 1 — Hermes feature inventory
+> **Durum işaretleri (2026-12-04 güncel):** `[x]` = tamamlandı · `*devam ediyor*` = aktif çalışma var · boş = başlanmadı.
+> Merge bekleyen işler `phase*/*` branch'lerinde hazır durumda; notlarda belirtilmiştir.
 
-- [ ] Resmî repo ve mimariyi incele
-- [ ] Özellik listesini çıkar
-- [ ] Lisans ve marka incelemesi
+### Gün 1 — Hermes feature inventory ✅
 
-### Gün 2 — Architecture
+- [x] Resmî repo ve mimariyi incele — `base-hermes/` referans klon + analiz
+- [x] Özellik listesini çıkar — `docs/01-feature-parity.md` (merge'li)
+- [x] Lisans ve marka incelemesi — plan §21'de karara bağlandı
 
-- [ ] Crate mimarisini belirle
-- [ ] Core trait'lerini tasarla
-- [ ] ADR belgelerini yaz
+### Gün 2 — Architecture ✅
 
-### Gün 3 — Workspace
+- [x] Crate mimarisini belirle — `ARCHITECTURE.md` + 34 crate workspace iskeleti
+- [x] Core trait'lerini tasarla — `crates/hermes-core/src/{provider,tool,message}.rs` (merge'li)
+- [x] ADR belgelerini yaz — `docs/adr/` (0001–0004 merge'li; 0005–0007 `phase0/11-cross-cutting`'te merge bekliyor)
 
-- [ ] Cargo workspace oluştur
-- [ ] CI pipeline kur
-- [ ] Formatting ve lint kuralları
+### Gün 3 — Workspace ✅
 
-### Gün 4 — Agent core
+- [x] Cargo workspace oluştur — 34 crate iskeleti (`crates/`)
+- [x] CI pipeline kur — GitHub Actions: fmt/clippy/test, 3 OS (merge'li)
+- [x] Formatting ve lint kuralları — `rustfmt.toml` + rust-toolchain (merge'li)
 
-- [ ] Session modeli
-- [ ] Message modeli
-- [ ] Agent loop prototipi
+### Gün 4 — Agent core 🟡
 
-### Gün 5 — Provider
+- [x] Session modeli — hermes-core (merge'li)
+- [x] Message modeli — hermes-core (merge'li)
+- [ ] Agent loop prototipi — *devam ediyor:* `phase1/13-agent-skeleton` (portlar, TurnPhase state machine, budget, loop + 488 satır e2e test — merge bekliyor)
 
-- [ ] Provider trait'i
-- [ ] İlk API adapter'ı
-- [ ] Streaming
+### Gün 5 — Provider 🟡
 
-### Gün 6 — Tool engine
+- [x] Provider trait'i — hermes-core/src/provider.rs (merge'li)
+- [ ] İlk API adapter'ı — *devam ediyor:* `phase1/14-provider-compatible` (SSE, transport, wire, redaction — commit edilmemiş)
+- [ ] Streaming — *devam ediyor:* 14 ile birlikte (SSE parser yazılıyor)
 
-- [ ] Tool registry
-- [ ] JSON schema validation
-- [ ] İlk filesystem tool
+### Gün 6 — Tool engine 🟡
 
-### Gün 7 — İlk demo
+- [x] Tool registry — `phase1/15-tools-filesystem` (registry/validator/policy/executor — merge bekliyor)
+- [x] JSON schema validation — `phase1/15` (validator — merge bekliyor)
+- [x] İlk filesystem tool — `phase1/15` (read/write/edit/search/list + e2e test — merge bekliyor)
 
-- [ ] CLI çalıştır
-- [ ] İlk agent task'ını tamamla
-- [ ] İlk benchmark raporunu oluştur
+### Gün 7 — İlk demo ❌
+
+- [ ] CLI çalıştır — başlanmadı (`hermes-runtime`/CLI hâlâ stub)
+- [ ] İlk agent task'ını tamamla — başlanmadı
+- [ ] İlk benchmark raporunu oluştur — başlanmadı
 
 ---
 
