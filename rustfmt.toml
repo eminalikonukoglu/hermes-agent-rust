@@ -1,0 +1,4 @@
+# Minimal, deterministik biçim kuralları (ADR-0002 ile uyumlu)
+edition = "2024"
+max_width = 100
+use_small_heuristics = "Default"
