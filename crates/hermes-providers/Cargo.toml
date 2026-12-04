@@ -6,10 +6,24 @@ license.workspace = true
 description = "Provider kayıt defteri, yönlendirme (routing), fallback zinciri ve sağlık skoru altyapısı."
 
 [dependencies]
+# BAĞIMSIZLIK KURALI (docs/04 §2): hermes-providers hiçbir somut
+# hermes-provider-* crate'ini bilmez; yalnızca hermes-core ModelProvider
+# sözleşmesine karşı kodlanır.
 hermes-core = { workspace = true }
-tokio = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
 serde = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# crate-local pin: sahte provider'ların EventStream inşası (futures::stream::iter)
+# ve integration test akış tüketimi (StreamExt) için. Runtime bağımlılığı DEĞİLDİR.
+futures = "0.3"
+# crate-local pin: router config serde testleri için (serde zaten
+# workspace'te; JSON parse yalnızca testlerde).
+serde_json = { workspace = true }
+# test runtime'ı (#[tokio::test]); lib kodu tokio kullanmaz.
+tokio = { workspace = true }
 
 [lints]
 workspace = true

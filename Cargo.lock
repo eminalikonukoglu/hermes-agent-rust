@@ -739,9 +739,16 @@ dependencies = [
 name = "hermes-provider-anthropic"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
+ "futures",
  "hermes-core",
- "hermes-providers",
+ "hermes-provider-compatible",
+ "reqwest",
+ "serde_json",
+ "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
@@ -765,18 +772,23 @@ dependencies = [
 name = "hermes-provider-google"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
+ "futures",
  "hermes-core",
- "hermes-providers",
+ "hermes-provider-compatible",
+ "reqwest",
+ "serde_json",
+ "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
 name = "hermes-provider-ollama"
 version = "0.1.0"
 dependencies = [
- "hermes-core",
- "hermes-providers",
- "tracing",
+ "hermes-provider-compatible",
 ]
 
 [[package]]
@@ -791,17 +803,19 @@ dependencies = [
 name = "hermes-provider-openrouter"
 version = "0.1.0"
 dependencies = [
- "hermes-core",
- "hermes-providers",
- "tracing",
+ "hermes-provider-compatible",
 ]
 
 [[package]]
 name = "hermes-providers"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
+ "futures",
  "hermes-core",
  "serde",
+ "serde_json",
  "tokio",
  "tracing",
 ]

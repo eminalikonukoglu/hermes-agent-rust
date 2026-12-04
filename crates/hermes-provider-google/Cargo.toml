@@ -3,12 +3,42 @@ name = "hermes-provider-google"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Google Gemini API adaptörü."
+rust-version.workspace = true
+authors.workspace = true
+description = "Google Gemini native generateContent / streamGenerateContent adaptörü."
 
 [dependencies]
+# Çekirdek sözleşme tipleri (ModelProvider, StreamEvent, Message, …).
 hermes-core = { workspace = true }
-hermes-providers = { workspace = true }
+# Gemini native wire'ı OpenAI wire'ından FARKLIDIR (docs/04 §1.1 #3, P2
+# native katmanı): contents/parts modeli, systemInstruction ayrı alan,
+# functionCall/functionResponse tool karşılıkları, SSE `data:` satırlarında
+# JSON. Bu crate compatible'ın **generic HTTP+SSE katmanını** yeniden
+# kullanır (SseDecoder, ProviderError taksonomisi, redaction,
+# ProviderProfile) ve yalnızca kendi request/response map'lemesini yazar.
+hermes-provider-compatible = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+# crate-local pin: compatible ile aynı sürüm — akış pump'ı ve unfold
+# adaptörü için (kanal alıcısını Stream'e çevirme).
+futures = "0.3"
+# crate-local pin: compatible transport ile birebir aynı istemci özellik
+# seti (rustls TLS + stream) — tek HTTP havuzu davranışı korunur.
+reqwest = { version = "0.12", default-features = false, features = [
+    "charset",
+    "http2",
+    "json",
+    "rustls-tls",
+    "stream",
+] }
+serde_json = { workspace = true }
+tokio = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# crate-local pin: compatible crate'indeki wiremock test pattern'iyle aynı
+# sürüm (0.6) — offline transport sözleşme testleri için.
+wiremock = "0.6"
 
 [lints]
 workspace = true
