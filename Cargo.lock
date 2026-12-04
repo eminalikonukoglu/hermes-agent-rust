@@ -699,9 +699,16 @@ dependencies = [
 name = "hermes-multiagent"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
  "hermes-agent",
  "hermes-core",
+ "hermes-scheduler",
+ "serde",
+ "serde_json",
+ "thiserror",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 

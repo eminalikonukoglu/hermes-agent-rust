@@ -8,8 +8,17 @@ description = "Multi-agent orkestrasyon: paralel delegasyon, bağımlılık graf
 [dependencies]
 hermes-core = { workspace = true }
 hermes-agent = { workspace = true }
+hermes-scheduler = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
+tokio-util = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
