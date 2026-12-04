@@ -3,12 +3,26 @@ name = "hermes-voice"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "Ses hattı: STT, TTS ve streaming."
 
 [dependencies]
 hermes-core = { workspace = true }
+# Trait'lerde async fn (docs/06 port deseni; boxed Future ile dyn-compatible).
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
-tracing = { workspace = true }
+# Pipeline iptali (CancellationToken) — ADR 0002 iptal sözleşmesi.
+tokio-util = { workspace = true }
+
+[dev-dependencies]
+# WAV doğrulaması için ek dep YOK — codec saf Rust'tır.
+# #[tokio::test(start_paused = true)] simülasyon saati için (crate-local
+# feature birleşimi; root manifest'e dokunulmaz).
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true
