@@ -1,1 +1,93 @@
-//! Plugin runtime: native-WASM-HTTP plugin tipleri, manifest, izinler ve lifecycle hook'ları.
+//! Plugin runtime: native-WASM-HTTP plugin tipleri, manifest, izinler ve
+//! lifecycle hook'ları.
+//!
+//! Katmanlar (PLAN §12):
+//!
+//! - [`manifest`] — TOML/JSON manifest sözleşmesi + doğrulama.
+//! - [`plugin`] — [`Plugin`] trait'i, [`PluginContext`] (güvenlik
+//!   politika motoru + kotalar + onay) ve [`gated_tool_call`] kapılı
+//!   çağrı akışı.
+//! - [`registry`] — süreç içi native kayıt defteri + dosya tabanlı
+//!   registry dizini taraması/kurulumu (`hermes plugin list/install`).
+//! - [`remote`] — manifest URL → HTTP JSON tool çağrıları (mock
+//!   transport ile offline test edilebilir).
+//! - [`wasm`] — `feature = "wasm"` altında yol haritası + stub (wasmtime
+//!   bağlantısı Phase 3'e bilinçli olarak bırakıldı).
+//!
+//! Bağımlılık yönü: **plugins → security** (tek yönlü; security
+//! plugins'i bilmez).
+
+pub mod manifest;
+pub mod manifest_error;
+pub mod plugin;
+pub mod plugin_error;
+pub mod registry;
+pub mod remote;
+#[cfg(feature = "wasm")]
+pub mod wasm;
+
+pub use manifest::{
+    PluginManifest, PluginMeta, PluginPermissions, PluginTools, SUPPORTED_API_MAJOR,
+};
+pub use manifest_error::ManifestError;
+pub use plugin::{Plugin, PluginContext, SecurityHints, gated_tool_call, summarize_args};
+pub use plugin_error::PluginError;
+pub use registry::{
+    DiscoveredPlugin, NativePluginRegistry, RegisteredPlugin, RegistryError, ScanResult,
+    install_manifest, require_installed, scan_registry_dir,
+};
+pub use remote::{RemoteError, RemotePluginClient, RemoteTransport, ReqwestTransport, url_host};
+
+/// Test yardımcıları (yalnızca test derlemelerinde): geçici dizin + `must`.
+#[cfg(test)]
+pub(crate) mod test_support {
+    /// Benzersiz geçici dizin; drop'ta en iyi çabayla silinir.
+    pub(crate) struct TempDir {
+        path: std::path::PathBuf,
+    }
+
+    impl TempDir {
+        pub(crate) fn new() -> Self {
+            let base = std::env::temp_dir();
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            for attempt in 0..128u32 {
+                let candidate = base.join(format!(
+                    "hermes-plg-test-{}-{nanos}-{attempt}",
+                    std::process::id()
+                ));
+                match std::fs::create_dir(&candidate) {
+                    Ok(()) => return Self { path: candidate },
+                    Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(err) => panic!("geçici dizin üretilemedi: {err}"),
+                }
+            }
+            panic!("geçici dizin adı üretilemedi");
+        }
+
+        pub(crate) fn path(&self) -> &std::path::Path {
+            &self.path
+        }
+    }
+
+    impl Default for TempDir {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+
+    /// `Result`'ı testte açar; hata durumunda açık mesajla paniğe girer.
+    pub(crate) fn must<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+        match result {
+            Ok(value) => value,
+            Err(err) => panic!("testte beklenmedik hata: {err:?}"),
+        }
+    }
+}

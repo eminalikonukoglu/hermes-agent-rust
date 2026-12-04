@@ -3,15 +3,36 @@ name = "hermes-plugins"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "Plugin runtime: native-WASM-HTTP plugin tipleri, manifest, izinler ve lifecycle hook'ları."
 
 [dependencies]
 hermes-core = { workspace = true }
-hermes-tools = { workspace = true }
 hermes-security = { workspace = true }
+async-trait = { workspace = true }
 serde = { workspace = true }
-tokio = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+# Registry dir scan + context iç durum senkronizasyonu.
+tokio = { workspace = true, features = ["fs"] }
 tracing = { workspace = true }
+# Crate-yerel sabitlemeler (workspace tablosunda yok; root DOKUNULMAZ):
+# TOML manifest okuma/yazma.
+toml = "1"
+# Uzak plugin transport (mock transport ile test edilir; ağ gerektirmez).
+reqwest = { version = "0.12", default-features = false, features = [
+    "charset",
+    "http2",
+    "json",
+    "rustls-tls",
+] }
+
+[features]
+# WASM plugin host yolu haritası Phase 3'te wasmtime ile açılır; bu feature
+# şimdilik yalnızca stub modülü derlemeye sokar (build maliyeti ödenmez).
+default = []
+wasm = []
 
 [lints]
 workspace = true

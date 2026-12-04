@@ -3,11 +3,18 @@ name = "hermes-security"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "Güvenlik çekirdeği: politika motoru, onay akışları, sır yönetimi, redaction ve audit olayları."
 
 [dependencies]
 hermes-core = { workspace = true }
+async-trait = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+# AuditLog async dosya yazımı + rate-limit saat senkronizasyonu için.
+tokio = { workspace = true, features = ["fs", "io-util"] }
 tracing = { workspace = true }
 
 [lints]
