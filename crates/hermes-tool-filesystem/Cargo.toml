@@ -3,14 +3,24 @@ name = "hermes-tool-filesystem"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Dosya sistemi tool'ları: okuma, yazma, düzenleme ve arama; yol allowlist'i hermes-security ile."
+description = "Dosya sistemi tool'ları: okuma, yazma, düzenleme ve arama; allowlist kökü ile sınırlı."
 
 [dependencies]
 hermes-core = { workspace = true }
 hermes-tools = { workspace = true }
-hermes-security = { workspace = true }
-tokio = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
+thiserror = { workspace = true }
 tracing = { workspace = true }
+# Workspace tablosunda yok; burada sabitlenir (root Cargo.toml'a dokunulmaz).
+regex = "1"
+
+[dev-dependencies]
+# Testlerde CancellationToken için.
+tokio-util = { workspace = true }
 
 [lints]
 workspace = true
