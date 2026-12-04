@@ -2,6 +2,9 @@
 /target/
 **/*.rs.bk
 
+# Reference clone (upstream hermes-agent, not part of this repo)
+/base-hermes/
+
 # IDE
 .idea/
 .vscode/
