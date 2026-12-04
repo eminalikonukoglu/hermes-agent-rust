@@ -1057,7 +1057,7 @@ Phase 0-1 merge'leri tamamlandıktan sonra kalan 22 stub crate, 10 paralel workt
 
 | # | Branch | Kapsam (crate'ler) | Durum |
 | --- | --- | --- | --- |
-| 1 | `phase2/22-memory` | hermes-memory (L1-L3, hibrit retrieval, approval gate) | Uygulanıyor |
+| 1 | `phase2/22-memory` | hermes-memory (L1-L3, hibrit retrieval, approval gate) | ✅ Merge'li — 68 test yeşil, clippy temiz |
 | 2 | `phase2/23-runtime-planner` | hermes-planner, hermes-runtime, `hermes` CLI (Gün 7 demo) | Uygulanıyor |
 | 3 | `phase2/24-providers` | hermes-providers + anthropic/google/ollama/openrouter | Uygulanıyor |
 | 4 | `phase2/25-tools-extended` | hermes-tool-web / -code / -browser (CDP) | Uygulanıyor |
@@ -1066,7 +1066,7 @@ Phase 0-1 merge'leri tamamlandıktan sonra kalan 22 stub crate, 10 paralel workt
 | 7 | `phase2/28-gateway-voice` | hermes-gateway, hermes-voice | Uygulanıyor |
 | 8 | `phase2/29-plugins-security` | hermes-security, hermes-plugins | Uygulanıyor |
 | 9 | `phase2/30-api-cli` | hermes-api (OpenAI-uyumlu Axum) | Uygulanıyor |
-| 10 | `phase2/31-learning-obs-bench` | hermes-learning, hermes-observability + ROADMAP/BENCHMARKS/CHANGELOG/CONTRIBUTING/SECURITY | Uygulanıyor |
+| 10 | `phase2/31-learning-obs-bench` | hermes-learning, hermes-observability + ROADMAP/BENCHMARKS/CHANGELOG/CONTRIBUTING/SECURITY | ✅ Merge'li — 34 test yeşil, clippy/fmt temiz |
 
 **Entegrasyon kuralları:**
 - Her branch yalnız kendi crate'lerine dokunur; root Cargo.toml'a dokunulmaz (crate-local pin konvansiyonu).
