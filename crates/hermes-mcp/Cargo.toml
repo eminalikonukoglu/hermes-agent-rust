@@ -3,14 +3,27 @@ name = "hermes-mcp"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "MCP istemci ve sunucu; MCP tool'larını çekirdek Tool trait'ine köprüler."
 
 [dependencies]
+# JSONL taşıma ve async-trait tabanlı transport sözleşmesi için.
+anyhow = { workspace = true }
+async-trait = { workspace = true }
 hermes-core = { workspace = true }
-hermes-tools = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true }
+thiserror = { workspace = true }
+# io-util: BufReader/AsyncWriteExt (satır çerçeveleme); process: alt process
+# stdio devralma (StdioTransport::for_child). İkisi de tokio'nun mevcut
+# grafiğine ek bağımlılık getirmez (yalnızca feature).
+tokio = { workspace = true, features = ["io-util", "process"] }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# Adaptörün ToolRegistry ile entegrasyon testi için.
+hermes-tools = { workspace = true }
 
 [lints]
 workspace = true
