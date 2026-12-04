@@ -3,14 +3,42 @@ name = "hermes-api"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "OpenAI-uyumlu HTTP API sunucusu (Axum)."
+rust-version.workspace = true
+authors.workspace = true
+description = "OpenAI-uyumlu HTTP API sunucusu (Axum): /v1/chat/completions (JSON + SSE), /v1/models, /healthz."
 
 [dependencies]
+# Çekirdek sözleşme tipleri: CompletionRequest/Response, StreamEvent, EventStream.
+# API katmanı OpenAI wire şemasını yalnızca BUNLARA map eder (ADR 0005).
 hermes-core = { workspace = true }
-hermes-agent = { workspace = true }
-axum = { workspace = true }
+# Varsayılan backend: config'ten (base_url + api key) CompatibleTransport kurulumu
+# (tek gerçek transport; openai/compatible uçlar).
+hermes-provider-compatible = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
+uuid = { workspace = true }
+
+# Axum — workspace kökünde `axum = "0.8"` pinneli (0.8.x serisi; SSE için
+# Body::from_stream, JSON için Json extractor default feature'larla gelir).
+# Root Cargo.toml DOKUNULMAZ olduğundan burada workspace referansı kullanılır;
+# sürümün tek gerçek kaynağı root'taki 0.8 pinidir.
+axum = { workspace = true }
+
+# tokio-stream — core EventStream (futures_core::Stream) tüketimi (StreamExt)
+# ve SSE gövdesi için mpsc ReceiverStream köprüsü. Workspace kökünde tanımlı
+# olmadığından (root dokunulmaz) yerelde "0.1" pinneli; `sync` özelliği
+# ReceiverStream wrapper'ını getirir.
+tokio-stream = { version = "0.1", features = ["sync"] }
+
+[dev-dependencies]
+# tower "util" — ServiceExt::oneshot ile Router'ı socket'sız (axum::serve'siz)
+# test etme. Workspace kökünde tower tanımlı olmadığından crate-local "0.5"
+# pinneli (axum 0.8'in tower-service 0.4 tabanıyla uyumlu).
+tower = { version = "0.5", features = ["util"] }
 
 [lints]
 workspace = true
