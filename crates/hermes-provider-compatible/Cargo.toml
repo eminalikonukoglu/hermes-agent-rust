@@ -3,12 +3,34 @@ name = "hermes-provider-compatible"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "OpenAI-uyumlu genel endpoint adaptörü (xAI, DeepSeek, Groq, Together, Fireworks, Cerebras vb.)."
 
 [dependencies]
+# Çekirdek sözleşme (Ajan #2 / hermes-core). Çekirdek henüz stub olduğundan
+# sözleşme tipleri geçici olarak src/types.rs içinde ikizlenmiştir; `main`e
+# gerçek hermes-core geldiğinde o modül `pub use hermes_core::{…}` re-export'una
+# dönüşür ve bu bağımlılık gerçek taşıyıcı olur.
 hermes-core = { workspace = true }
-hermes-providers = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = [
+    "charset",
+    "http2",
+    "json",
+    "rustls-tls",
+    "stream",
+] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+wiremock = "0.6"
 
 [lints]
 workspace = true
