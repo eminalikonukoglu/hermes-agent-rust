@@ -1,0 +1,40 @@
+# HERMES RUST — Yol Haritası
+
+> **Kaynak:** [PLAN.md](PLAN.md) §15 faz tablosundan türetilmiştir; işaretler
+> koddan doğrulanan güncel durumu yansıtır. Planın tamamı değişmez kaynak;
+> bu dosya yalnız görünümüdür.
+> **Son güncelleme:** 2026-12-04 — `phase2/31-learning-obs-bench` dalı.
+
+## Durum işaretleri
+
+- ✅ tamamlandı (merge'li)
+- 🔶 kısmen tamamlandı / devam ediyor
+- ⬜ başlanmadı
+
+## Faz tablosu
+
+| Faz | Kapsam | Durum | Not |
+| --- | --- | --- | --- |
+| **Phase 0** — Architecture & Research | Feature envanteri (`docs/01`), crate mimarisi (`ARCHITECTURE.md` + 34 crate iskeleti), core trait sözleşmeleri (`hermes-core`), ADR 0001–0007 (`docs/adr/`), CI (fmt/clippy/test, 3 OS), rustfmt/rust-toolchain | ✅ | 11/11 tasarım dokümanı merge'li |
+| **Phase 1** — Native Core (ilk çalışabilir sürüm) | Agent loop (`hermes-agent`: TurnPhase state machine, budget, iptal/interrupt), session modeli (`hermes-state`), provider abstraction + OpenAI-uyumlu adapter + SSE streaming (`hermes-provider-compatible`, `hermes-provider-openai`), tool registry + policy/audit (`hermes-tools`), filesystem tool (allowlist), native terminal tool, SQLite persistence (`hermes-storage`), context engine (`hermes-context`), skills registry (`hermes-skills`: manifest/registry/sürüm deposu), scheduler (`hermes-scheduler`: TaskDAG, bounded queue) | 🔶 | CLI, ilk agent demo'su ve ilk benchmark raporu ⬜ (Gün 7 maddeleri, PLAN §22) |
+| **Phase 2** — Full Agent Runtime | Learning loop iskeleti + outcome evaluator + onay kapılı skill üretimi (`hermes-learning`), observability (metrik p50/p95/p99, tracing, snapshot) (`hermes-observability`) | 🔶 | Bu iki crate `phase2/31` dalında; memory engine ⬜, browser ⬜, MCP ⬜, provider routing/fallback ⬜ |
+| **Phase 3** — Advanced Agent Ecosystem | Multi-agent, scheduler ileri işler, learning loop tamamı (review fork, curator, CLI), WASM plugins, gateway + messaging adapter'ları, API server, ACP, voice | ⬜ | — |
+| **Phase 4** — Production Optimization | Profiling, performance optimizasyonu, security audit, stress/fault injection, benchmark karşılaştırma, OTLP/telemetri taşıyıcıları, documentation | ⬜ | `hermes-observability::otlp` stub sözleşmesi bu faza ait |
+| **Phase 5** — Public Launch | Public beta, release binaries, Docker, plugin SDK, tutorials, benchmark raporu, community | ⬜ | v1.0 hedefi |
+
+## Kilometre taşları (PLAN §22 ile hizalı)
+
+- [x] Phase 0 tamam — envanter + mimari + ADR + workspace + CI
+- [x] Phase 1 çekirdek hattı — core/agent/provider/tools/storage/context/skills/scheduler/terminal
+- [x] Workspace entegrasyonu — 336 test yeşil (dal öncesi; `phase2/31` ile 34 test daha eklendi)
+- [ ] Phase 1 kapanışı — CLI + ilk agent demo'su + ilk benchmark raporu
+- [ ] Phase 2 kapanışı — memory engine, browser, MCP, provider routing/fallback
+- [ ] Phase 3 — multi-agent + tam learning loop + gateway/API/plugin ekosistemi
+- [ ] Phase 4 — ölçülebilir optimizasyon + benchmark karşılaştırması
+- [ ] Phase 5 — v1.0 lansmanı
+
+## Kural hatırlatmaları
+
+- Benchmark'sız performans iddiası yok ([PLAN.md](PLAN.md) §13, §21.5) — Phase 4'e kadar hiçbir sayı pazarlanmaz.
+- `base-hermes/` referans klonu salt-okunurdur; asla değiştirilmez.
+- Öncelik sırası için [PLAN.md](PLAN.md) §20; ilk 7 gün planı ve güncel işaretler için §22.

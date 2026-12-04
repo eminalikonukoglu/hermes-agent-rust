@@ -3,14 +3,20 @@ name = "hermes-learning"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Learning loop: sonuç değerlendirme, tekrarlanabilir desen tespiti ve onaylı skill taslağı üretimi."
+description = "Learning loop: outcome değerlendirme, tekrarlanabilir desen tespiti ve onaylı skill taslağı üretimi."
 
 [dependencies]
 hermes-core = { workspace = true }
 hermes-skills = { workspace = true }
-hermes-memory = { workspace = true }
-tokio = { workspace = true }
-tracing = { workspace = true }
+thiserror = { workspace = true }
+# crate-local (workspace kökünde sabitlenmemiş): hermes-skills sürüm kayıtları
+# (`VersionRecord`) ve taslak frontmatter'ı semver `Version` taşır.
+semver = "1"
+
+[dev-dependencies]
+# Windows/GNU zinciri pini: bkz. crates/hermes-skills/Cargo.toml notları.
+tempfile = { version = "=3.13.0", default-features = false }
+anyhow = { workspace = true }
 
 [lints]
 workspace = true

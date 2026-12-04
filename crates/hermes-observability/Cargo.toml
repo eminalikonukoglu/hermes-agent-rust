@@ -6,8 +6,11 @@ license.workspace = true
 description = "Tracing, metrik ve OpenTelemetry entegrasyonu."
 
 [dependencies]
-hermes-core = { workspace = true }
 tracing = { workspace = true }
+serde_json = { workspace = true }
+# crate-local (workspace kökünde sabitlenmedi): yalnız fmt + env-filter
+# yeterlidir; OTLP/OSRP taşıyıcıları Phase 4'te opsiyonel feature'la gelir.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
 
 [lints]
 workspace = true
