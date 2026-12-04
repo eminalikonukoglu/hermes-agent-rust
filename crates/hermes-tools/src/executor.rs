@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use hermes_core::{RiskClass, ToolExecContext, ToolOutput};
+use hermes_core::{RiskClass, ToolCall, ToolExecContext, ToolOutput};
 use serde_json::Value;
 use tokio::time;
 
@@ -13,14 +13,14 @@ use crate::policy::{ApprovalPolicy, ApprovedSet, Decision};
 use crate::redaction::redact;
 use crate::registry::ToolRegistry;
 use crate::validate::validate_input;
-use crate::{AUDIT_SUMMARY_CHARS, MAX_ERROR_CHARS};
+use crate::{AUDIT_SUMMARY_CHARS, DEFAULT_TOOL_TIMEOUT, MAX_ERROR_CHARS};
 
 /// Onay istek zarfı. Ham girdi sink'e/Loglara gitmez; maskeli özet taşınır
 /// (parity: `args_digest` + maske yapılmış özet, docs/05 §7.4).
 #[derive(Debug, Clone)]
 pub struct ApprovalRequest {
-    /// İstek sahibi kiracı.
-    pub tenant_id: String,
+    /// İsteğin ait olduğu session (kimlik bilinmiyorsa `None`).
+    pub session_id: Option<String>,
     /// Onaylanacak tool adı.
     pub tool: String,
     /// Tool'un statik risk sınıfı.
@@ -34,7 +34,7 @@ pub struct ApprovalRequest {
 pub enum ApprovalVerdict {
     /// Onaylandı; çağrı çalışır.
     Approved,
-    /// Reddedildi; çağrı `Rejected` çıktısıyla sonlanır.
+    /// Reddedildi; çağrı `Denied` çıktısıyla sonlanır.
     Denied {
         /// Red nedeni (model-dostu metin).
         reason: String,
@@ -74,6 +74,11 @@ impl ApprovalSink for DenyAll {
 }
 
 /// Tek bir tool çağrısının uçtan uca sonucu.
+///
+/// Çekirdek [`ToolOutput`]'ta truncate varyantı olmadığından kırpılma
+/// bilgisi bu katmanda taşınır: [`ExecOutcome::text`] model-dostu metindir
+/// (redacted + gerektiğinde head/tail truncate), [`ExecOutcome::truncated`]
+/// ve [`ExecOutcome::omitted_bytes`] kırpılma metadata'sıdır.
 #[derive(Debug, Clone)]
 pub struct ExecOutcome {
     /// Çağrılan tool adı.
@@ -83,8 +88,14 @@ pub struct ExecOutcome {
     /// Kapı kararı. Politika öncesi arızalar (bilinmeyen tool, doğrulama)
     /// da `Deny` olarak raporlanır; neden alanı aşamayı belirtir.
     pub decision: Decision,
-    /// Sınırlanmış/redacted çıktı (ret dahil).
+    /// Redaction'dan geçmiş yapısal çıktı (ret dahil).
     pub output: ToolOutput,
+    /// Model-dostu metin görünümü (redacted; gerektiğinde truncate edilmiş).
+    pub text: String,
+    /// `text` `max_result_chars` sınırına takıldıysa true.
+    pub truncated: bool,
+    /// Truncate ile atlanan bayt sayısı (truncate yoksa 0).
+    pub omitted_bytes: u64,
     /// Uçtan uca süre (onay beklemesi dahil).
     pub duration: Duration,
 }
@@ -95,8 +106,9 @@ pub struct ExecOutcome {
 /// (RequireApproval ise onay sink'i) → timeout + cancellation → ToolOutput →
 /// redaction + `max_result_chars` truncation.
 ///
-/// Tool-düzeyi arızalar `Err` değil `Rejected` çıktı olarak döner (model
-/// dostu gövde); yalnızca beklenmedik iç arızalar `Err` yayar.
+/// Tool-düzeyi arızalar `Err` değil `ToolOutput::Err`/`Denied`/`Skipped`
+/// çıktısı olarak döner (model dostu gövde); yalnızca beklenmedik iç arızalar
+/// `Err` yayar.
 pub async fn execute_call(
     registry: &ToolRegistry,
     policy: &ApprovalPolicy,
@@ -123,7 +135,7 @@ pub async fn execute_call(
 
     // 2) Şema-lite doğrulama.
     let def = tool.definition();
-    if let Err(err) = validate_input(&def.input_schema, &input) {
+    if let Err(err) = validate_input(&def.parameters, &input) {
         return Ok(rejected_outcome(
             started,
             name,
@@ -136,7 +148,7 @@ pub async fn execute_call(
     }
 
     // 3) Politika kararı.
-    let decision = policy.decide(&def, &input, approved);
+    let decision = policy.decide(def, &input, approved);
     if let Decision::Deny { reason } = &decision {
         return Ok(rejected_outcome(
             started,
@@ -150,9 +162,9 @@ pub async fn execute_call(
     // 4) Onay akışı (politika onay setini bilir; sink yalnızca yeni onaylar için çağrılır).
     if decision == Decision::RequireApproval {
         let request = ApprovalRequest {
-            tenant_id: ctx.tenant_id.clone(),
-            tool: def.name.to_string(),
-            risk_class: def.risk_class,
+            session_id: ctx.session_id.clone(),
+            tool: def.name.clone(),
+            risk_class: def.risk,
             input_summary: summarize(&input),
         };
         match approver.request(request).await {
@@ -171,9 +183,14 @@ pub async fn execute_call(
     }
 
     // 5) Çalıştırma: timeout + cancellation yarışı.
-    let budget = effective_budget(&def.timeout, &ctx);
-    let execution = tool.execute(input.clone(), ctx.clone());
-    let cancelled = ctx.cancel.clone();
+    let budget = effective_budget(def.default_timeout, &ctx);
+    let call = ToolCall::new(
+        ctx.call_id.clone().unwrap_or_default(),
+        name,
+        input.to_string(),
+    );
+    let execution = tool.call(&call, &ctx);
+    let cancelled = ctx.cancellation.clone();
     let raced = async {
         tokio::select! {
             () = cancelled.cancelled() => None,
@@ -181,27 +198,25 @@ pub async fn execute_call(
         }
     };
     let raw = match time::timeout(budget, raced).await {
-        Err(_elapsed) => ToolOutput::Rejected {
-            reason: format!("zaman aşımı: tool {:.0?} içinde tamamlanmadı", def.timeout),
-        },
-        Ok(None) => ToolOutput::Rejected {
-            reason: "çalıştırma iptal edildi".to_owned(),
-        },
+        Err(_elapsed) => ToolOutput::Err(format!(
+            "zaman aşımı: tool {def_timeout:.0?} içinde tamamlanmadı",
+            def_timeout = def.default_timeout.unwrap_or(DEFAULT_TOOL_TIMEOUT)
+        )),
+        Ok(None) => ToolOutput::Skipped("çalıştırma iptal edildi".to_owned()),
         Ok(Some(result)) => match result {
             Ok(output) => output,
-            Err(err) => ToolOutput::Rejected {
-                reason: cap_error_text(&err.to_string()),
-            },
+            Err(err) => ToolOutput::Err(cap_error_text(&err.to_string())),
         },
     };
 
     // 6) Redaction (önce) + karakter sınırı (sonra) — executor'ın zorunlu son filtresi.
-    let output = limit_output(raw, def.max_result_chars);
+    let limited = limit_output(raw, def.max_result_chars);
 
     tracing::info!(
         tool = %name,
-        tenant = %ctx.tenant_id,
+        session = ?ctx.session_id,
         decision = decision_name(&decision),
+        truncated = limited.truncated,
         duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "tool çağrısı tamamlandı"
     );
@@ -210,18 +225,25 @@ pub async fn execute_call(
         tool: name.to_owned(),
         input,
         decision,
-        output,
+        output: limited.output,
+        text: limited.text,
+        truncated: limited.truncated,
+        omitted_bytes: limited.omitted_bytes,
         duration: started.elapsed(),
     })
 }
 
 /// Politikadaki timeout ile çağrı deadline'ının kesişimi.
-fn effective_budget(tool_timeout: &Duration, ctx: &ToolExecContext) -> Duration {
+///
+/// Tanım `default_timeout: None` bildiriyorsa [`DEFAULT_TOOL_TIMEOUT`]
+/// kullanılır; `ctx.deadline` her zaman daha sıkı olan tarafı kazanır.
+fn effective_budget(tool_timeout: Option<Duration>, ctx: &ToolExecContext) -> Duration {
+    let tool_timeout = tool_timeout.unwrap_or(DEFAULT_TOOL_TIMEOUT);
     match ctx.deadline {
         Some(deadline) => deadline
             .saturating_duration_since(Instant::now())
-            .min(*tool_timeout),
-        None => *tool_timeout,
+            .min(tool_timeout),
+        None => tool_timeout,
     }
 }
 
@@ -233,13 +255,15 @@ fn rejected_outcome(
     decision: Decision,
     reason: String,
 ) -> ExecOutcome {
+    let reason = cap_error_text(&redact(&reason));
     ExecOutcome {
         tool: name.to_owned(),
         input,
         decision,
-        output: ToolOutput::Rejected {
-            reason: cap_error_text(&redact(&reason)),
-        },
+        output: ToolOutput::Denied(reason.clone()),
+        text: reason,
+        truncated: false,
+        omitted_bytes: 0,
         duration: started.elapsed(),
     }
 }
@@ -254,42 +278,6 @@ pub fn summarize(input: &Value) -> String {
 /// Metni ilk `max_chars` karakterde keser (UTF-8 güvenli).
 fn truncate_chars(text: &str, max_chars: usize) -> String {
     head_slice(text, max_chars)
-}
-
-/// Çıktıyı sınırlar: redaction → inline/truncated sınıflaması.
-///
-/// - `Inline`: metin `max_chars` içinde; `value` korunur.
-/// - `Truncated`: metin aşım; %40 baş / %60 kuyruk, tek marker
-///   (parity: `tools/results.py`); `omitted_bytes` fark üzerinden hesaplanır.
-/// - `Rejected`: neden metni redacted ve `MAX_ERROR_CHARS` ile kırpılır.
-pub fn limit_output(output: ToolOutput, max_chars: usize) -> ToolOutput {
-    match output {
-        ToolOutput::Inline { text, value } => {
-            let text = redact(&text);
-            if char_len(&text) <= max_chars {
-                ToolOutput::Inline { text, value }
-            } else {
-                let (kept, omitted) = truncate_head_tail(&text, max_chars);
-                ToolOutput::Truncated {
-                    text: kept,
-                    omitted_bytes: omitted,
-                }
-            }
-        }
-        ToolOutput::Truncated {
-            text,
-            omitted_bytes,
-        } => {
-            // Tool kendi truncation'ını bildirdiyse yalnızca redaction uygulanır.
-            ToolOutput::Truncated {
-                text: redact(&text),
-                omitted_bytes,
-            }
-        }
-        ToolOutput::Rejected { reason } => ToolOutput::Rejected {
-            reason: cap_error_text(&redact(&reason)),
-        },
-    }
 }
 
 /// Baş/kuyruk truncate: %40 baş, %60 kuyruk, tek marker; UTF-8 güvenli
@@ -311,6 +299,85 @@ pub fn truncate_head_tail(text: &str, max_chars: usize) -> (String, u64) {
     let kept = format!("{head}{marker}{tail}");
     let omitted_bytes = u64::try_from(text.len().saturating_sub(kept.len())).unwrap_or(u64::MAX);
     (kept, omitted_bytes)
+}
+
+/// `Ok` gövdesinin model-dostu metin görünümü: düz string değeri olduğu
+/// gibi, diğer değerler kompakt JSON olarak render edilir.
+fn render_ok_text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => serde_json::to_string(other).unwrap_or_else(|_| "<serileştirilemedi>".to_owned()),
+    }
+}
+
+/// Çıktıyı sınırlar: redaction → metin render → truncate sınıflaması.
+///
+/// Çekirdek `ToolOutput`'ta `Inline`/`Truncated` varyantları yoktur; metin
+/// burada üretilir ve kırpılma metadata'sı [`LimitedOutput`] ile yukarı
+/// taşınır (parity: `tools/results.py` baş/kuyruk kuralı).
+pub fn limit_output(output: ToolOutput, max_chars: usize) -> LimitedOutput {
+    match output {
+        ToolOutput::Ok(value) => {
+            let text = redact(&render_ok_text(&value));
+            if char_len(&text) <= max_chars {
+                LimitedOutput {
+                    output: ToolOutput::Ok(value),
+                    text,
+                    truncated: false,
+                    omitted_bytes: 0,
+                }
+            } else {
+                let (kept, omitted) = truncate_head_tail(&text, max_chars);
+                LimitedOutput {
+                    output: ToolOutput::Ok(value),
+                    text: kept,
+                    truncated: true,
+                    omitted_bytes: omitted,
+                }
+            }
+        }
+        ToolOutput::Err(reason) => {
+            let text = cap_error_text(&redact(&reason));
+            LimitedOutput {
+                output: ToolOutput::Err(text.clone()),
+                text,
+                truncated: false,
+                omitted_bytes: 0,
+            }
+        }
+        ToolOutput::Skipped(reason) => {
+            let text = cap_error_text(&redact(&reason));
+            LimitedOutput {
+                output: ToolOutput::Skipped(text.clone()),
+                text,
+                truncated: false,
+                omitted_bytes: 0,
+            }
+        }
+        ToolOutput::Denied(reason) => {
+            let text = cap_error_text(&redact(&reason));
+            LimitedOutput {
+                output: ToolOutput::Denied(text.clone()),
+                text,
+                truncated: false,
+                omitted_bytes: 0,
+            }
+        }
+    }
+}
+
+/// [`limit_output`]'un sonucu: yapısal çıktı + model-dostu metin + truncate
+/// metadata'sı.
+#[derive(Debug, Clone)]
+pub struct LimitedOutput {
+    /// Redaction'dan geçmiş yapısal çıktı.
+    pub output: ToolOutput,
+    /// Model-dostu metin (redacted; gerektiğinde truncate edilmiş).
+    pub text: String,
+    /// Metin `max_chars` sınırına takıldıysa true.
+    pub truncated: bool,
+    /// Truncate ile atlanan bayt sayısı (truncate yoksa 0).
+    pub omitted_bytes: u64,
 }
 
 fn head_slice(text: &str, chars: usize) -> String {
@@ -359,11 +426,10 @@ fn decision_name(decision: &Decision) -> &'static str {
 mod tests {
     use super::*;
     use crate::test_support::must;
-    use hermes_core::{Tool, ToolDefinition};
+    use hermes_core::{Tool, ToolCategory, ToolDefinition};
     use serde_json::json;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use tokio_util::sync::CancellationToken;
 
     /// Yorumlanabilir davranışlı sahte tool.
     struct FakeTool {
@@ -383,11 +449,12 @@ mod tests {
                 def: ToolDefinition {
                     name: name.to_owned(),
                     description: "fake".to_owned(),
-                    input_schema: json!({"type": "object"}),
-                    risk_class: RiskClass::ReadOnly,
+                    parameters: json!({"type": "object"}),
+                    category: ToolCategory::System,
+                    risk: RiskClass::ReadOnly,
                     read_only: true,
-                    timeout: Duration::from_secs(5),
                     max_result_chars: max_chars,
+                    default_timeout: Some(Duration::from_secs(5)),
                 },
                 output: None,
                 sleep: None,
@@ -402,18 +469,18 @@ mod tests {
         }
 
         fn with_timeout(mut self, timeout: Duration) -> Self {
-            self.def.timeout = timeout;
+            self.def.default_timeout = Some(timeout);
             self
         }
 
         fn with_risk(mut self, risk: RiskClass, read_only: bool) -> Self {
-            self.def.risk_class = risk;
+            self.def.risk = risk;
             self.def.read_only = read_only;
             self
         }
 
         fn with_schema(mut self, schema: Value) -> Self {
-            self.def.input_schema = schema;
+            self.def.parameters = schema;
             self
         }
 
@@ -430,28 +497,28 @@ mod tests {
 
     #[async_trait]
     impl Tool for FakeTool {
-        fn definition(&self) -> ToolDefinition {
-            self.def.clone()
+        fn definition(&self) -> &ToolDefinition {
+            &self.def
         }
 
-        async fn execute(&self, input: Value, ctx: ToolExecContext) -> anyhow::Result<ToolOutput> {
+        async fn call(&self, call: &ToolCall, ctx: &ToolExecContext) -> anyhow::Result<ToolOutput> {
             self.executed.store(true, Ordering::SeqCst);
             if let Some(delay) = self.sleep {
                 time::sleep(delay).await;
             }
             if let Some(delay) = self.cancel_after {
                 // İptali çağrının ortasında tetikleyen sahne.
-                let token = ctx.cancel.clone();
+                let token = ctx.cancellation.clone();
                 tokio::spawn(async move {
                     time::sleep(delay).await;
                     token.cancel();
                 });
                 time::sleep(Duration::from_secs(30)).await;
             }
-            Ok(self.output.clone().unwrap_or_else(|| ToolOutput::Inline {
-                text: format!("echo:{}", input),
-                value: None,
-            }))
+            Ok(self
+                .output
+                .clone()
+                .unwrap_or_else(|| ToolOutput::ok_json(json!(format!("echo:{}", call.arguments)))))
         }
     }
 
@@ -495,9 +562,8 @@ mod tests {
 
     fn ctx() -> ToolExecContext {
         ToolExecContext {
-            tenant_id: "t_test".to_owned(),
-            cancel: CancellationToken::new(),
-            deadline: None,
+            session_id: Some("sess_test".to_owned()),
+            ..ToolExecContext::default()
         }
     }
 
@@ -525,8 +591,8 @@ mod tests {
         );
         assert!(denied_reason(&outcome).contains("bilinmeyen tool"));
         match outcome.output {
-            ToolOutput::Rejected { .. } => {}
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Denied(_) => {}
+            other => panic!("Denied bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -575,10 +641,9 @@ mod tests {
             .await,
         );
         assert_eq!(outcome.decision, Decision::Allow);
-        match outcome.output {
-            ToolOutput::Inline { text, .. } => assert_eq!(text, r#"echo:{"k":1}"#),
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
-        }
+        assert_eq!(outcome.text, r#"echo:{"k":1}"#);
+        assert!(matches!(outcome.output, ToolOutput::Ok(_)));
+        assert!(!outcome.truncated);
         assert!(outcome.duration >= Duration::ZERO);
     }
 
@@ -606,7 +671,7 @@ mod tests {
         assert_eq!(approving.request_count(), 1);
         assert!(tool.executed.load(Ordering::SeqCst));
 
-        // Onay vermeyen sink → Rejected.
+        // Onay vermeyen sink → Denied.
         let denying = RecordingSink::denying();
         let outcome = must(
             execute_call(
@@ -621,8 +686,8 @@ mod tests {
             .await,
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("onay reddedildi")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Denied(reason) => assert!(reason.contains("onay reddedildi")),
+            other => panic!("Denied bekleniyordu, geldi: {other:?}"),
         }
         assert_eq!(denying.request_count(), 1);
     }
@@ -683,14 +748,14 @@ mod tests {
             }
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("yasaklı")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Denied(reason) => assert!(reason.contains("yasaklı")),
+            other => panic!("Denied bekleniyordu, geldi: {other:?}"),
         }
         assert!(!tool.executed.load(Ordering::SeqCst));
     }
 
     #[tokio::test]
-    async fn tool_timeout_becomes_rejected() {
+    async fn tool_timeout_becomes_err_output() {
         let registry = ToolRegistry::new();
         let tool = Arc::new(
             FakeTool::echo("slow", 1000)
@@ -712,8 +777,8 @@ mod tests {
             .await,
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("zaman aşımı")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Err(reason) => assert!(reason.contains("zaman aşımı")),
+            other => panic!("Err bekleniyordu, geldi: {other:?}"),
         }
         assert!(outcome.duration >= Duration::from_millis(80));
     }
@@ -744,8 +809,8 @@ mod tests {
             .await,
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("zaman aşımı")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Err(reason) => assert!(reason.contains("zaman aşımı")),
+            other => panic!("Err bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -770,8 +835,8 @@ mod tests {
             .await,
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("iptal")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Skipped(reason) => assert!(reason.contains("iptal")),
+            other => panic!("Skipped bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -779,10 +844,11 @@ mod tests {
     async fn oversized_output_is_truncated_with_omitted_bytes() {
         let registry = ToolRegistry::new();
         let big = "a".repeat(1_000);
-        let tool = Arc::new(FakeTool::echo("big", 100).with_output(ToolOutput::Inline {
-            text: big,
-            value: Some(json!(1)),
-        }));
+        let tool = Arc::new(
+            FakeTool::echo("big", 100).with_output(ToolOutput::ok_json(json!({
+                "body": big
+            }))),
+        );
         must(registry.register(tool));
 
         let outcome = must(
@@ -797,18 +863,11 @@ mod tests {
             )
             .await,
         );
-        match outcome.output {
-            ToolOutput::Truncated {
-                text,
-                omitted_bytes,
-            } => {
-                assert!(text.contains("karakter atlandı"));
-                assert!(text.chars().count() <= 100);
-                assert!(omitted_bytes > 0);
-                assert!(omitted_bytes < 1_000);
-            }
-            other => panic!("Truncated bekleniyordu, geldi: {other:?}"),
-        }
+        assert!(outcome.truncated, "çıktı truncate edilmeliydi");
+        assert!(outcome.text.contains("karakter atlandı"));
+        assert!(outcome.text.chars().count() <= 100);
+        assert!(outcome.omitted_bytes > 0);
+        assert!(outcome.omitted_bytes < 1_100);
     }
 
     #[tokio::test]
@@ -816,10 +875,8 @@ mod tests {
         let registry = ToolRegistry::new();
         let secret = "sk-proj-abcdef1234567890abcdef12";
         let tool = Arc::new(
-            FakeTool::echo("leaky", 1000).with_output(ToolOutput::Inline {
-                text: format!("anahtar {secret} sızdı"),
-                value: None,
-            }),
+            FakeTool::echo("leaky", 1000)
+                .with_output(ToolOutput::ok_text(format!("anahtar {secret} sızdı"))),
         );
         must(registry.register(tool));
 
@@ -835,43 +892,50 @@ mod tests {
             )
             .await,
         );
-        match outcome.output {
-            ToolOutput::Inline { text, .. } => {
-                assert!(text.contains(crate::redaction::MASK));
-                assert!(!text.contains(secret));
-            }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
-        }
+        assert!(outcome.text.contains(crate::redaction::MASK));
+        assert!(!outcome.text.contains(secret));
     }
 
     #[tokio::test]
-    async fn tool_error_maps_to_rejected() {
-        struct BrokenTool;
-        #[async_trait]
-        impl Tool for BrokenTool {
-            fn definition(&self) -> ToolDefinition {
-                ToolDefinition {
-                    name: "broken".to_owned(),
-                    description: "patlar".to_owned(),
-                    input_schema: json!({"type": "object"}),
-                    risk_class: RiskClass::ReadOnly,
-                    read_only: true,
-                    timeout: Duration::from_secs(5),
-                    max_result_chars: 100,
+    async fn tool_error_maps_to_err_output() {
+        struct BrokenTool {
+            def: ToolDefinition,
+        }
+
+        impl BrokenTool {
+            fn new() -> Self {
+                Self {
+                    def: ToolDefinition {
+                        name: "broken".to_owned(),
+                        description: "patlar".to_owned(),
+                        parameters: json!({"type": "object"}),
+                        category: ToolCategory::System,
+                        risk: RiskClass::ReadOnly,
+                        read_only: true,
+                        max_result_chars: 100,
+                        default_timeout: Some(Duration::from_secs(5)),
+                    },
                 }
             }
+        }
 
-            async fn execute(
+        #[async_trait]
+        impl Tool for BrokenTool {
+            fn definition(&self) -> &ToolDefinition {
+                &self.def
+            }
+
+            async fn call(
                 &self,
-                _input: Value,
-                _ctx: ToolExecContext,
+                _call: &ToolCall,
+                _ctx: &ToolExecContext,
             ) -> anyhow::Result<ToolOutput> {
                 Err(anyhow::anyhow!("arka plan çöktü"))
             }
         }
 
         let registry = ToolRegistry::new();
-        must(registry.register(Arc::new(BrokenTool)));
+        must(registry.register(Arc::new(BrokenTool::new())));
         let outcome = must(
             execute_call(
                 &registry,
@@ -885,8 +949,8 @@ mod tests {
             .await,
         );
         match outcome.output {
-            ToolOutput::Rejected { reason } => assert!(reason.contains("arka plan çöktü")),
-            other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Err(reason) => assert!(reason.contains("arka plan çöktü")),
+            other => panic!("Err bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -909,6 +973,17 @@ mod tests {
         let (kept, omitted) = truncate_head_tail("kısa", 100);
         assert_eq!(kept, "kısa");
         assert_eq!(omitted, 0);
+    }
+
+    #[test]
+    fn limit_output_renders_plain_strings_directly() {
+        let limited = limit_output(ToolOutput::ok_text("düz metin"), 100);
+        assert_eq!(limited.text, "düz metin");
+        assert!(!limited.truncated);
+        assert!(matches!(limited.output, ToolOutput::Ok(_)));
+
+        let structured = limit_output(ToolOutput::ok_json(json!({"a": 1})), 100);
+        assert_eq!(structured.text, r#"{"a":1}"#);
     }
 
     #[test]

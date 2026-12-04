@@ -22,7 +22,7 @@
 //! - Iteration sayacı her model çağrısından önce harcanır (`api_call_count`
 //!   parity); `max_iterations` model çağrısı sayısının tavanıdır.
 //! - Tool çağrısı tetikleyicisi `tool_calls` varlığıdır; `StopReason` yalnızca
-//!   usage/bilgi amaçlı taşınır (bazı provider'lar tool çağrılarını `EndTurn`
+//!   usage/bilgi amaçlı taşınır (bazı provider'lar tool çağrılarını `Stop`
 //!   ile kapatabilir).
 //! - Phase-1 sınırlamalar: model adı boş bırakılır (router kararı), tool
 //!   şemaları isteğe eklenmez, onay (approval) akışı ve streaming tüketimi
@@ -34,10 +34,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 
 use crate::budget::BudgetLedger;
-use crate::core_types::{CompletionRequest, Message, StopReason};
+use crate::core_types::{CompletionRequest, ContentBlock, Message, Role, StopReason, ToolCall};
 use crate::error::AgentError;
 use crate::events::TurnEvent;
-use crate::ports::{ModelGateway, ToolExecContext, ToolRuntime};
+use crate::ports::{ModelGateway, ToolRuntime, ephemeral_tool_exec_context};
 use crate::turn::{TurnPhase, TurnSignal, transition};
 
 /// Basit turn döngüsü: model çağır → tool çağrılarını yürüt → sonuçları
@@ -111,16 +111,16 @@ pub async fn run_simple_turn(
             },
         };
 
-        budget.consume_usage(&response.usage);
+        budget.consume_usage(response.usage);
         if matches!(
             response.stop_reason,
-            StopReason::MaxTokens | StopReason::Refusal
+            StopReason::Length | StopReason::ContentFilter
         ) {
             debug!(stop_reason = ?response.stop_reason, "model sonlanma sebebi");
         }
 
-        let message = response.message;
-        let calls = message.tool_calls.clone();
+        let calls = response.tool_calls.clone();
+        let message = assistant_message(&response.content, &calls);
         messages.push(message);
 
         if calls.is_empty() {
@@ -138,7 +138,7 @@ pub async fn run_simple_turn(
             });
         }
 
-        let ctx = ToolExecContext::ephemeral(cancel.clone());
+        let ctx = ephemeral_tool_exec_context(cancel.clone());
         let results = match tools.execute_calls(calls, ctx).await {
             Ok(results) => results,
             Err(err) => {
@@ -197,4 +197,18 @@ fn fail_turn(
 /// her ikisi `TurnRequest`/`ContextProvider` entegrasyonuyla gelir.
 fn build_request(messages: &[Message]) -> CompletionRequest {
     CompletionRequest::new(String::new(), messages.to_vec())
+}
+
+/// Provider yanıtını transcript satırına çevirir: metin varsa [`ContentBlock::Text`]
+/// bloğu, tool çağrıları varsa `tool_calls` alanı doldurulur (çekirdek `Message`
+/// sözleşmesi: her iki alan da opsiyonel taşınır).
+fn assistant_message(content: &str, calls: &[ToolCall]) -> Message {
+    let mut message = Message::new(Role::Assistant);
+    if !content.is_empty() {
+        message.content = vec![ContentBlock::text(content)];
+    }
+    if !calls.is_empty() {
+        message.tool_calls = Some(calls.to_vec());
+    }
+    message
 }

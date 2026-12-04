@@ -5,13 +5,6 @@ edition = "2024"
 license.workspace = true
 description = "Terminal tool'u: shell-process backend'leri (native, docker, ssh), arka plan işler ve çıktı akışı."
 
-[features]
-# Phase 1 not: `hermes-core` Tool sözleşmesi (ToolDefinition/ToolExecContext/ToolOutput/
-# RiskClass) paralel ajanın phase1/12-core dalında geliştiriliyor ve henüz main'de değil.
-# `tool` modülü bu sözleşmeye derlendiğinden, sözleşme main'e inene kadar
-# `core-tool` özelliği kapalı tutulur; merge sonrası modül koşulsuz hale getirilir.
-core-tool = []
-
 [dependencies]
 hermes-core = { workspace = true }
 async-trait = { workspace = true }

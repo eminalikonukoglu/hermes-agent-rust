@@ -5,6 +5,8 @@
 //! dispatch). DAG tabanlı scheduler Phase 2 kapsamındadır; bu crate yalnızca
 //! soyutlama tutar, somut tool'lar `hermes-tool-*` crate'lerinde yaşar.
 
+use std::time::Duration;
+
 pub mod audit;
 pub mod executor;
 pub mod policy;
@@ -14,7 +16,8 @@ pub mod validate;
 
 pub use audit::{AuditEvent, AuditSink, JsonlAuditSink, MemoryAuditSink};
 pub use executor::{
-    ApprovalRequest, ApprovalSink, ApprovalVerdict, AutoApprove, DenyAll, ExecOutcome, execute_call,
+    ApprovalRequest, ApprovalSink, ApprovalVerdict, AutoApprove, DenyAll, ExecOutcome,
+    LimitedOutput, execute_call, limit_output,
 };
 pub use policy::{ApprovalPolicy, ApprovedSet, Decision};
 pub use registry::{RegistrationError, ToolRegistry};
@@ -22,6 +25,11 @@ pub use validate::{ValidationError, validate_input};
 
 /// Varsayılan sonuç karakter sınırı (docs/05 §3.5 tablosundaki 100 000).
 pub const DEFAULT_MAX_RESULT_CHARS: usize = 100_000;
+
+/// Tanımında `default_timeout: None` bildiren tool'lar için executor
+/// varsayılan zaman aşımı (çekirdek `ToolDefinition.default_timeout`
+/// opsiyoneldir; executor'ın yine de somut bir bütçeye ihtiyacı vardır).
+pub const DEFAULT_TOOL_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Hata gövdesi için üst sınır (parity: `_MAX_TOOL_ERROR_CHARS`).
 pub const MAX_ERROR_CHARS: usize = 2_048;

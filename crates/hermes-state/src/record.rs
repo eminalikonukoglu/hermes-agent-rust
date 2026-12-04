@@ -1,8 +1,7 @@
 //! Turn kaydı: bir turn'in istek/yanıt/usage özeti (kalıcılık ve telemetri girdisi).
 
+use hermes_core::{Message, Usage};
 use serde::{Deserialize, Serialize};
-
-use crate::contract::{Message, Usage};
 
 /// Tek bir turn'in kalıcı kaydı.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

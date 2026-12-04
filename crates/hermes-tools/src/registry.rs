@@ -49,7 +49,7 @@ impl ToolRegistry {
     /// Tool'u kaydeder. Aynı isim ikinci kez kaydedilirse hata döner;
     /// çakışma `RegistrationError::Duplicate` ile reddedilir — sessiz ezme yoktur.
     pub fn register(&self, tool: Arc<dyn Tool>) -> Result<(), RegistrationError> {
-        let name = tool.definition().name;
+        let name = tool.definition().name.clone();
         let mut guard = self.write_guard();
         if guard.contains_key(name.as_str()) {
             return Err(RegistrationError::Duplicate(name));
@@ -67,7 +67,7 @@ impl ToolRegistry {
     pub fn definitions(&self) -> Vec<ToolDefinition> {
         self.read_guard()
             .values()
-            .map(|tool| tool.definition())
+            .map(|tool| tool.definition().clone())
             .collect()
     }
 
@@ -105,58 +105,58 @@ impl ToolRegistry {
 mod tests {
     use super::*;
     use crate::test_support::must;
-    use hermes_core::{RiskClass, ToolExecContext, ToolOutput};
-    use serde_json::{Value, json};
+    use hermes_core::{RiskClass, ToolCategory, ToolDefinition, ToolExecContext, ToolOutput};
+    use serde_json::json;
     use std::time::Duration;
 
     /// Sabit metin döndüren sahte tool.
     struct Stub {
-        name: String,
+        def: ToolDefinition,
+    }
+
+    impl Stub {
+        fn new(name: &str) -> Self {
+            Self {
+                def: ToolDefinition {
+                    name: name.to_owned(),
+                    description: "stub".to_owned(),
+                    parameters: json!({"type": "object"}),
+                    category: ToolCategory::System,
+                    risk: RiskClass::ReadOnly,
+                    read_only: true,
+                    max_result_chars: 100,
+                    default_timeout: Some(Duration::from_secs(5)),
+                },
+            }
+        }
     }
 
     #[async_trait::async_trait]
     impl Tool for Stub {
-        fn definition(&self) -> ToolDefinition {
-            ToolDefinition {
-                name: self.name.clone(),
-                description: "stub".to_owned(),
-                input_schema: json!({"type": "object"}),
-                risk_class: RiskClass::ReadOnly,
-                read_only: true,
-                timeout: Duration::from_secs(5),
-                max_result_chars: 100,
-            }
+        fn definition(&self) -> &ToolDefinition {
+            &self.def
         }
 
-        async fn execute(
+        async fn call(
             &self,
-            _input: Value,
-            _ctx: ToolExecContext,
+            _call: &hermes_core::ToolCall,
+            _ctx: &ToolExecContext,
         ) -> anyhow::Result<ToolOutput> {
-            Ok(ToolOutput::Inline {
-                text: format!("{} çıktısı", self.name),
-                value: None,
-            })
+            Ok(ToolOutput::ok_text(format!("{} çıktısı", self.def.name)))
         }
     }
 
     #[test]
     fn register_get_and_duplicate_rejection() {
         let registry = ToolRegistry::new();
-        must(registry.register(Arc::new(Stub {
-            name: "a".to_owned(),
-        })));
-        must(registry.register(Arc::new(Stub {
-            name: "b".to_owned(),
-        })));
+        must(registry.register(Arc::new(Stub::new("a"))));
+        must(registry.register(Arc::new(Stub::new("b"))));
 
         assert!(registry.get("a").is_some());
         assert!(registry.get("missing").is_none());
         assert_eq!(registry.len(), 2);
 
-        let err = registry.register(Arc::new(Stub {
-            name: "a".to_owned(),
-        }));
+        let err = registry.register(Arc::new(Stub::new("a")));
         match err {
             Err(RegistrationError::Duplicate(name)) => assert_eq!(name, "a"),
             other => panic!("Duplicate bekleniyordu, geldi: {other:?}"),
@@ -167,9 +167,7 @@ mod tests {
     fn definitions_are_deterministically_sorted() {
         let registry = ToolRegistry::new();
         for name in ["zulu", "alpha", "mike"] {
-            must(registry.register(Arc::new(Stub {
-                name: name.to_owned(),
-            })));
+            must(registry.register(Arc::new(Stub::new(name))));
         }
         assert_eq!(registry.names(), vec!["alpha", "mike", "zulu"]);
         let defs = registry.definitions();

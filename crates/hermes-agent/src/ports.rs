@@ -17,11 +17,39 @@
 //!   port olarak sonradan eklenir.
 
 use async_trait::async_trait;
-use tokio::sync::mpsc;
+use hermes_state::SessionSnapshot;
 use tokio_util::sync::CancellationToken;
 
-use crate::core_types::{CompletionRequest, CompletionResponse, StreamEvent, ToolCall};
-use hermes_state::SessionSnapshot;
+pub use hermes_core::{
+    CompletionRequest, CompletionResponse, EventStream, StreamEvent, ToolCall, ToolExecContext,
+};
+
+/// Çekirdek [`ToolExecContext`]'i session/turn kimlikleriyle kurar; deadline
+/// ve call korelasyonu çağıran tarafından sonradan eklenebilir.
+#[must_use]
+pub fn tool_exec_context(
+    session_id: impl Into<String>,
+    turn_id: impl Into<String>,
+    cancellation: CancellationToken,
+) -> ToolExecContext {
+    ToolExecContext {
+        session_id: Some(session_id.into()),
+        turn_id: Some(turn_id.into()),
+        cancellation,
+        ..ToolExecContext::default()
+    }
+}
+
+/// Session/turn kimliği bilinmeyen prototip çağrılar için bağlam; turn
+/// kimliği rastgele UUIDv7'den üretilir.
+#[must_use]
+pub fn ephemeral_tool_exec_context(cancellation: CancellationToken) -> ToolExecContext {
+    ToolExecContext {
+        turn_id: Some(uuid::Uuid::now_v7().to_string()),
+        cancellation,
+        ..ToolExecContext::default()
+    }
+}
 
 /// Model erişiminin agent tarafından görünen yüzü.
 #[async_trait]
@@ -30,45 +58,11 @@ pub trait ModelGateway: Send + Sync {
     /// credential yenilemeyi yürütebilir; agent bu detayları görmez.
     async fn complete(&self, request: CompletionRequest) -> anyhow::Result<CompletionResponse>;
 
-    /// Streaming: normalize edilmiş [`StreamEvent`] akışı döner. Akış
-    /// başladıktan sonra provider değiştirilemez; erken kopma `Error`
-    /// event'i veya `Err` ile bildirilir.
-    async fn stream(
-        &self,
-        request: CompletionRequest,
-    ) -> anyhow::Result<mpsc::Receiver<StreamEvent>>;
-}
-
-/// Bir tool çağrı grubunun yürütme bağlamı.
-#[derive(Debug, Clone)]
-pub struct ToolExecContext {
-    /// Çağrıların ait olduğu session.
-    pub session_id: String,
-    /// Çağrıların ait olduğu turn (`{session_id}:{turn_seq}`).
-    pub turn_id: String,
-    /// Turn'in iptal token'ı; koşan tool'lara yayılır (hard interrupt).
-    pub cancel: CancellationToken,
-}
-
-impl ToolExecContext {
-    /// Bağlam kurar.
-    pub fn new(
-        session_id: impl Into<String>,
-        turn_id: impl Into<String>,
-        cancel: CancellationToken,
-    ) -> Self {
-        Self {
-            session_id: session_id.into(),
-            turn_id: turn_id.into(),
-            cancel,
-        }
-    }
-
-    /// Session/turn kimliği bilinmeyen prototip çağrılar için bağlam; turn
-    /// kimliği rastgele UUIDv7'den üretilir.
-    pub fn ephemeral(cancel: CancellationToken) -> Self {
-        Self::new(String::new(), uuid::Uuid::now_v7().to_string(), cancel)
-    }
+    /// Streaming: normalize edilmiş [`StreamEvent`] akışı döner (çekirdek
+    /// [`EventStream`] tipi: `Pin<Box<dyn Stream>>`). Akış başladıktan sonra
+    /// provider değiştirilemez; erken kopma `Err` veya akış içindeki hata
+    /// öğesiyle bildirilir.
+    async fn stream(&self, request: CompletionRequest) -> anyhow::Result<EventStream>;
 }
 
 /// Bir tool çağrısının sonucu (istek sırasıyla transcripte yazılır).

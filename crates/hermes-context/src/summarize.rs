@@ -20,6 +20,8 @@ pub trait SummaryModel: Send + Sync {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
     use super::*;
 
     /// Mock SummaryModel — LLM yok; sözleşmenin implementasyon-tarafı taşınabilirliğini kanıtlar.

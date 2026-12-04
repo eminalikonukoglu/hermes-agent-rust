@@ -15,12 +15,4 @@
 pub mod backend;
 pub mod native;
 pub mod stream;
-
-// `hermes-core` Tool sözleşmesi merge edilene kadar kapalı (bkz. Cargo.toml [features]).
-#[cfg(feature = "core-tool")]
 pub mod tool;
-
-// Phase 1 ara not: `hermes-core` henüz stub olduğu için `tool` modülü kapalıyken
-// bağımlılık "kullanılmıyor" uyarısı üretir; merge sonrası bu satır gereksizleşir
-// (tool modülü gerçek kullanımı taşır) ve kaldırılır.
-use hermes_core as _;

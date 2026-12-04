@@ -18,9 +18,5 @@ tracing = { workspace = true }
 # Workspace tablosunda yok; burada sabitlenir (root Cargo.toml'a dokunulmaz).
 regex = "1"
 
-[dev-dependencies]
-# Testlerde CancellationToken için.
-tokio-util = { workspace = true }
-
 [lints]
 workspace = true

@@ -55,7 +55,10 @@ pub fn estimate_message(message: &Message) -> u64 {
         .iter()
         .map(|block| match block {
             ContentBlock::Text { text } => estimate_str(text),
-            ContentBlock::Image { .. } => DEFAULT_IMAGE_TOKEN_COST,
+            ContentBlock::Image { .. } | ContentBlock::Audio { .. } => DEFAULT_IMAGE_TOKEN_COST,
+            // Opaque vendor payload'ı baytına göre fiyatlamayız (P13 kuralı):
+            // tahmin yalnızca tanımlı bloklar üzerinden yapılır.
+            ContentBlock::Extension { .. } => 0,
         })
         .sum()
 }
@@ -87,19 +90,19 @@ impl TokenEstimator for RoughTokenEstimator {}
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
     use super::*;
-    use hermes_core::{Message, Role};
+    use hermes_core::{MediaData, Message, Role};
 
     /// Test yardımcıları — `panic!` tabanlı, clippy::unwrap_used temiz.
-    fn text_message(id: &str, role: Role, text: &str) -> Message {
+    fn text_message(role: Role, text: &str) -> Message {
         Message {
-            id: id.to_owned(),
             role,
             content: vec![ContentBlock::Text {
                 text: text.to_owned(),
             }],
-            tool_calls: Vec::new(),
-            tool_call_id: None,
+            ..Message::default()
         }
     }
 
@@ -134,10 +137,7 @@ mod tests {
         let turkish = "ğüşiöçıİĞÜŞÖÇ";
         assert_eq!(estimate_str(turkish), 7);
         // Kendi-tutarlılık: aynı kural string'in gerçek UTF-8 uzunluğundan da üretilir.
-        assert_eq!(
-            estimate_str(turkish),
-            (turkish.len() as u64).div_ceil(4) as u64
-        );
+        assert_eq!(estimate_str(turkish), (turkish.len() as u64).div_ceil(4));
         assert!(
             turkish.len() > turkish.chars().count(),
             "çok-baytlı Türkçe harfler varsayımı"
@@ -170,27 +170,32 @@ mod tests {
 
     #[test]
     fn estimate_message_sums_text_blocks() {
-        let message = text_message("m1", Role::User, "hello world");
+        let message = text_message(Role::User, "hello world");
         assert_eq!(estimate_message(&message), 3);
     }
 
     #[test]
     fn estimate_message_prices_images_with_default_cost() {
         let message = Message {
-            id: "m2".to_owned(),
             role: Role::User,
             content: vec![
                 ContentBlock::Text {
                     text: "abc".to_owned(), // ceil(3/4) = 1
                 },
                 ContentBlock::Image {
-                    mime_type: "image/png".to_owned(),
-                    data_base64: "AAAA".to_owned(),
+                    media_type: "image/png".to_owned(),
+                    data: MediaData::Base64 {
+                        data: "AAAA".to_owned(),
+                    },
+                },
+                ContentBlock::Extension {
+                    vendor: "acme".to_owned(),
+                    payload: serde_json::json!({"x": 1}),
                 },
             ],
-            tool_calls: Vec::new(),
-            tool_call_id: None,
+            ..Message::default()
         };
+        // Extension opaque payload fiyatlanmaz; metin + görsel bedeli.
         assert_eq!(estimate_message(&message), DEFAULT_IMAGE_TOKEN_COST + 1);
     }
 
@@ -198,8 +203,8 @@ mod tests {
     fn estimator_trait_is_object_safe_and_sum_behaves() {
         let estimator: Box<dyn TokenEstimator> = Box::<RoughTokenEstimator>::default();
         let messages = vec![
-            text_message("a", Role::System, "hello world"), // 3
-            text_message("b", Role::User, "日本語テスト"),  // 6
+            text_message(Role::System, "hello world"), // 3
+            text_message(Role::User, "日本語テスト"),  // 6
         ];
         assert_eq!(estimator.estimate_messages(&messages), 9);
         assert_eq!(estimator.estimate_str("日本語テスト"), 6);

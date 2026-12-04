@@ -5,11 +5,9 @@
 //! (yeni snapshot üretir). SQLite/WAL kalıcılığı `hermes-storage`'la hizalanarak
 //! sonraki adımda eklenir.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
+use hermes_core::Message;
 use serde::{Deserialize, Serialize};
-
-use crate::contract::Message;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Bir session'ın tam durum anlık görüntüsü.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -49,8 +49,8 @@ impl BudgetLedger {
     }
 
     /// Bir API çağrısının usage'ını birikime ekler (saturating toplam).
-    pub fn consume_usage(&mut self, usage: &Usage) {
-        self.usage_accum.accumulate(usage);
+    pub fn consume_usage(&mut self, usage: Usage) {
+        self.usage_accum = self.usage_accum.saturating_add(usage);
     }
 
     /// Bütçe tükendi mi? (iteration limiti doldu **veya** duvar saati deadline'ı geçti)

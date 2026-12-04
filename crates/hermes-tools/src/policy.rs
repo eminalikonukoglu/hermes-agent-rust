@@ -111,7 +111,7 @@ impl ApprovalPolicy {
             };
         }
 
-        match def.risk_class {
+        match def.risk {
             // Critical asla sessizce geçmez (onay seti dahil).
             RiskClass::Critical => return Decision::RequireApproval,
             RiskClass::ReadOnly => return Decision::Allow,
@@ -136,11 +136,12 @@ mod tests {
         ToolDefinition {
             name: name.to_owned(),
             description: "test".to_owned(),
-            input_schema: json!({"type": "object"}),
-            risk_class: risk,
+            parameters: json!({"type": "object"}),
+            category: hermes_core::ToolCategory::System,
+            risk,
             read_only,
-            timeout: Duration::from_secs(5),
             max_result_chars: 100,
+            default_timeout: Some(Duration::from_secs(5)),
         }
     }
 

@@ -1,9 +1,9 @@
-//! hermes-state tip testleri: serde yuvarlama, snapshot davranışı ve sözleşme
-//! aynasının biçim sözleşmeleri.
+//! hermes-state tip testleri: serde yuvarlama ve snapshot davranışı.
+//!
+//! Sözleşme veri tipleri (`Message`, `Usage`, …) `hermes-core`'dan gelir;
+//! ayna modülü merge ile kaldırıldı (Ajan #21 entegrasyonu).
 
-use hermes_state::contract::{
-    ContentBlock, Message, MessageId, Role, StopReason, StreamEvent, ToolCall, Usage,
-};
+use hermes_core::{ContentBlock, MediaData, Message, MessageId, Role, StopReason, ToolCall, Usage};
 use hermes_state::{SessionSnapshot, TurnRecord};
 
 #[test]
@@ -27,7 +27,7 @@ fn snapshot_yaratma_ekleme_ilerletme() {
 fn snapshot_serde_yuvarlama() -> Result<(), serde_json::Error> {
     let mut snapshot = SessionSnapshot::new("sess-42");
     snapshot.append_message(Message::user("girdi"));
-    snapshot.append_message(Message::assistant("yanıt"));
+    snapshot.append_message(Message::assistant_text("yanıt"));
     snapshot.advance_turn();
 
     let encoded = serde_json::to_string(&snapshot)?;
@@ -41,29 +41,28 @@ fn turn_record_serde_yuvarlama() -> Result<(), serde_json::Error> {
     let record = TurnRecord::new(
         "sess-42:1",
         Message::user("girdi"),
-        Message::assistant("yanıt"),
+        Message::assistant_text("yanıt"),
         Usage {
-            input: 12,
-            output: 34,
-            cache_read: 5,
-            cache_write: 6,
+            input_tokens: 12,
+            output_tokens: 34,
+            cache_read_tokens: 5,
+            cache_write_tokens: 6,
+            ..Usage::default()
         },
     );
 
     let encoded = serde_json::to_string(&record)?;
     let decoded: TurnRecord = serde_json::from_str(&encoded)?;
     assert_eq!(decoded, record);
-    assert_eq!(decoded.usage.billed_total(), 46);
+    assert_eq!(decoded.usage.total(), 46);
     Ok(())
 }
 
 #[test]
 fn message_metin_blok_birlestirme() {
-    let message = Message::new(
-        Role::Assistant,
-        vec![ContentBlock::text("bir"), ContentBlock::text("iki")],
-    );
-    assert_eq!(message.text(), "bir\niki");
+    let mut message = Message::new(Role::Assistant);
+    message.content = vec![ContentBlock::text("bir"), ContentBlock::text("iki")];
+    assert_eq!(message.text(), "biriki");
 }
 
 #[test]
@@ -92,64 +91,33 @@ fn content_block_etiket_biçimi() -> Result<(), serde_json::Error> {
 
     let image = serde_json::to_value(ContentBlock::Image {
         media_type: "image/png".to_owned(),
-        data: "aGVsbG8=".to_owned(),
+        data: MediaData::Base64 {
+            data: "aGVsbG8=".to_owned(),
+        },
     })?;
     assert_eq!(image["type"], "image");
     assert_eq!(image["media_type"], "image/png");
+    assert_eq!(image["data"]["kind"], "base64");
     Ok(())
 }
 
 #[test]
-fn stream_event_serde_yuvarlama() -> Result<(), serde_json::Error> {
-    let events = vec![
-        StreamEvent::MessageStart {
-            model: "fake-model".to_owned(),
-        },
-        StreamEvent::TextDelta {
-            delta: "sel".to_owned(),
-        },
-        StreamEvent::ToolCallDelta {
-            index: 0,
-            id: Some("call_1".to_owned()),
-            name: Some("search".to_owned()),
-            arguments_delta: "{\"q\":".to_owned(),
-        },
-        StreamEvent::MessageEnd {
-            usage: Usage::default(),
-            stop_reason: StopReason::ToolUse,
-        },
-        StreamEvent::Error {
-            message: "kesildi".to_owned(),
-        },
-    ];
-
-    for event in events {
-        let encoded = serde_json::to_value(&event)?;
-        let decoded: StreamEvent = serde_json::from_value(encoded)?;
-        assert_eq!(decoded, event);
-    }
-
-    let tool_call = ToolCall {
-        id: "call_1".to_owned(),
-        name: "search".to_owned(),
-        arguments: serde_json::json!({ "q": "hermes" }),
-    };
-    let encoded = serde_json::to_value(&tool_call)?;
+fn tool_call_serde_yuvarlama() -> Result<(), serde_json::Error> {
+    let tool_call = ToolCall::new("call_1", "search", r#"{"q":"hermes"}"#);
+    let encoded = serde_json::to_value(tool_call.clone())?;
     let decoded: ToolCall = serde_json::from_value(encoded)?;
     assert_eq!(decoded, tool_call);
     Ok(())
 }
-
 #[test]
 fn stop_reason_serde_yuvarlama() -> Result<(), serde_json::Error> {
     for reason in [
-        StopReason::EndTurn,
-        StopReason::ToolUse,
-        StopReason::MaxTokens,
-        StopReason::Refusal,
-        StopReason::Other("unknown".to_owned()),
+        StopReason::Stop,
+        StopReason::ToolCalls,
+        StopReason::Length,
+        StopReason::ContentFilter,
     ] {
-        let encoded = serde_json::to_value(&reason)?;
+        let encoded = serde_json::to_value(reason)?;
         let decoded: StopReason = serde_json::from_value(encoded)?;
         assert_eq!(decoded, reason);
     }

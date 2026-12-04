@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use hermes_core::{RiskClass, Tool, ToolDefinition, ToolExecContext, ToolOutput};
+use hermes_core::{
+    RiskClass, Tool, ToolCall, ToolCategory, ToolDefinition, ToolExecContext, ToolOutput,
+};
 use hermes_tools::DEFAULT_MAX_RESULT_CHARS;
 use serde_json::{Value, json};
 
@@ -20,39 +22,42 @@ pub const ENTRY_LIMIT_CAP: u64 = 2_000;
 /// `list_dir` tool'u — salt okunur; symlink'leri takip etmez.
 pub struct ListDir {
     root: Arc<FsRoot>,
+    definition: ToolDefinition,
 }
 
 impl ListDir {
     /// Allowlist köküyle oluştur.
     pub fn new(root: Arc<FsRoot>) -> Self {
-        Self { root }
-    }
-}
-
-#[async_trait]
-impl Tool for ListDir {
-    fn definition(&self) -> ToolDefinition {
-        ToolDefinition {
-            name: "list_dir".to_owned(),
-            description: "Allowlist kökü altındaki bir dizini listeler; isme göre sıralı, \
-                 symlink'leri takip etmez."
-                .to_owned(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string", "description": "Kök göreli dizin (varsayılan '.')"},
-                    "recursive": {"type": "boolean", "description": "Alt dizinlere in (varsayılan false)"},
-                    "limit": {"type": "integer", "description": "En fazla girdi sayısı (varsayılan 200, üst sınır 2000)"}
-                }
-            }),
-            risk_class: RiskClass::ReadOnly,
-            read_only: true,
-            timeout: Duration::from_secs(30),
-            max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+        Self {
+            root,
+            definition: ToolDefinition {
+                name: "list_dir".to_owned(),
+                description: "Allowlist kökü altındaki bir dizini listeler; isme göre sıralı, \
+                     symlink'leri takip etmez."
+                    .to_owned(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Kök göreli dizin (varsayılan '.')"},
+                        "recursive": {"type": "boolean", "description": "Alt dizinlere in (varsayılan false)"},
+                        "limit": {"type": "integer", "description": "En fazla girdi sayısı (varsayılan 200, üst sınır 2000)"}
+                    }
+                }),
+                category: ToolCategory::Filesystem,
+                risk: RiskClass::ReadOnly,
+                read_only: true,
+                max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+                default_timeout: Some(Duration::from_secs(30)),
+            },
         }
     }
 
-    async fn execute(&self, input: Value, ctx: ToolExecContext) -> anyhow::Result<ToolOutput> {
+    /// Tool gövdesi: ham girdi Value'su üzerinde çalışır (`call` sarmalayıcısı).
+    pub(crate) async fn execute(
+        &self,
+        input: Value,
+        ctx: &ToolExecContext,
+    ) -> anyhow::Result<ToolOutput> {
         let given = match input.get("path") {
             None | Some(Value::Null) => ".".to_owned(),
             Some(Value::String(value)) => value.clone(),
@@ -70,7 +75,7 @@ impl Tool for ListDir {
         let mut entries: Vec<(String, String)> = Vec::new();
         let mut limit_reached = false;
         if recursive {
-            for discovered in walk_dirs(&absolute, &ctx)? {
+            for discovered in walk_dirs(&absolute, ctx)? {
                 if entries.len() as u64 >= limit {
                     limit_reached = true;
                     break;
@@ -84,7 +89,7 @@ impl Tool for ListDir {
         } else {
             let mut reader = tokio::fs::read_dir(&absolute).await.map_err(to_anyhow)?;
             while let Some(entry) = reader.next_entry().await.map_err(to_anyhow)? {
-                if ctx.cancel.is_cancelled() {
+                if ctx.is_cancelled() {
                     anyhow::bail!("çalıştırma iptal edildi");
                 }
                 if entries.len() as u64 >= limit {
@@ -100,25 +105,29 @@ impl Tool for ListDir {
         // Deterministik çıktı: göreli ada göre sırala (büyük/küçük harf duyarsız).
         entries.sort_by_key(|entry| entry.0.to_lowercase());
 
-        let names: Vec<String> = entries.into_iter().map(|(_, line)| line).collect();
-        let mut text = if names.is_empty() {
-            "(boş dizin)".to_owned()
-        } else {
-            names.join("\n")
-        };
-        if limit_reached {
-            text.push_str(&format!("\n… (limit {limit}'e ulaşıldı, liste kısaltıldı)"));
-        }
-
+        let lines: Vec<String> = entries.into_iter().map(|(_, line)| line).collect();
         let relative = display_relative(&absolute, self.root.path());
-        Ok(ToolOutput::Inline {
-            text,
-            value: Some(json!({
-                "path": relative,
-                "limit_reached": limit_reached,
-                "recursive": recursive
-            })),
-        })
+        Ok(ToolOutput::ok_json(json!({
+            "path": relative,
+            "entries": lines,
+            "limit_reached": limit_reached,
+            "recursive": recursive,
+        })))
+    }
+}
+
+#[async_trait]
+impl Tool for ListDir {
+    fn definition(&self) -> &ToolDefinition {
+        &self.definition
+    }
+
+    async fn call(&self, call: &ToolCall, ctx: &ToolExecContext) -> anyhow::Result<ToolOutput> {
+        let input = match call.parse_arguments() {
+            Ok(value) => value,
+            Err(err) => return Ok(ToolOutput::Err(format!("geçersiz argüman JSON'u: {err}"))),
+        };
+        self.execute(input, ctx).await
     }
 }
 
@@ -135,12 +144,12 @@ fn walk_dirs(start: &Path, ctx: &ToolExecContext) -> anyhow::Result<Vec<Discover
     let mut found: Vec<Discovered> = Vec::new();
 
     while let Some(dir) = queue.pop() {
-        if ctx.cancel.is_cancelled() {
+        if ctx.is_cancelled() {
             anyhow::bail!("çalıştırma iptal edildi");
         }
         let mut reader = std::fs::read_dir(&dir).map_err(to_anyhow)?;
         while let Some(entry) = reader.next().transpose().map_err(to_anyhow)? {
-            if ctx.cancel.is_cancelled() {
+            if ctx.is_cancelled() {
                 anyhow::bail!("çalıştırma iptal edildi");
             }
             let path = entry.path();
@@ -179,14 +188,9 @@ mod tests {
     use super::*;
     use crate::test_support::{TempDir, must};
     use std::fs;
-    use tokio_util::sync::CancellationToken;
 
     fn ctx() -> ToolExecContext {
-        ToolExecContext {
-            tenant_id: "t".to_owned(),
-            cancel: CancellationToken::new(),
-            deadline: None,
-        }
+        ToolExecContext::default()
     }
 
     #[tokio::test]
@@ -197,16 +201,24 @@ mod tests {
         must(fs::write(dir.path().join("a-dir/iç.txt"), "y"));
         let tool = ListDir::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({}), ctx()).await);
+        let output = must(tool.execute(json!({}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, value } => {
-                assert_eq!(text, "d a-dir/\nf b.txt (2 bayt)");
-                assert_eq!(
-                    value,
-                    Some(json!({"path": ".", "limit_reached": false, "recursive": false}))
-                );
+            ToolOutput::Ok(value) => {
+                let entries: Vec<String> = value["entries"]
+                    .as_array()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                assert_eq!(entries, vec!["d a-dir/", "f b.txt (2 bayt)"]);
+                assert_eq!(value["path"], ".");
+                assert_eq!(value["limit_reached"], false);
+                assert_eq!(value["recursive"], false);
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -219,31 +231,33 @@ mod tests {
         let tool = ListDir::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         let output = must(
-            tool.execute(json!({"path": "src", "recursive": true}), ctx())
+            tool.execute(json!({"path": "src", "recursive": true}), &ctx())
                 .await,
         );
         match output {
-            ToolOutput::Inline { text, .. } => {
+            ToolOutput::Ok(value) => {
+                let text = value["entries"].to_string();
                 assert!(text.contains("d src/derin/"), "{text}");
                 assert!(text.contains("f src/a.rs"), "{text}");
                 assert!(text.contains("src/derin/b.rs"), "{text}");
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
 
         let limited = must(
-            tool.execute(json!({"path": "src", "recursive": true, "limit": 1}), ctx())
-                .await,
+            tool.execute(
+                json!({"path": "src", "recursive": true, "limit": 1}),
+                &ctx(),
+            )
+            .await,
         );
         match limited {
-            ToolOutput::Inline { text, value } => {
-                assert!(text.contains("limit 1'e ulaşıldı"));
-                assert_eq!(
-                    value,
-                    Some(json!({"path": "src", "limit_reached": true, "recursive": true}))
-                );
+            ToolOutput::Ok(value) => {
+                assert_eq!(value["limit_reached"], true);
+                assert_eq!(value["path"], "src");
+                assert_eq!(value["recursive"], true);
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -253,9 +267,13 @@ mod tests {
         must(fs::write(dir.path().join("f.txt"), "x"));
         let tool = ListDir::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        assert!(tool.execute(json!({"path": "yok"}), ctx()).await.is_err());
-        assert!(tool.execute(json!({"path": "f.txt"}), ctx()).await.is_err());
-        assert!(tool.execute(json!({"path": ".."}), ctx()).await.is_err());
+        assert!(tool.execute(json!({"path": "yok"}), &ctx()).await.is_err());
+        assert!(
+            tool.execute(json!({"path": "f.txt"}), &ctx())
+                .await
+                .is_err()
+        );
+        assert!(tool.execute(json!({"path": ".."}), &ctx()).await.is_err());
     }
 
     #[tokio::test]
@@ -264,10 +282,13 @@ mod tests {
         must(fs::create_dir(dir.path().join("boş")));
         let tool = ListDir::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({"path": "boş"}), ctx()).await);
+        let output = must(tool.execute(json!({"path": "boş"}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, .. } => assert_eq!(text, "(boş dizin)"),
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            ToolOutput::Ok(value) => {
+                let entries = value["entries"].as_array().map(Vec::len).unwrap_or(0);
+                assert_eq!(entries, 0, "boş dizin hiç girdi dönmemeli");
+            }
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -286,18 +307,19 @@ mod tests {
 
         let tool = ListDir::new(Arc::new(must(FsRoot::new(dir.path()))));
         let output = must(
-            tool.execute(json!({"path": ".", "recursive": true}), ctx())
+            tool.execute(json!({"path": ".", "recursive": true}), &ctx())
                 .await,
         );
         match output {
-            ToolOutput::Inline { text, .. } => {
+            ToolOutput::Ok(value) => {
+                let text = value["entries"].to_string();
                 assert!(text.contains("l bağ (symlink)"), "{text}");
                 assert!(
                     !text.contains("bağ/d.txt"),
                     "symlink takip edilmemeli: {text}"
                 );
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
