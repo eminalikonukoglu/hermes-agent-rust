@@ -3,11 +3,15 @@ name = "hermes-provider-openai"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "OpenAI API adaptörü: sohbet tamamlama, streaming ve tool calling."
 
 [dependencies]
-hermes-core = { workspace = true }
-hermes-providers = { workspace = true }
+# OpenAI wire'ı, ortak compatible transport'un OpenAI profiliyle konuşulur
+# (docs/04 §2: ortak wire davranışı tek çekirdekte, adapter crate'ler ince
+# parametrelendirmedir). Responses API ayrı transport olarak Phase 2'de gelir.
+hermes-provider-compatible = { workspace = true }
 tracing = { workspace = true }
 
 [lints]
