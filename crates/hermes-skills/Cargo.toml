@@ -6,10 +6,33 @@ license.workspace = true
 description = "Skill kayıt, doğrulama ve versiyonlama; agentskills.io uyumlu format."
 
 [dependencies]
-hermes-core = { workspace = true }
-hermes-tools = { workspace = true }
+# Not: serde_yaml / sha2 / semver / walkdir sürümleri kök workspace'te sabitlenmediği
+# (docs/08-skills-learning.md Phase 2 kapsamı) için burada doğrudan belirtilir.
+semver = { version = "1", features = ["serde"] }
 serde = { workspace = true }
-tokio = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = "0.9"
+sha2 = "0.10"
+thiserror = { workspace = true }
+walkdir = "2"
+
+# windows-sys 0.52.x sabitleme pini (Windows/GNU linker zinciri): walkdir ve
+# same-file'in winapi-util bağımlılığı ≥0.1.9'da windows-sys ^0.61 çekiyor;
+# 0.59+ raw-dylib import'ları dlltool (GNU as) ister ve bu ortamda mevcut
+# değildir. winapi-util 0.1.8, klasik import decl'li windows-sys 0.52'yi
+# kullanır; GNU ld self-contained import kitaplıklarıyla doğrudan bağlanır.
+[target.'cfg(windows)'.dependencies]
+winapi-util = "=0.1.8"
+
+[dev-dependencies]
+# Not (Windows/GNU linker zinciri): tempfile 3.20+ `getrandom` default
+# feature'ını ve windows-sys ≥0.59 raw-dylib import'larını kullanır; ikisi de
+# dlltool (GNU as) ister ve bu ortamda mevcut değildir (bkz. winapi-util pini).
+# 3.13.0: windows-sys ^0.52 (klasik import decl) + fastrand isim üretimi.
+# Not: workspace'te mio/tokio windows-sys ^0.61 istediği için 0.61 grafikte
+# kalır; tempfile'ın <0.62 aralığı onu seçeceğinden sürüm sabitlenmelidir.
+tempfile = { version = "=3.13.0", default-features = false }
+anyhow = { workspace = true }
 
 [lints]
 workspace = true
