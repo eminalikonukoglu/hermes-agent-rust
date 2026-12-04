@@ -1,56 +1,31 @@
 # Kompozisyon kökü: PLAN §2 + §18 (modular monolith, ADR 0001).
-# Tek "hermes" binary'si bu crate'ten üretilir; alt sistemler feature flag'lerle seçilir.
-# Binary hedefi (src/main.rs) Phase 1, Gün 7 adımında eklenir.
+# Tek "hermes" binary'si bu crate'ten üretilir ([[bin]] name = "hermes").
+#
+# Bağımlılık disiplini (Gün 7 güncellemesi): yalnızca main'de merge'li ve
+# kompozisyonda gerçekten kullanılan crate'ler bağlıdır. Opsiyonel alt sistem
+# flag'leri (learning/multiagent/api/gateway/…) ilgili crate'ler merge olunca
+# yeniden eklenir; stub crate'lere bağımlılık taşınmaz.
 
 [package]
 name = "hermes-runtime"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Kompozisyon kökü: 'hermes' ikilisini üretir; feature flag'lerle alt sistemleri tek çalışma zamanında birleştirir."
+description = "Kompozisyon kökü: 'hermes' ikilisini üretir; agent portlarını gerçek adaptörlerle bağlar."
 
 [dependencies]
-# Sabit çekirdek hat (P0+P1): PLAN §20
+# Agent çekirdeği ve port sözleşmeleri
 hermes-core = { workspace = true }
-hermes-security = { workspace = true }
-hermes-observability = { workspace = true }
-hermes-storage = { workspace = true }
-hermes-state = { workspace = true }
-hermes-planner = { workspace = true }
-hermes-providers = { workspace = true }
-hermes-tools = { workspace = true }
-hermes-memory = { workspace = true }
-hermes-context = { workspace = true }
 hermes-agent = { workspace = true }
-hermes-skills = { workspace = true }
-hermes-mcp = { workspace = true }
+hermes-planner = { workspace = true }
+hermes-state = { workspace = true }
 
-# Opsiyonel yetenek motorları (§18 modular monolith + feature flag'ler)
-hermes-learning = { workspace = true, optional = true }
-hermes-multiagent = { workspace = true, optional = true }
-hermes-scheduler = { workspace = true, optional = true }
-hermes-plugins = { workspace = true, optional = true }
-hermes-voice = { workspace = true, optional = true }
+# Tool motoru + ilk gerçek tool seti (filesystem; allowlist köklü)
+hermes-tools = { workspace = true }
+hermes-tool-filesystem = { workspace = true }
 
-# Opsiyonel arayüzler
-hermes-gateway = { workspace = true, optional = true }
-hermes-api = { workspace = true, optional = true }
-hermes-acp = { workspace = true, optional = true }
-
-# Opsiyonel provider adaptörleri
-hermes-provider-openai = { workspace = true, optional = true }
-hermes-provider-anthropic = { workspace = true, optional = true }
-hermes-provider-google = { workspace = true, optional = true }
-hermes-provider-openrouter = { workspace = true, optional = true }
-hermes-provider-ollama = { workspace = true, optional = true }
-hermes-provider-compatible = { workspace = true, optional = true }
-
-# Opsiyonel tool adaptörleri
-hermes-tool-terminal = { workspace = true, optional = true }
-hermes-tool-filesystem = { workspace = true, optional = true }
-hermes-tool-browser = { workspace = true, optional = true }
-hermes-tool-web = { workspace = true, optional = true }
-hermes-tool-code = { workspace = true, optional = true }
+# Provider tarafı: tek gerçek transport (OpenAI-uyumlu uçlar)
+hermes-provider-compatible = { workspace = true }
 
 # CLI (§18: Clap) ve çalışma zamanı
 clap = { workspace = true }
@@ -58,58 +33,21 @@ tokio = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 
-[features]
-default = [
-    "provider-openai",
-    "provider-anthropic",
-    "provider-google",
-    "provider-openrouter",
-    "provider-ollama",
-    "provider-compatible",
-    "tool-terminal",
-    "tool-filesystem",
-    "tool-browser",
-    "tool-web",
-    "tool-code",
-]
-
-# Provider adaptör flag'leri
-provider-openai = ["dep:hermes-provider-openai"]
-provider-anthropic = ["dep:hermes-provider-anthropic"]
-provider-google = ["dep:hermes-provider-google"]
-provider-openrouter = ["dep:hermes-provider-openrouter"]
-provider-ollama = ["dep:hermes-provider-ollama"]
-provider-compatible = ["dep:hermes-provider-compatible"]
-
-# Tool adaptör flag'leri
-tool-terminal = ["dep:hermes-tool-terminal"]
-tool-filesystem = ["dep:hermes-tool-filesystem"]
-tool-browser = ["dep:hermes-tool-browser"]
-tool-web = ["dep:hermes-tool-web"]
-tool-code = ["dep:hermes-tool-code"]
-
-# Yüksek seviye alt sistem flag'leri
-learning = ["dep:hermes-learning"]
-multiagent = ["dep:hermes-multiagent"]
-scheduler = ["dep:hermes-scheduler"]
-plugins = ["dep:hermes-plugins"]
-voice = ["dep:hermes-voice"]
-gateway = ["dep:hermes-gateway"]
-api = ["dep:hermes-api"]
-acp = ["dep:hermes-acp"]
-
-# Tam kurulum
-full = [
-    "default",
-    "learning",
-    "multiagent",
-    "scheduler",
-    "plugins",
-    "voice",
-    "gateway",
-    "api",
-    "acp",
-]
+# Kompozisyon gerçeklemesi (port adaptörleri + config)
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio-util = { workspace = true }
+uuid = { workspace = true }
+# Crate-local bağımlılıklar (workspace tablosunda yok):
+# - futures: mock provider'ın EventStream'i (ADR 0002 kutulanmış stream kuralı)
+# - toml: RuntimeConfig (PLAN §18 "Configuration: TOML")
+futures = "0.3"
+toml = "0.9"
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "hermes"
+path = "src/bin/hermes.rs"
