@@ -2,6 +2,8 @@
 
 Rust ile yazılan bir agent projesi. (Başlangıç iskeleti — geliştirme sürüyor.)
 
+> **Ana plan:** [PLAN.md](PLAN.md) — HERMES RUST master planı (vizyon, mimari, yol haritası, benchmark protokolü). Uygulama bu plana göre yürütülür.
+
 ## Amaç
 
 - Küçük, hızlı ve bağımsız bir agent çekirdeği (core loop, tool çağrıları, mesaj geçmişi).

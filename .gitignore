@@ -9,3 +9,9 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Referans: orijinal Hermes kaynak kodu (salt-okunur, repoya dahil değil)
+/base-hermes/
+
+# Paralel geliştirme worktree'leri
+/.worktrees/
