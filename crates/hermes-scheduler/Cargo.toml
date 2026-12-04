@@ -3,14 +3,17 @@ name = "hermes-scheduler"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Cron ve event-driven görev zamanlayıcı; idempotent iş yürütme."
+description = "Zamana dayalı iş motorunun alt katmanı: TaskDAG, admission control, bounded queue, claim registry, cancel scope."
 
 [dependencies]
-hermes-core = { workspace = true }
-hermes-agent = { workspace = true }
-hermes-state = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
+tokio-util = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
 
 [lints]
 workspace = true
