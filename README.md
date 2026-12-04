@@ -33,12 +33,12 @@ cargo test
 
 > Son güncelleme: 2026-12-04 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
 
-- [x] Phase 0 — Teknik tasarım: 10/11 doküman merge'li, `11-cross-cutting` (3 ADR) merge bekliyor
+- [x] Phase 0 — Teknik tasarım: 11/11 doküman merge'li (envanter, mimari, 10 modül tasarımı, ADR 0001–0007)
 - [x] Phase 1 — `hermes-core` ortak tip/trait sözleşmeleri (merge'li)
 - [x] CI — GitHub Actions: fmt/clippy/test, 3 OS
-- [ ] Phase 1 — Agent iskeleti, filesystem tools, context, skills, scheduler, native terminal *(commit'li, merge bekliyor)*
-- [ ] Phase 1 — Provider-compatible adapter ve SQLite storage *(aktif geliştirme)*
-- [ ] Phase 1 — CLI + ilk agent demo'su + ilk benchmark raporu *(başlanmadı)*
+- [x] Phase 1 — Agent iskeleti, filesystem tools, context, skills, scheduler, native terminal *(merge'li)*
+- [x] Phase 1 — Provider-compatible adapter ve SQLite storage *(merge'li — workspace entegrasyonu tamam: **336 test yeşil**, check/clippy/fmt temiz)*
+- [ ] Phase 1 — CLI + ilk agent demo'su + ilk benchmark raporu *(başlanmadı — sıradaki hedef)*
 - [ ] Phase 2+ — Memory engine, gateway, plugin ekosistemi, v1.0 lansmanı
 
 ## Lisans

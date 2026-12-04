@@ -975,8 +975,8 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 
 ## 22. İlk 7 gün planı
 
-> **Durum işaretleri (2026-12-04 güncel):** `[x]` = tamamlandı · `*devam ediyor*` = aktif çalışma var · boş = başlanmadı.
-> Merge bekleyen işler `phase*/*` branch'lerinde hazır durumda; notlarda belirtilmiştir.
+> **Durum işaretleri (2026-12-04 güncel):** `[x]` = tamamlandı · boş = başlanmadı.
+> Tüm paralel işler (`phase0/11` + `phase1/12–20`) main'e merge edildi; workspace entegrasyonu tamamlandı — **336 test yeşil** (Ajan 21 turu).
 
 ### Gün 1 — Hermes feature inventory ✅
 
@@ -996,23 +996,23 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 - [x] CI pipeline kur — GitHub Actions: fmt/clippy/test, 3 OS (merge'li)
 - [x] Formatting ve lint kuralları — `rustfmt.toml` + rust-toolchain (merge'li)
 
-### Gün 4 — Agent core 🟡
+### Gün 4 — Agent core ✅
 
-- [x] Session modeli — hermes-core (merge'li)
-- [x] Message modeli — hermes-core (merge'li)
-- [ ] Agent loop prototipi — *devam ediyor:* `phase1/13-agent-skeleton` (portlar, TurnPhase state machine, budget, loop + 488 satır e2e test — merge bekliyor)
+- [x] Session modeli — `hermes-state` (SessionSnapshot/TurnRecord, core'a bağlı)
+- [x] Message modeli — `hermes-core/src/message.rs`
+- [x] Agent loop prototipi — `hermes-agent::loop` (portlar, TurnPhase state machine, budget, iptal/interrupt; entegre ve testten geçmiş)
 
-### Gün 5 — Provider 🟡
+### Gün 5 — Provider ✅
 
 - [x] Provider trait'i — hermes-core/src/provider.rs (merge'li)
-- [ ] İlk API adapter'ı — *devam ediyor:* `phase1/14-provider-compatible` (SSE, transport, wire, redaction — commit edilmemiş)
-- [ ] Streaming — *devam ediyor:* 14 ile birlikte (SSE parser yazılıyor)
+- [x] İlk API adapter'ı — `hermes-provider-compatible` (wire, SSE parser, transport, redaction + wiremock testleri)
+- [x] Streaming — `sse.rs` elle çözücü + `StreamNormalizer` (chunk-boundary, keepalive, degraded-gateway tespiti)
 
-### Gün 6 — Tool engine 🟡
+### Gün 6 — Tool engine ✅
 
-- [x] Tool registry — `phase1/15-tools-filesystem` (registry/validator/policy/executor — merge bekliyor)
-- [x] JSON schema validation — `phase1/15` (validator — merge bekliyor)
-- [x] İlk filesystem tool — `phase1/15` (read/write/edit/search/list + e2e test — merge bekliyor)
+- [x] Tool registry — `hermes-tools` (registry/validator/policy/executor + redaction + audit JSONL)
+- [x] JSON schema validation — `validate.rs` şema-lite (tam jsonschema crate geçişi Phase 2 hook'u hazır)
+- [x] İlk filesystem tool — `hermes-tool-filesystem` (read/write/edit/list/search + allowlist + e2e test)
 
 ### Gün 7 — İlk demo ❌
 
