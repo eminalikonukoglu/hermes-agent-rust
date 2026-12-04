@@ -1062,7 +1062,7 @@ Phase 0-1 merge'leri tamamlandıktan sonra kalan 22 stub crate, 10 paralel workt
 | 3 | `phase2/24-providers` | hermes-providers + anthropic/google/ollama/openrouter | Uygulanıyor |
 | 4 | `phase2/25-tools-extended` | hermes-tool-web / -code / -browser (CDP) | Uygulanıyor |
 | 5 | `phase2/26-mcp-acp` | hermes-mcp, hermes-acp | Uygulanıyor |
-| 6 | `phase2/27-multiagent` | hermes-multiagent (DAG orkestrasyon) | Uygulanıyor |
+| 6 | `phase2/27-multiagent` | hermes-multiagent (DAG orkestrasyon) | ✅ Merge'li — 40 test yeşil, clippy temiz |
 | 7 | `phase2/28-gateway-voice` | hermes-gateway, hermes-voice | Uygulanıyor |
 | 8 | `phase2/29-plugins-security` | hermes-security, hermes-plugins | Uygulanıyor |
 | 9 | `phase2/30-api-cli` | hermes-api (OpenAI-uyumlu Axum) | Uygulanıyor |
