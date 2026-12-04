@@ -1022,6 +1022,35 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 
 ---
 
+## 23. Phase 0 doğrulama notları
+
+> **Durum:** Phase 0 envanter + mimari + ADR hattı tamamlandı. Bu bölüm, PLAN §1/§5 iddialarının `docs/01-feature-parity.md` ile **koddan** doğrulanmış karşılıklarını sabitler ("iddia yok, sayım var").
+
+### Doğrulanmış sayılar (kaynak: `docs/01-feature-parity.md`)
+
+| Alan | Doğrulanmış gerçek | Referans |
+| --- | --- | --- |
+| Tool'lar | **59 statik kayıt** (36 modül; 14 kanban tool'u dahil) · TOOLSETS'te adı geçen benzersiz tool **62**, tool-search köprüsüyle **≈65** · "70+" yalnız MCP/plugin runtime tool'larıyla tutarlı | `tools/registry.py::_TOOL_MODULES`, `tools/toolsets.py` |
+| Toolset'ler | **49 statik giriş** (+2 retired: `hermes-weixin`, `hermes-qqbot`) · konfigüratörde **25** (`CONFIGURABLE_TOOLSETS`) — "≈28" iddiasının kaynağı bu 25'tir | `tools/toolsets.py` L90–244, L650–676 |
+| Gateway platformları | **≈25 eşsiz ingress**: 21 adapter dizini (`plugins/platforms/`) + 14 çekirdek menü girişi (`hermes_cli/platforms.py::PLATFORMS`) + 11 plugin-only (a2a, buzz, google_chat, irc, line, ntfy, photon, raft, simplex, sms, teams); çakışanlar tekilleştirilince eşsiz toplam ≈23–25 | `hermes_cli/platforms.py`, `plugins/platforms/` |
+| Model sağlayıcıları | **38 `ProviderProfile`** (`plugins/model-providers/`) · **4 transport** (`agent/transports/`): `chat_completions`, `codex` (Responses), `anthropic` (native Messages), `bedrock` | `providers/base.py`, `agent/transports/` |
+| Skills | **44 paketli** `SKILL.md` (13 kategori) + **141 opsiyonel** (22 kategori) | `skills/`, `optional-skills/` |
+| Plugin katalogu | **2.849 YAML** girişi (40-hex SHA pin'li, insan-merge + CI doğrulamalı) | `plugin-catalog/` |
+| Dil desteği | **17 dil** | `locales/` |
+
+### Bilinçli fark notları (PLAN §5 tablosunun doğrulanmış hali)
+
+- **Communication kategorisi Hermes'te bilinçli YOK** — agent-çağrılabilir `send_message` tool'u yoktur (`tools/toolsets.py` yorumu: "there is deliberately no agent-callable send_message tool"); bu bir **güvenlik/ilke kararıdır** ve mesaj teslimi platform adapter'ları üzerinden yürür. Rust tarafında aynı kule basamağı reddedilir: PLAN §5 tablosundaki "Communication | Send, receive, notify" satırı gateway katmanının (§11) kapsamına aittir, core tool değildir.
+- **Git ve Data core tool yok** — git işlemleri terminal tool'u + approval detection pattern'leriyle (`git push` tespiti), Data (JSON/CSV/SQL) `execute_code` ile karşılanır; ayrı `hermes-tool-git`/`hermes-tool-data` crate'i Phase 1-2'de planlanmaz (docs/05 §2 eşlemesi: git P3'te ancak sözleşme oturursa).
+
+### Durum
+
+- Phase 0 tasarım dokümanları (PLAN §1-§10'ın kapsamındaki `docs/01`–`docs/10` + ADR'ler) **main'de** yayında.
+- **Phase 1 implementasyonu paralel dallarda başladı:** `phase1/12-core`, `phase1/13-agent-skeleton`, `phase1/14-provider-compatible`, `phase1/15-tools-filesystem`, `phase1/16-storage-sqlite`, `phase1/17-context`, `phase1/18-skills`, `phase1/19-scheduler`, `phase1/20-terminal-native`.
+- Çapraz sözleşme ADR'leri (0005–0007) ortak tip setini (`hermes-core` dar beli), SQLite handle sahipliğini ve execution semantik kesişimlerini sabitler; §22'nin Gün 1-2 maddeleri bu gerçeklerle işaretlendi.
+
+---
+
 ## Son karar
 
 Bu proje şu hedefle yayınlanır:
