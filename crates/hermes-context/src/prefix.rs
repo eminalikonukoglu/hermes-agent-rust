@@ -166,23 +166,18 @@ mod tests {
     use hermes_core::{ContentBlock, Role};
 
     /// Turn dizisi kurucu — deterministik test transkripti.
-    fn turn(id: &str, text: &str) -> Message {
+    fn turn(text: &str) -> Message {
         Message {
-            id: id.to_owned(),
             role: Role::User,
             content: vec![ContentBlock::Text {
                 text: text.to_owned(),
             }],
-            tool_calls: Vec::new(),
-            tool_call_id: None,
+            ..Message::default()
         }
     }
 
     fn sample_head() -> Vec<Message> {
-        vec![
-            turn("t1", "ilk kullanıcı satırı"),
-            turn("t2", "ikinci satır"),
-        ]
+        vec![turn("ilk kullanıcı satırı"), turn("ikinci satır")]
     }
 
     #[test]
@@ -197,8 +192,7 @@ mod tests {
     #[test]
     fn different_turn_sequences_yield_different_hashes() {
         let first = FrozenPrefix::compute("SYSTEM PROMPT", "toolset-v1", &sample_head());
-        let second =
-            FrozenPrefix::compute("SYSTEM PROMPT", "toolset-v1", &[turn("t1", "farklı satır")]);
+        let second = FrozenPrefix::compute("SYSTEM PROMPT", "toolset-v1", &[turn("farklı satır")]);
         assert_ne!(first.head_messages_sha256, second.head_messages_sha256);
     }
 

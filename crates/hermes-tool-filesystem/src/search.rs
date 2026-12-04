@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use hermes_core::{RiskClass, Tool, ToolDefinition, ToolExecContext, ToolOutput};
+use hermes_core::{
+    RiskClass, Tool, ToolCall, ToolCategory, ToolDefinition, ToolExecContext, ToolOutput,
+};
 use hermes_tools::DEFAULT_MAX_RESULT_CHARS;
 use regex::Regex;
 use serde_json::{Value, json};
@@ -27,40 +29,43 @@ const MATCH_LINE_CHARS: usize = 240;
 /// `search` tool'u — salt okunur; binary görünümlü dosyaları atlar.
 pub struct Search {
     root: Arc<FsRoot>,
+    definition: ToolDefinition,
 }
 
 impl Search {
     /// Allowlist köküyle oluştur.
     pub fn new(root: Arc<FsRoot>) -> Self {
-        Self { root }
-    }
-}
-
-#[async_trait]
-impl Tool for Search {
-    fn definition(&self) -> ToolDefinition {
-        ToolDefinition {
-            name: "search".to_owned(),
-            description: "Allowlist kökü altındaki metin dosyalarında regex arar; sonuçlar \
-                 'yol:satır: içerik' biçiminde döner."
-                .to_owned(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "pattern": {"type": "string", "description": "Rust regex kalıbı"},
-                    "path": {"type": "string", "description": "Arama kök dizini (varsayılan '.')"},
-                    "max_results": {"type": "integer", "description": "En fazla eşleşme (varsayılan 50, üst sınır 500)"}
-                },
-                "required": ["pattern"]
-            }),
-            risk_class: RiskClass::ReadOnly,
-            read_only: true,
-            timeout: Duration::from_secs(60),
-            max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+        Self {
+            root,
+            definition: ToolDefinition {
+                name: "search".to_owned(),
+                description: "Allowlist kökü altındaki metin dosyalarında regex arar; sonuçlar \
+                     'yol:satır: içerik' biçiminde döner."
+                    .to_owned(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "pattern": {"type": "string", "description": "Rust regex kalıbı"},
+                        "path": {"type": "string", "description": "Arama kök dizini (varsayılan '.')"},
+                        "max_results": {"type": "integer", "description": "En fazla eşleşme (varsayılan 50, üst sınır 500)"}
+                    },
+                    "required": ["pattern"]
+                }),
+                category: ToolCategory::Filesystem,
+                risk: RiskClass::ReadOnly,
+                read_only: true,
+                max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+                default_timeout: Some(Duration::from_secs(60)),
+            },
         }
     }
 
-    async fn execute(&self, input: Value, ctx: ToolExecContext) -> anyhow::Result<ToolOutput> {
+    /// Tool gövdesi: ham girdi Value'su üzerinde çalışır (`call` sarmalayıcısı).
+    pub(crate) async fn execute(
+        &self,
+        input: Value,
+        ctx: &ToolExecContext,
+    ) -> anyhow::Result<ToolOutput> {
         let pattern = arg_str_required_non_empty(&input, "pattern")?;
         let given = match input.get("path") {
             None | Some(Value::Null) => ".".to_owned(),
@@ -78,7 +83,7 @@ impl Tool for Search {
         if !metadata.is_dir() {
             anyhow::bail!("arama yolu bir dizin değil: {given}");
         }
-        let files = collect_files(&absolute, &ctx)?;
+        let files = collect_files(&absolute, ctx)?;
         // Deterministik tarama sırası: kök göreli ada göre sırala.
         let mut files: Vec<(String, PathBuf)> = files
             .into_iter()
@@ -91,7 +96,7 @@ impl Tool for Search {
         let mut limit_reached = false;
 
         'outer: for (relative, path) in files {
-            if ctx.cancel.is_cancelled() {
+            if ctx.is_cancelled() {
                 anyhow::bail!("çalıştırma iptal edildi");
             }
             let Ok(metadata) = std::fs::symlink_metadata(&path) else {
@@ -125,21 +130,29 @@ impl Tool for Search {
             }
         }
 
-        let text = if lines.is_empty() {
-            format!("eşleşme yok: {pattern}")
-        } else {
-            lines.join("\n")
-        };
         let relative = display_relative(&absolute, self.root.path());
-        Ok(ToolOutput::Inline {
-            text,
-            value: Some(json!({
-                "pattern": pattern,
-                "path": relative,
-                "matches": match_count,
-                "limit_reached": limit_reached
-            })),
-        })
+        Ok(ToolOutput::ok_json(json!({
+            "pattern": pattern,
+            "path": relative,
+            "matches": match_count,
+            "limit_reached": limit_reached,
+            "lines": lines,
+        })))
+    }
+}
+
+#[async_trait]
+impl Tool for Search {
+    fn definition(&self) -> &ToolDefinition {
+        &self.definition
+    }
+
+    async fn call(&self, call: &ToolCall, ctx: &ToolExecContext) -> anyhow::Result<ToolOutput> {
+        let input = match call.parse_arguments() {
+            Ok(value) => value,
+            Err(err) => return Ok(ToolOutput::Err(format!("geçersiz argüman JSON'u: {err}"))),
+        };
+        self.execute(input, ctx).await
     }
 }
 
@@ -149,14 +162,14 @@ fn collect_files(start: &Path, ctx: &ToolExecContext) -> anyhow::Result<Vec<Path
     let mut queue: Vec<PathBuf> = vec![start.to_path_buf()];
     let mut files: Vec<PathBuf> = Vec::new();
     while let Some(dir) = queue.pop() {
-        if ctx.cancel.is_cancelled() {
+        if ctx.is_cancelled() {
             anyhow::bail!("çalıştırma iptal edildi");
         }
         let Ok(reader) = std::fs::read_dir(&dir) else {
             continue;
         };
         for entry in reader.flatten() {
-            if ctx.cancel.is_cancelled() {
+            if ctx.is_cancelled() {
                 anyhow::bail!("çalıştırma iptal edildi");
             }
             let path = entry.path();
@@ -178,14 +191,9 @@ mod tests {
     use super::*;
     use crate::test_support::{TempDir, must};
     use std::fs;
-    use tokio_util::sync::CancellationToken;
 
     fn ctx() -> ToolExecContext {
-        ToolExecContext {
-            tenant_id: "t".to_owned(),
-            cancel: CancellationToken::new(),
-            deadline: None,
-        }
+        ToolExecContext::default()
     }
 
     #[tokio::test]
@@ -202,19 +210,30 @@ mod tests {
         ));
         let tool = Search::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({"pattern": "hedef"}), ctx()).await);
+        let output = must(tool.execute(json!({"pattern": "hedef"}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, value } => {
-                assert!(text.contains("src/a.rs:2:"), "{text}");
-                assert!(text.contains("not.txt:1:"), "{text}");
-                let summary = match value {
-                    Some(value) => value,
-                    None => panic!("value bekleniyordu"),
-                };
-                assert_eq!(summary.get("matches"), Some(&json!(2)));
-                assert_eq!(summary.get("limit_reached"), Some(&json!(false)));
+            ToolOutput::Ok(value) => {
+                let lines: Vec<String> = value["lines"]
+                    .as_array()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                assert!(
+                    lines.iter().any(|l| l.starts_with("src/a.rs:2:")),
+                    "{lines:?}"
+                );
+                assert!(
+                    lines.iter().any(|l| l.starts_with("not.txt:1:")),
+                    "{lines:?}"
+                );
+                assert_eq!(value["matches"], 2);
+                assert_eq!(value["limit_reached"], false);
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -226,21 +245,17 @@ mod tests {
         let tool = Search::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         let output = must(
-            tool.execute(json!({"pattern": "vuruş", "max_results": 5}), ctx())
+            tool.execute(json!({"pattern": "vuruş", "max_results": 5}), &ctx())
                 .await,
         );
         match output {
-            ToolOutput::Inline { text, value } => {
-                assert_eq!(text.lines().count(), 5);
-                match value {
-                    Some(value) => {
-                        assert_eq!(value.get("matches"), Some(&json!(5)));
-                        assert_eq!(value.get("limit_reached"), Some(&json!(true)));
-                    }
-                    None => panic!("value bekleniyordu"),
-                }
+            ToolOutput::Ok(value) => {
+                let count = value["lines"].as_array().map(Vec::len).unwrap_or(0);
+                assert_eq!(count, 5);
+                assert_eq!(value["matches"], 5);
+                assert_eq!(value["limit_reached"], true);
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -249,7 +264,7 @@ mod tests {
         let dir = TempDir::new();
         let tool = Search::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let bad_regex = tool.execute(json!({"pattern": "("}), ctx()).await;
+        let bad_regex = tool.execute(json!({"pattern": "("}), &ctx()).await;
         let err_text = match bad_regex {
             Err(err) => err.to_string(),
             Ok(_) => panic!("geçersiz regex hata olmalıydı"),
@@ -257,7 +272,7 @@ mod tests {
         assert!(err_text.contains("geçersiz regex"), "{err_text}");
 
         let missing = tool
-            .execute(json!({"pattern": "x", "path": "yok_dizin"}), ctx())
+            .execute(json!({"pattern": "x", "path": "yok_dizin"}), &ctx())
             .await;
         assert!(missing.is_err());
     }
@@ -269,13 +284,14 @@ mod tests {
         must(fs::write(dir.path().join("text.txt"), "normal\n"));
         let tool = Search::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({"pattern": "."}), ctx()).await);
+        let output = must(tool.execute(json!({"pattern": "."}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, .. } => {
+            ToolOutput::Ok(value) => {
+                let text = value["lines"].to_string();
                 assert!(text.contains("text.txt"), "{text}");
                 assert!(!text.contains("bin.dat"), "{text}");
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -289,12 +305,13 @@ mod tests {
         ));
         let tool = Search::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({"pattern": "hedef"}), ctx()).await);
+        let output = must(tool.execute(json!({"pattern": "hedef"}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, .. } => {
+            ToolOutput::Ok(value) => {
+                let text = value["lines"].to_string();
                 assert!(text.contains("derin/daha/iç.rs:1:"), "{text}");
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 }

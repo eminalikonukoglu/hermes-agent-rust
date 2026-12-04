@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use hermes_core::{RiskClass, Tool, ToolDefinition, ToolExecContext, ToolOutput};
+use hermes_core::{
+    RiskClass, Tool, ToolCall, ToolCategory, ToolDefinition, ToolExecContext, ToolOutput,
+};
 use hermes_tools::DEFAULT_MAX_RESULT_CHARS;
 use serde_json::{Value, json};
 
@@ -14,42 +16,45 @@ use crate::fs_root::FsRoot;
 /// `edit_file` tool'u — kök altındaki bir dosyada exact replace yapar.
 pub struct EditFile {
     root: Arc<FsRoot>,
+    definition: ToolDefinition,
 }
 
 impl EditFile {
     /// Allowlist köküyle oluştur.
     pub fn new(root: Arc<FsRoot>) -> Self {
-        Self { root }
-    }
-}
-
-#[async_trait]
-impl Tool for EditFile {
-    fn definition(&self) -> ToolDefinition {
-        ToolDefinition {
-            name: "edit_file".to_owned(),
-            description:
-                "Allowlist kökü altındaki bir dosyada 'old' metnini 'new' ile değiştirir; \
-                 exact eşleşme yoksa hata verir."
-                    .to_owned(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string", "description": "Kök göreli dosya yolu"},
-                    "old": {"type": "string", "description": "Değiştirilecek tam metin (boş olamaz)"},
-                    "new": {"type": "string", "description": "Yeni metin (boş olabilir = silme)"},
-                    "replace_all": {"type": "boolean", "description": "Tüm eşleşmeleri değiştir (varsayılan: yalnız ilk eşleşme)"}
-                },
-                "required": ["path", "old", "new"]
-            }),
-            risk_class: RiskClass::Medium,
-            read_only: false,
-            timeout: Duration::from_secs(30),
-            max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+        Self {
+            root,
+            definition: ToolDefinition {
+                name: "edit_file".to_owned(),
+                description:
+                    "Allowlist kökü altındaki bir dosyada 'old' metnini 'new' ile değiştirir; \
+                     exact eşleşme yoksa hata verir."
+                        .to_owned(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Kök göreli dosya yolu"},
+                        "old": {"type": "string", "description": "Değiştirilecek tam metin (boş olamaz)"},
+                        "new": {"type": "string", "description": "Yeni metin (boş olabilir = silme)"},
+                        "replace_all": {"type": "boolean", "description": "Tüm eşleşmeleri değiştir (varsayılan: yalnız ilk eşleşme)"}
+                    },
+                    "required": ["path", "old", "new"]
+                }),
+                category: ToolCategory::Filesystem,
+                risk: RiskClass::Medium,
+                read_only: false,
+                max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+                default_timeout: Some(Duration::from_secs(30)),
+            },
         }
     }
 
-    async fn execute(&self, input: Value, _ctx: ToolExecContext) -> anyhow::Result<ToolOutput> {
+    /// Tool gövdesi: ham girdi Value'su üzerinde çalışır (`call` sarmalayıcısı).
+    pub(crate) async fn execute(
+        &self,
+        input: Value,
+        _ctx: &ToolExecContext,
+    ) -> anyhow::Result<ToolOutput> {
         let given = arg_str(&input, "path")?;
         let old = arg_str_required_non_empty(&input, "old")?;
         let new_text = arg_str(&input, "new")?;
@@ -77,13 +82,26 @@ impl Tool for EditFile {
         let applied = if replace_all { replacement_count } else { 1 };
 
         let relative = display_relative(&absolute, self.root.path());
-        Ok(ToolOutput::Inline {
-            text: format!(
-                "{relative} düzenlendi: {applied} değişiklik, {} bayt",
-                updated.len()
-            ),
-            value: Some(json!({"path": relative, "replacements": applied, "bytes": updated.len()})),
-        })
+        Ok(ToolOutput::ok_json(json!({
+            "path": relative,
+            "replacements": applied,
+            "bytes": updated.len(),
+        })))
+    }
+}
+
+#[async_trait]
+impl Tool for EditFile {
+    fn definition(&self) -> &ToolDefinition {
+        &self.definition
+    }
+
+    async fn call(&self, call: &ToolCall, ctx: &ToolExecContext) -> anyhow::Result<ToolOutput> {
+        let input = match call.parse_arguments() {
+            Ok(value) => value,
+            Err(err) => return Ok(ToolOutput::Err(format!("geçersiz argüman JSON'u: {err}"))),
+        };
+        self.execute(input, ctx).await
     }
 }
 
@@ -92,14 +110,9 @@ mod tests {
     use super::*;
     use crate::test_support::{TempDir, must};
     use std::fs;
-    use tokio_util::sync::CancellationToken;
 
     fn ctx() -> ToolExecContext {
-        ToolExecContext {
-            tenant_id: "t".to_owned(),
-            cancel: CancellationToken::new(),
-            deadline: None,
-        }
+        ToolExecContext::default()
     }
 
     #[tokio::test]
@@ -109,17 +122,17 @@ mod tests {
         let tool = EditFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         let output = must(
-            tool.execute(json!({"path": "k.txt", "old": "bir", "new": "ÜÇ"}), ctx())
+            tool.execute(json!({"path": "k.txt", "old": "bir", "new": "ÜÇ"}), &ctx())
                 .await,
         );
         match output {
-            ToolOutput::Inline { value, .. } => {
+            ToolOutput::Ok(value) => {
                 assert_eq!(
                     value,
-                    Some(json!({"path": "k.txt", "replacements": 1, "bytes": 12}))
+                    json!({"path": "k.txt", "replacements": 1, "bytes": 12})
                 );
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
         assert_eq!(
             must(fs::read_to_string(dir.path().join("k.txt"))),
@@ -136,7 +149,7 @@ mod tests {
         must(
             tool.execute(
                 json!({"path": "k.txt", "old": "bir", "new": "iki", "replace_all": true}),
-                ctx(),
+                &ctx(),
             )
             .await,
         );
@@ -155,7 +168,7 @@ mod tests {
         let result = tool
             .execute(
                 json!({"path": "k.txt", "old": "yok böyle", "new": "x"}),
-                ctx(),
+                &ctx(),
             )
             .await;
         let err_text = match result {
@@ -175,12 +188,12 @@ mod tests {
         let tool = EditFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         let empty_old = tool
-            .execute(json!({"path": "k.txt", "old": "", "new": "x"}), ctx())
+            .execute(json!({"path": "k.txt", "old": "", "new": "x"}), &ctx())
             .await;
         assert!(empty_old.is_err());
 
         let missing = tool
-            .execute(json!({"path": "yok.txt", "old": "a", "new": "b"}), ctx())
+            .execute(json!({"path": "yok.txt", "old": "a", "new": "b"}), &ctx())
             .await;
         assert!(missing.is_err());
     }

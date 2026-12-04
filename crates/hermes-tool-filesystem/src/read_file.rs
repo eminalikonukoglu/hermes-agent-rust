@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use hermes_core::{RiskClass, Tool, ToolDefinition, ToolExecContext, ToolOutput};
+use hermes_core::{
+    RiskClass, Tool, ToolCall, ToolCategory, ToolDefinition, ToolExecContext, ToolOutput,
+};
 use hermes_tools::DEFAULT_MAX_RESULT_CHARS;
 use serde_json::{Value, json};
 
@@ -19,37 +21,40 @@ pub const HARD_CAP_BYTES: u64 = 10 * 1_048_576;
 /// `read_file` tool'u — salt okunur, kök altında.
 pub struct ReadFile {
     root: Arc<FsRoot>,
+    definition: ToolDefinition,
 }
 
 impl ReadFile {
     /// Allowlist köküyle oluştur.
     pub fn new(root: Arc<FsRoot>) -> Self {
-        Self { root }
-    }
-}
-
-#[async_trait]
-impl Tool for ReadFile {
-    fn definition(&self) -> ToolDefinition {
-        ToolDefinition {
-            name: "read_file".to_owned(),
-            description: "Allowlist kökü altındaki bir dosyayı metin olarak okur.".to_owned(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string", "description": "Kök göreli dosya yolu"},
-                    "max_bytes": {"type": "integer", "description": "Okunacak en fazla bayt (varsayılan 1 MiB, üst sınır 10 MiB)"}
-                },
-                "required": ["path"]
-            }),
-            risk_class: RiskClass::ReadOnly,
-            read_only: true,
-            timeout: Duration::from_secs(30),
-            max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+        Self {
+            root,
+            definition: ToolDefinition {
+                name: "read_file".to_owned(),
+                description: "Allowlist kökü altındaki bir dosyayı metin olarak okur.".to_owned(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Kök göreli dosya yolu"},
+                        "max_bytes": {"type": "integer", "description": "Okunacak en fazla bayt (varsayılan 1 MiB, üst sınır 10 MiB)"}
+                    },
+                    "required": ["path"]
+                }),
+                category: ToolCategory::Filesystem,
+                risk: RiskClass::ReadOnly,
+                read_only: true,
+                max_result_chars: DEFAULT_MAX_RESULT_CHARS,
+                default_timeout: Some(Duration::from_secs(30)),
+            },
         }
     }
 
-    async fn execute(&self, input: Value, _ctx: ToolExecContext) -> anyhow::Result<ToolOutput> {
+    /// Tool gövdesi: ham girdi Value'su üzerinde çalışır (`call` sarmalayıcısı).
+    pub(crate) async fn execute(
+        &self,
+        input: Value,
+        _ctx: &ToolExecContext,
+    ) -> anyhow::Result<ToolOutput> {
         let given = arg_str(&input, "path")?;
         let max_bytes = arg_u64_capped(&input, "max_bytes", DEFAULT_MAX_BYTES, HARD_CAP_BYTES)?;
 
@@ -68,10 +73,26 @@ impl Tool for ReadFile {
         let bytes = tokio::fs::read(&absolute).await.map_err(to_anyhow)?;
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let relative = display_relative(&absolute, self.root.path());
-        Ok(ToolOutput::Inline {
-            text,
-            value: Some(json!({"path": relative, "bytes": bytes.len()})),
-        })
+        Ok(ToolOutput::ok_json(json!({
+            "path": relative,
+            "bytes": bytes.len(),
+            "content": text,
+        })))
+    }
+}
+
+#[async_trait]
+impl Tool for ReadFile {
+    fn definition(&self) -> &ToolDefinition {
+        &self.definition
+    }
+
+    async fn call(&self, call: &ToolCall, ctx: &ToolExecContext) -> anyhow::Result<ToolOutput> {
+        let input = match call.parse_arguments() {
+            Ok(value) => value,
+            Err(err) => return Ok(ToolOutput::Err(format!("geçersiz argüman JSON'u: {err}"))),
+        };
+        self.execute(input, ctx).await
     }
 }
 
@@ -80,14 +101,9 @@ mod tests {
     use super::*;
     use crate::test_support::{TempDir, must};
     use std::fs;
-    use tokio_util::sync::CancellationToken;
 
     fn ctx() -> ToolExecContext {
-        ToolExecContext {
-            tenant_id: "t".to_owned(),
-            cancel: CancellationToken::new(),
-            deadline: None,
-        }
+        ToolExecContext::default()
     }
 
     #[tokio::test]
@@ -96,13 +112,14 @@ mod tests {
         must(fs::write(dir.path().join("a.txt"), "merhaba"));
         let tool = ReadFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let output = must(tool.execute(json!({"path": "a.txt"}), ctx()).await);
+        let output = must(tool.execute(json!({"path": "a.txt"}), &ctx()).await);
         match output {
-            ToolOutput::Inline { text, value } => {
-                assert_eq!(text, "merhaba");
-                assert_eq!(value, Some(json!({"path": "a.txt", "bytes": 7})));
+            ToolOutput::Ok(value) => {
+                assert_eq!(value["content"], "merhaba");
+                assert_eq!(value["path"], "a.txt");
+                assert_eq!(value["bytes"], 7);
             }
-            other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+            other => panic!("Ok bekleniyordu, geldi: {other:?}"),
         }
     }
 
@@ -112,7 +129,7 @@ mod tests {
         let tool = ReadFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         for evil in ["../dış.txt", "a/../../x", "C:\\Windows\\win.ini"] {
-            let result = tool.execute(json!({"path": evil}), ctx()).await;
+            let result = tool.execute(json!({"path": evil}), &ctx()).await;
             assert!(result.is_err(), "{evil} reddedilmeliydi");
         }
     }
@@ -124,7 +141,7 @@ mod tests {
         let tool = ReadFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
         let result = tool
-            .execute(json!({"path": "büyük.bin", "max_bytes": 10}), ctx())
+            .execute(json!({"path": "büyük.bin", "max_bytes": 10}), &ctx())
             .await;
         let err_text = match result {
             Err(err) => err.to_string(),
@@ -139,16 +156,29 @@ mod tests {
         must(fs::create_dir(dir.path().join("klasör")));
         let tool = ReadFile::new(Arc::new(must(FsRoot::new(dir.path()))));
 
-        let dir_err = match tool.execute(json!({"path": "klasör"}), ctx()).await {
+        let dir_err = match tool.execute(json!({"path": "klasör"}), &ctx()).await {
             Err(err) => err,
             Ok(_) => panic!("dizin okuması reddedilmeliydi"),
         };
         assert!(dir_err.to_string().contains("dosya değil"));
 
-        let missing_err = match tool.execute(json!({"path": "yok.txt"}), ctx()).await {
+        let missing_err = match tool.execute(json!({"path": "yok.txt"}), &ctx()).await {
             Err(err) => err,
             Ok(_) => panic!("yok dosya hatası bekleniyordu"),
         };
         assert!(!missing_err.to_string().is_empty());
+    }
+
+    #[test]
+    fn definition_pins_wire_contract() {
+        let dir = TempDir::new();
+        let tool = ReadFile::new(Arc::new(must(FsRoot::new(dir.path()))));
+        let def = tool.definition();
+        assert_eq!(def.name, "read_file");
+        assert!(matches!(def.risk, RiskClass::ReadOnly));
+        assert!(def.read_only);
+        assert_eq!(def.parameters["required"][0], "path");
+        assert_eq!(def.max_result_chars, hermes_tools::DEFAULT_MAX_RESULT_CHARS);
+        assert_eq!(def.default_timeout, Some(Duration::from_secs(30)));
     }
 }

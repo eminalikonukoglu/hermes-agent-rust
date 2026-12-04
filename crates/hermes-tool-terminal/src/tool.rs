@@ -13,9 +13,9 @@
 //! tarafından dinamik olarak Critical'a yükseltilir. Statik tanım burada High
 //! bildirilir; dinamik yükseltme bu katmanın işi değildir.
 //!
-//! Not: bu modül `hermes-core` Tool sözleşmesi (ajan #12, phase1/12-core —
-//! `definition()/call()` API'si) main'e merge edildiğinde derlenir; Cargo.toml
-//! `[features].core-tool` bayrağı o ana dek kapalı tutulur.
+//! Not: bu modül `hermes-core` Tool sözleşmesine (ajan #12, phase1/12-core —
+//! `definition()/call()` API'si) derlenir; sözleşme main'e merge edildiğinden
+//! modül artık koşulsuzdur (Ajan #21 entegrasyonu).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -215,7 +215,7 @@ impl Tool for ShellTool {
     }
 }
 
-#[cfg(all(test, feature = "core-tool"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};

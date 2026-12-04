@@ -16,7 +16,6 @@ use tokio::sync::Mutex;
 
 use crate::executor::{ExecOutcome, summarize};
 use crate::policy::Decision;
-use hermes_core::ToolOutput;
 
 /// Tek bir tool çalıştırma denetim kaydı.
 #[derive(Debug, Clone, Serialize)]
@@ -51,10 +50,7 @@ impl AuditEvent {
             Decision::RequireApproval => "require_approval",
             Decision::Deny { .. } => "deny",
         };
-        let ok = matches!(
-            outcome.output,
-            ToolOutput::Inline { .. } | ToolOutput::Truncated { .. }
-        );
+        let ok = outcome.output.is_success();
         Self {
             timestamp_ms: Self::now_ms(),
             tenant: tenant.to_owned(),
@@ -170,6 +166,7 @@ mod tests {
     use super::*;
     use crate::redaction;
     use crate::test_support::must;
+    use hermes_core::ToolOutput;
     use serde_json::json;
     use std::time::Duration;
 
@@ -179,10 +176,10 @@ mod tests {
             tool: "leaky".to_owned(),
             input: json!({"key": "sk-proj-abcdefghij1234567890"}),
             decision: Decision::Allow,
-            output: ToolOutput::Inline {
-                text: "tamam".to_owned(),
-                value: None,
-            },
+            output: ToolOutput::ok_text("tamam"),
+            text: "tamam".to_owned(),
+            truncated: false,
+            omitted_bytes: 0,
             duration: Duration::from_millis(42),
         };
         let event = AuditEvent::from_outcome(&outcome, "t1");
@@ -201,16 +198,17 @@ mod tests {
     }
 
     #[test]
-    fn rejected_output_marks_not_ok() {
+    fn denied_output_marks_not_ok() {
         let outcome = ExecOutcome {
             tool: "x".to_owned(),
             input: json!({}),
             decision: Decision::Deny {
                 reason: "y".to_owned(),
             },
-            output: ToolOutput::Rejected {
-                reason: "y".to_owned(),
-            },
+            output: ToolOutput::Denied("y".to_owned()),
+            text: "y".to_owned(),
+            truncated: false,
+            omitted_bytes: 0,
             duration: Duration::from_millis(1),
         };
         let event = AuditEvent::from_outcome(&outcome, "t1");
@@ -225,10 +223,10 @@ mod tests {
             tool: "a".to_owned(),
             input: json!({}),
             decision: Decision::Allow,
-            output: ToolOutput::Inline {
-                text: "ok".to_owned(),
-                value: None,
-            },
+            output: ToolOutput::ok_text("ok"),
+            text: "ok".to_owned(),
+            truncated: false,
+            omitted_bytes: 0,
             duration: Duration::from_millis(2),
         };
         sink.record(AuditEvent::from_outcome(&outcome, "t")).await;
@@ -246,10 +244,10 @@ mod tests {
             tool: "write_file".to_owned(),
             input: json!({"path": "x.txt"}),
             decision: Decision::Allow,
-            output: ToolOutput::Inline {
-                text: "yazıldı".to_owned(),
-                value: None,
-            },
+            output: ToolOutput::ok_text("yazıldı"),
+            text: "yazıldı".to_owned(),
+            truncated: false,
+            omitted_bytes: 0,
             duration: Duration::from_millis(5),
         };
         sink.record(AuditEvent::from_outcome(&outcome, "t1")).await;

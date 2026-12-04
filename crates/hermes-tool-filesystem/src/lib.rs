@@ -139,11 +139,11 @@ mod tests {
 
         for def in registry.definitions() {
             assert_eq!(
-                def.input_schema.get("type"),
+                def.parameters.get("type"),
                 Some(&serde_json::json!("object"))
             );
             // list_dir tamamen opsiyonel parametreli; diğerlerinde required var.
-            let has_required = def.input_schema.get("required").is_some();
+            let has_required = def.parameters.get("required").is_some();
             assert_eq!(
                 has_required,
                 def.name != "list_dir",

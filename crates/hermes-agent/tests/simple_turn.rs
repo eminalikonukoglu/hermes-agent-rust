@@ -7,16 +7,13 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use hermes_agent::budget::BudgetLedger;
 use hermes_agent::core_types::{
-    CompletionRequest, CompletionResponse, Message, Role, StopReason, StreamEvent, ToolCall, Usage,
+    CompletionRequest, CompletionResponse, EventStream, Message, Role, StopReason, ToolCall, Usage,
 };
 use hermes_agent::events::TurnEvent;
 use hermes_agent::ports::{ModelGateway, ToolCallResult, ToolExecContext, ToolRuntime};
 use hermes_agent::run_simple_turn;
 use hermes_agent::turn::TurnPhase;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-
-type StreamRx = mpsc::Receiver<StreamEvent>;
 
 /// Script'li fake gateway: hazırlanan yanıtları sırayla döner, çağrı sayısını tutar.
 struct ScriptedGateway {
@@ -51,7 +48,7 @@ impl ModelGateway for ScriptedGateway {
         }
     }
 
-    async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<StreamRx> {
+    async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<EventStream> {
         anyhow::bail!("prototipte stream kullanılmıyor")
     }
 }
@@ -97,36 +94,31 @@ impl ToolRuntime for RecordingTools {
 }
 
 fn tool_use_response() -> CompletionResponse {
-    CompletionResponse::new(
-        Message::assistant_with_tool_calls(
-            String::new(),
-            vec![ToolCall {
-                id: "call_1".to_owned(),
-                name: "search".to_owned(),
-                arguments: serde_json::json!({ "q": "hermes" }),
-            }],
-        ),
-        Usage {
-            input: 10,
-            output: 5,
+    CompletionResponse {
+        content: String::new(),
+        tool_calls: vec![ToolCall::new("call_1", "search", r#"{"q":"hermes"}"#)],
+        stop_reason: StopReason::ToolCalls,
+        usage: Usage {
+            input_tokens: 10,
+            output_tokens: 5,
             ..Usage::default()
         },
-        StopReason::ToolUse,
-        "fake-model",
-    )
+        model: Some("fake-model".to_owned()),
+    }
 }
 
 fn final_response(text: &str) -> CompletionResponse {
-    CompletionResponse::new(
-        Message::assistant(text),
-        Usage {
-            input: 7,
-            output: 3,
+    CompletionResponse {
+        content: text.to_owned(),
+        tool_calls: Vec::new(),
+        stop_reason: StopReason::Stop,
+        usage: Usage {
+            input_tokens: 7,
+            output_tokens: 3,
             ..Usage::default()
         },
-        StopReason::EndTurn,
-        "fake-model",
-    )
+        model: Some("fake-model".to_owned()),
+    }
 }
 
 fn phase_path(events: &[TurnEvent]) -> Vec<(TurnPhase, TurnPhase)> {
@@ -178,9 +170,10 @@ async fn tam_akis_tool_round_sonrasi_final() -> anyhow::Result<()> {
     // Transcript: user → assistant(tool_calls) → tool → assistant(final)
     assert_eq!(messages.len(), 4);
     assert_eq!(messages[0].role, Role::User);
-    assert_eq!(messages[1].tool_calls.len(), 1);
-    assert_eq!(messages[1].tool_calls[0].id, "call_1");
-    assert_eq!(messages[1].tool_calls[0].name, "search");
+    let issued = messages[1].tool_calls.as_deref().unwrap_or_default();
+    assert_eq!(issued.len(), 1);
+    assert_eq!(issued[0].id, "call_1");
+    assert_eq!(issued[0].name, "search");
     assert_eq!(messages[2].role, Role::Tool);
     assert_eq!(messages[2].tool_call_id.as_deref(), Some("call_1"));
     assert_eq!(messages[2].text(), "search çalıştı");
@@ -202,8 +195,8 @@ async fn tam_akis_tool_round_sonrasi_final() -> anyhow::Result<()> {
     assert_eq!(tools_ref.executed(), vec!["search".to_owned()]);
 
     // Usage birikimi + iteration sayacı (API çağrısı başına 1).
-    assert_eq!(budget.usage().input, 17);
-    assert_eq!(budget.usage().output, 8);
+    assert_eq!(budget.usage().input_tokens, 17);
+    assert_eq!(budget.usage().output_tokens, 8);
     assert_eq!(budget.iteration_count(), 2);
     assert!(!budget.is_exhausted());
     Ok(())
@@ -211,26 +204,16 @@ async fn tam_akis_tool_round_sonrasi_final() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn coklu_tool_cagrilari_sira_korunur() -> anyhow::Result<()> {
-    let multi = CompletionResponse::new(
-        Message::assistant_with_tool_calls(
-            String::new(),
-            vec![
-                ToolCall {
-                    id: "a".to_owned(),
-                    name: "read_file".to_owned(),
-                    arguments: serde_json::json!({ "path": "x" }),
-                },
-                ToolCall {
-                    id: "b".to_owned(),
-                    name: "read_file".to_owned(),
-                    arguments: serde_json::json!({ "path": "y" }),
-                },
-            ],
-        ),
-        Usage::default(),
-        StopReason::ToolUse,
-        "fake-model",
-    );
+    let multi = CompletionResponse {
+        content: String::new(),
+        tool_calls: vec![
+            ToolCall::new("a", "read_file", r#"{"path":"x"}"#),
+            ToolCall::new("b", "read_file", r#"{"path":"y"}"#),
+        ],
+        stop_reason: StopReason::ToolCalls,
+        usage: Usage::default(),
+        model: Some("fake-model".to_owned()),
+    };
     let gateway = Arc::new(ScriptedGateway::new(vec![multi, final_response("bitti")]));
     let tools = Arc::new(RecordingTools::default());
 
@@ -359,7 +342,7 @@ async fn cagri_sirasinda_iptal_turncancelled_uretir() {
             std::future::pending::<anyhow::Result<CompletionResponse>>().await
         }
 
-        async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<StreamRx> {
+        async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<EventStream> {
             anyhow::bail!("prototipte stream kullanılmıyor")
         }
     }
@@ -409,7 +392,7 @@ async fn model_hatasi_turnfailed_uretir() -> anyhow::Result<()> {
             anyhow::bail!("patlama")
         }
 
-        async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<StreamRx> {
+        async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<EventStream> {
             anyhow::bail!("patlama")
         }
     }

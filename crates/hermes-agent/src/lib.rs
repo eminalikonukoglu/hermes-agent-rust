@@ -6,12 +6,9 @@
 //! parser (`ResponseParser`), retry ladder, persist-before-execute ve tam
 //! `TurnRunner` sözleşmesi sonraki adımlarda gelir.
 //!
-//! # Geçici köprü
-//!
-//! Paralel Ajan #2'nin gerçek `hermes-core` implementasyonu merge edilene dek
-//! sözleşme veri tipleri [`core_types`] üzerinden hermes-state'in `contract`
-//! aynasından gelir; merge günü yalnızca `lib.rs`'teki tek re-export satırı
-//! `pub use hermes_core as core_types;` olur.
+//! Sözleşme veri tipleri (`Message`, `CompletionRequest`, `StreamEvent`, …)
+//! doğrudan `hermes-core`'dan gelir: [`core_types`] re-export'u tek bağlantı
+//! noktasıdır.
 
 pub mod budget;
 pub mod error;
@@ -23,10 +20,8 @@ pub mod turn;
 #[path = "loop.rs"]
 pub mod turn_loop;
 
-/// GEÇİCİ köprü: hermes-core gerçekleşene dek sözleşme tipleri hermes-state'teki
-/// `contract` aynasından sağlanır (bkz. crate dokümanı). Merge günü bu satır
-/// `pub use hermes_core as core_types;` olur; başka değişiklik gerekmez.
-pub use hermes_state::contract as core_types;
+/// Sözleşme tiplerinin tek bağlantı noktası: `hermes-core`'un kök yüzeyi.
+pub use hermes_core as core_types;
 
 pub use budget::{BudgetLedger, WRAPUP_THRESHOLD_RATIO};
 pub use error::AgentError;
@@ -34,6 +29,7 @@ pub use events::{TurnEvent, turn_event_channel};
 pub use interrupt::{InterruptCause, InterruptHandle};
 pub use ports::{
     CheckpointStore, ContextProvider, ModelGateway, ToolCallResult, ToolExecContext, ToolRuntime,
+    ephemeral_tool_exec_context, tool_exec_context,
 };
 pub use turn::{TurnPhase, TurnSignal, transition};
 pub use turn_loop::run_simple_turn;

@@ -5,14 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use hermes_core::{RiskClass, ToolExecContext, ToolOutput};
+use hermes_core::{RiskClass, ToolCall, ToolCategory, ToolExecContext, ToolOutput};
 use hermes_tool_filesystem::{FsRoot, TOOL_NAMES, register};
 use hermes_tools::{
     ApprovalPolicy, ApprovedSet, AuditEvent, AuditSink, AutoApprove, Decision, DenyAll,
     ExecOutcome, MemoryAuditSink, ToolRegistry, execute_call,
 };
 use serde_json::json;
-use tokio_util::sync::CancellationToken;
 
 /// Entegrasyon testi için benzersiz geçici dizin (drop'ta temizlenir).
 struct TempDir {
@@ -52,17 +51,18 @@ impl Drop for TempDir {
 
 fn ctx() -> ToolExecContext {
     ToolExecContext {
-        tenant_id: "t_e2e".to_owned(),
-        cancel: CancellationToken::new(),
-        deadline: None,
+        session_id: Some("sess_e2e".to_owned()),
+        ..ToolExecContext::default()
     }
 }
 
-/// `ExecOutcome` çıktısından Rejected nedenini okur.
-fn rejected_reason(outcome: &ExecOutcome) -> String {
+/// `ExecOutcome` çıktısından ret/ariza nedenini okur (Err/Skipped/Denied gövdeleri).
+fn failure_reason(outcome: &ExecOutcome) -> String {
     match &outcome.output {
-        ToolOutput::Rejected { reason } => reason.clone(),
-        other => panic!("Rejected bekleniyordu, geldi: {other:?}"),
+        ToolOutput::Err(reason) | ToolOutput::Skipped(reason) | ToolOutput::Denied(reason) => {
+            reason.clone()
+        }
+        ToolOutput::Ok(_) => panic!("hata çıktısı bekleniyordu, Ok geldi: {:?}", outcome.output),
     }
 }
 
@@ -111,10 +111,8 @@ async fn write_then_read_roundtrip_through_executor() {
         Err(err) => panic!("write_file akışı hatalı: {err:?}"),
     };
     assert_eq!(outcome.decision, Decision::RequireApproval);
-    match &outcome.output {
-        ToolOutput::Inline { text, .. } => assert!(text.contains("notes/draft.md"), "{text}"),
-        other => panic!("Inline bekleniyordu, geldi: {other:?}"),
-    }
+    assert!(outcome.text.contains("notes/draft.md"), "{}", outcome.text);
+    assert!(matches!(outcome.output, ToolOutput::Ok(_)));
 
     // read_file: ReadOnly → Allow.
     let outcome = match execute_call(
@@ -133,8 +131,11 @@ async fn write_then_read_roundtrip_through_executor() {
     };
     assert_eq!(outcome.decision, Decision::Allow);
     match &outcome.output {
-        ToolOutput::Inline { text, .. } => assert_eq!(text, "satır bir\nsatır iki"),
-        other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+        ToolOutput::Ok(value) => {
+            assert_eq!(value["content"], "satır bir\nsatır iki");
+            assert_eq!(value["path"], "notes/draft.md");
+        }
+        other => panic!("Ok bekleniyordu, geldi: {other:?}"),
     }
 }
 
@@ -159,7 +160,7 @@ async fn write_file_requires_approval_and_deny_rejects() {
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
     assert_eq!(outcome.decision, Decision::RequireApproval);
-    assert!(rejected_reason(&outcome).contains("onay reddedildi"));
+    assert!(failure_reason(&outcome).contains("onay reddedildi"));
 }
 
 #[tokio::test]
@@ -184,7 +185,7 @@ async fn traversal_attempt_is_denied() {
     };
     // Doğrulama geçer, tool çalışır ve yol reddi tool hatası olarak döner.
     assert_eq!(outcome.decision, Decision::Allow);
-    let reason = rejected_reason(&outcome);
+    let reason = failure_reason(&outcome);
     assert!(
         reason.contains("kök dizin dışına çıkış") || reason.contains("mutlak yol"),
         "{reason}"
@@ -208,7 +209,7 @@ async fn absolute_path_argument_is_rejected() {
         Ok(outcome) => outcome,
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
-    let reason = rejected_reason(&outcome);
+    let reason = failure_reason(&outcome);
     assert!(reason.contains("mutlak yol"), "{reason}");
 }
 
@@ -233,17 +234,17 @@ async fn oversized_read_is_truncated_by_executor() {
         Ok(outcome) => outcome,
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
-    match outcome.output {
-        ToolOutput::Truncated {
-            text,
-            omitted_bytes,
-        } => {
-            assert!(text.contains("karakter atlandı"), "{text}");
-            assert!(text.chars().count() <= 100_000);
-            assert!(omitted_bytes > 0);
-        }
-        other => panic!("Truncated bekleniyordu, geldi: {other:?}"),
-    }
+    // Kırpılma bilgisi ExecOutcome katmanında taşınır (core ToolOutput'ta
+    // Truncated varyantı yoktur).
+    assert!(outcome.truncated, "executor çıktıyı kırpmalıydı");
+    assert!(
+        outcome.text.contains("karakter atlandı"),
+        "{}",
+        outcome.text
+    );
+    assert!(outcome.text.chars().count() <= 100_000);
+    assert!(outcome.omitted_bytes > 0);
+    assert!(matches!(outcome.output, ToolOutput::Ok(_)));
 }
 
 #[tokio::test]
@@ -269,14 +270,9 @@ async fn secrets_in_file_output_are_redacted() {
         Ok(outcome) => outcome,
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
-    match outcome.output {
-        ToolOutput::Inline { text, .. } => {
-            assert!(text.contains("***REDACTED***"), "{text}");
-            assert!(!text.contains("sk-abcdef0123456789"), "{text}");
-            assert!(text.contains("normal satır"));
-        }
-        other => panic!("Inline bekleniyordu, geldi: {other:?}"),
-    }
+    assert!(outcome.text.contains("***REDACTED***"), "{}", outcome.text);
+    assert!(!outcome.text.contains("sk-abcdef0123456789"));
+    assert!(outcome.text.contains("normal satır"));
 }
 
 #[tokio::test]
@@ -302,19 +298,15 @@ async fn search_finds_and_limits_via_executor() {
         Ok(outcome) => outcome,
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
+    assert!(outcome.text.contains("kod.rs:1:"), "{}", outcome.text);
     match &outcome.output {
-        ToolOutput::Inline { text, value } => {
-            assert!(text.contains("kod.rs:1:"), "{text}");
-            let value = match value {
-                Some(v) => v,
-                None => panic!("value bekleniyordu"),
-            };
+        ToolOutput::Ok(value) => {
             assert_eq!(value.get("matches"), Some(&json!(1)));
         }
-        other => panic!("Inline bekleniyordu, geldi: {other:?}"),
+        other => panic!("Ok bekleniyordu, geldi: {other:?}"),
     }
 
-    // Geçersiz regex → tool hatası → Rejected.
+    // Geçersiz regex → tool hatası → Err gövdesi.
     let outcome = match execute_call(
         &registry,
         &ApprovalPolicy::new(),
@@ -329,7 +321,7 @@ async fn search_finds_and_limits_via_executor() {
         Ok(outcome) => outcome,
         Err(err) => panic!("akış hatalı: {err:?}"),
     };
-    assert!(rejected_reason(&outcome).contains("geçersiz regex"));
+    assert!(failure_reason(&outcome).contains("geçersiz regex"));
 }
 
 #[tokio::test]
@@ -401,7 +393,7 @@ async fn policy_table_over_registry_tools() {
     let input = json!({"path": "x", "old": "a", "new": "b"});
 
     // edit_file: Medium, read_only=false → onaylıyken Allow.
-    let def = registry.get("edit_file").map(|t| t.definition());
+    let def = registry.get("edit_file").map(|t| t.definition().clone());
     let def = match def {
         Some(def) => def,
         None => panic!("edit_file kayıtlı olmalıydı"),
@@ -409,7 +401,7 @@ async fn policy_table_over_registry_tools() {
     assert_eq!(policy.decide(&def, &input, &approved), Decision::Allow);
 
     // read_file: ReadOnly → Allow her zaman.
-    let def = match registry.get("read_file").map(|t| t.definition()) {
+    let def = match registry.get("read_file").map(|t| t.definition().clone()) {
         Some(def) => def,
         None => panic!("read_file kayıtlı olmalıydı"),
     };
@@ -417,7 +409,7 @@ async fn policy_table_over_registry_tools() {
         policy.decide(&def, &input, &ApprovedSet::new()),
         Decision::Allow
     );
-    assert_eq!(def.risk_class, RiskClass::ReadOnly);
+    assert_eq!(def.risk, RiskClass::ReadOnly);
 }
 
 #[tokio::test]
@@ -425,35 +417,44 @@ async fn critical_tool_always_requires_approval() {
     // Registry'de Critical tool yok; sentetik Critical tool ekleyip politika
     // tablosunun "onay seti bile bypass etmez" kuralını registry üzerinden
     // doğruluyoruz.
-    struct CriticalStub;
-    #[async_trait::async_trait]
-    impl hermes_core::Tool for CriticalStub {
-        fn definition(&self) -> hermes_core::ToolDefinition {
-            hermes_core::ToolDefinition {
-                name: "critical_probe".to_owned(),
-                description: "test".to_owned(),
-                input_schema: json!({"type": "object"}),
-                risk_class: RiskClass::Critical,
-                read_only: false,
-                timeout: Duration::from_secs(1),
-                max_result_chars: 100,
+    struct CriticalStub {
+        def: hermes_core::ToolDefinition,
+    }
+
+    impl CriticalStub {
+        fn new() -> Self {
+            Self {
+                def: hermes_core::ToolDefinition {
+                    name: "critical_probe".to_owned(),
+                    description: "test".to_owned(),
+                    parameters: json!({"type": "object"}),
+                    category: ToolCategory::System,
+                    risk: RiskClass::Critical,
+                    read_only: false,
+                    max_result_chars: 100,
+                    default_timeout: Some(Duration::from_secs(1)),
+                },
             }
         }
+    }
 
-        async fn execute(
+    #[async_trait::async_trait]
+    impl hermes_core::Tool for CriticalStub {
+        fn definition(&self) -> &hermes_core::ToolDefinition {
+            &self.def
+        }
+
+        async fn call(
             &self,
-            _input: serde_json::Value,
-            _ctx: ToolExecContext,
+            _call: &ToolCall,
+            _ctx: &ToolExecContext,
         ) -> anyhow::Result<ToolOutput> {
-            Ok(ToolOutput::Inline {
-                text: "kritik iş".to_owned(),
-                value: None,
-            })
+            Ok(ToolOutput::ok_text("kritik iş"))
         }
     }
 
     let (registry, _root, _dir) = setup();
-    match registry.register(Arc::new(CriticalStub)) {
+    match registry.register(Arc::new(CriticalStub::new())) {
         Ok(()) => {}
         Err(err) => panic!("kayıt başarısız: {err:?}"),
     }
@@ -477,8 +478,6 @@ async fn critical_tool_always_requires_approval() {
     };
     // Onay seti Critical'ı bypass edemez; sink'e gider (AutoApprove onaylar).
     assert_eq!(outcome.decision, Decision::RequireApproval);
-    match outcome.output {
-        ToolOutput::Inline { text, .. } => assert_eq!(text, "kritik iş"),
-        other => panic!("Inline bekleniyordu, geldi: {other:?}"),
-    }
+    assert_eq!(outcome.text, "kritik iş");
+    assert!(matches!(outcome.output, ToolOutput::Ok(_)));
 }

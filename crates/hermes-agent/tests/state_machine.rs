@@ -203,23 +203,25 @@ fn wrapup_esigi_duvar_saati() {
 #[test]
 fn usage_birikimi_satüre_edilir() {
     let mut ledger = BudgetLedger::new(10, None);
-    ledger.consume_usage(&Usage {
-        input: 10,
-        output: 5,
-        cache_read: 1,
-        cache_write: 2,
+    ledger.consume_usage(Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        cache_read_tokens: 1,
+        cache_write_tokens: 2,
+        ..Usage::default()
     });
-    ledger.consume_usage(&Usage {
-        input: 7,
-        output: 3,
-        cache_read: 0,
-        cache_write: u64::MAX,
+    ledger.consume_usage(Usage {
+        input_tokens: 7,
+        output_tokens: 3,
+        cache_read_tokens: 0,
+        cache_write_tokens: u64::MAX,
+        ..Usage::default()
     });
     let usage = ledger.usage();
-    assert_eq!(usage.input, 17);
-    assert_eq!(usage.output, 8);
-    assert_eq!(usage.cache_read, 1);
-    assert_eq!(usage.cache_write, u64::MAX); // saturating: taşma yok
+    assert_eq!(usage.input_tokens, 17);
+    assert_eq!(usage.output_tokens, 8);
+    assert_eq!(usage.cache_read_tokens, 1);
+    assert_eq!(usage.cache_write_tokens, u64::MAX); // saturating: taşma yok
 }
 
 #[test]
