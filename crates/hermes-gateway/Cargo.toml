@@ -3,13 +3,44 @@ name = "hermes-gateway"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "Gateway engine: kanal adaptörleri, kimlik çözümleme, oturum yönlendirme ve mesaj normalizasyonu."
 
 [dependencies]
 hermes-core = { workspace = true }
 hermes-agent = { workspace = true }
+# Router kalıcılığı için (gerekçe: görev talimatı — session yönlendirme haritası
+# merge'li hermes-storage'a bağlanabilir; repo_sessions + repo_kv kullanılır).
+hermes-storage = { workspace = true }
+# Trait'lerde async fn (docs/06 port deseni; boxed Future ile dyn-compatible).
+async-trait = { workspace = true }
+# HTTP göndericiler (Telegram/Discord/Slack/webhook). rustls ZORUNLU: native-tls
+# kapalı — OpenSSL/SChannel sistem bağımlılığı istenmez (taşınabilir GNU
+# toolchain + cross-derleme uyumu, docs/04 §4 ile aynı seçim).
+reqwest = { version = "0.12", default-features = false, features = [
+    "charset",
+    "http2",
+    "json",
+    "rustls-tls",
+] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# HMAC-SHA256 imza (GenericWebhookSender). `hmac` crate'i eklemek yerine
+# RFC 2104 adımları sha2 üzerinden elle uygulanır (crate-local bağımlılık
+# yüzeyini küçük tutmak için; RFC 4231 vektörleriyle doğrulanmıştır).
+sha2 = "0.10"
+thiserror = { workspace = true }
 tokio = { workspace = true }
+# Inbound pompa iptali (CancellationToken) — ADR 0002 iptal sözleşmesi.
+tokio-util = { workspace = true }
+# Yeni session kimliği üretimi (UUID v7 — zaman sıralı, kalıcı kimlik).
+uuid = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# Offline HTTP mock: gönderici sözleşme testleri GERÇEK AĞ ERİŞİMİ YAPMAZ.
+wiremock = "0.6"
 
 [lints]
 workspace = true

@@ -659,10 +659,20 @@ dependencies = [
 name = "hermes-gateway"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "hermes-agent",
  "hermes-core",
+ "hermes-storage",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
  "tokio",
+ "tokio-util",
  "tracing",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -1033,9 +1043,13 @@ dependencies = [
 name = "hermes-voice"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "hermes-core",
+ "serde",
+ "serde_json",
+ "thiserror",
  "tokio",
- "tracing",
+ "tokio-util",
 ]
 
 [[package]]
