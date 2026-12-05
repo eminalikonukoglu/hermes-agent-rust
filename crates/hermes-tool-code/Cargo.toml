@@ -8,9 +8,25 @@ description = "Kod yürütme tool'ları: çalıştırma, test ve doğrulama; kay
 [dependencies]
 hermes-core = { workspace = true }
 hermes-tools = { workspace = true }
-hermes-security = { workspace = true }
-tokio = { workspace = true }
+# Terminal backend sözleşmesi: CodeExecTool, spawn/timeout/bounded-output
+# mekaniklerini yeniden uygulamak yerine hermes-tool-terminal'in Phase 1
+# çekirdek sözleşmesini (TerminalBackend + ExecSpec/ExecResult) tüketir.
+# Bağımlılık yönü tool→tool'dur ve görev sözleşmesiyle serbest bırakılmıştır
+# (docs/05 §9.2: execute_code backend seçimini tool katmanında okur).
+hermes-tool-terminal = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# Not (Windows/GNU linker zinciri): tempfile 3.20+ windows-sys ≥0.59
+# raw-dylib import'ları ister; bu ortamda dlltool (GNU as) mevcut değildir
+# (bkz. hermes-skills winapi-util pini). 3.13.0 klasik import decl'li
+# windows-sys 0.52 kullanır ve GNU ld ile doğrudan bağlanır.
+tempfile = { version = "=3.13.0", default-features = false }
 
 [lints]
 workspace = true
