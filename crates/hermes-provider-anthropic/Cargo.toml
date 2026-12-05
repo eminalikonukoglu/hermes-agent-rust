@@ -3,12 +3,42 @@ name = "hermes-provider-anthropic"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Anthropic Messages API adaptörü."
+rust-version.workspace = true
+authors.workspace = true
+description = "Anthropic Messages API adaptörü (x-api-key, content blocks, SSE)."
 
 [dependencies]
+# Çekirdek sözleşme tipleri (ModelProvider, StreamEvent, Message, …).
 hermes-core = { workspace = true }
-hermes-providers = { workspace = true }
+# Anthropic Messages wire'ı OpenAI wire'ından FARKLIDIR (docs/04 §1.1 #2):
+# system ayrı alanda, content blocks dizide, SSE event isimlidir. Bu crate
+# compatible'ın **generic HTTP+SSE katmanını** yeniden kullanır (SseDecoder,
+# ProviderError taksonomisi, redaction, ProviderProfile) ve yalnızca kendi
+# request/response map'lemesini yazar.
+hermes-provider-compatible = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+# crate-local pin: compatible ile aynı sürüm — akış pump'ı ve unfold adaptörü
+# için (kanal alıcısını Stream'e çevirme). Workspace'e kaldırma tek crate'e
+# dokunmadan yapılabilir; şimdilik crate-local.
+futures = "0.3"
+# crate-local pin: compatible transport ile birebir aynı istemci özellik
+# seti (rustls TLS + stream) — tek HTTP havuzu davranışı korunur.
+reqwest = { version = "0.12", default-features = false, features = [
+    "charset",
+    "http2",
+    "json",
+    "rustls-tls",
+    "stream",
+] }
+serde_json = { workspace = true }
+tokio = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# crate-local pin: compatible crate'indeki wiremock test pattern'iyle aynı
+# sürüm (0.6) — offline transport sözleşme testleri için.
+wiremock = "0.6"
 
 [lints]
 workspace = true

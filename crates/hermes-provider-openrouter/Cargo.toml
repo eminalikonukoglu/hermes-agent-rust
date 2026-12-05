@@ -3,12 +3,13 @@ name = "hermes-provider-openrouter"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "OpenRouter yönlendirmeli API adaptörü."
+description = "OpenRouter aggregator adaptörü (200+ model, tek endpoint)."
 
 [dependencies]
-hermes-core = { workspace = true }
-hermes-providers = { workspace = true }
-tracing = { workspace = true }
+# OpenRouter OpenAI-uyumlu /chat/completions wire'ını konuşur (docs/04 §1.1 #4):
+# bu crate compatible transport'un ince bir profil parametrelendirmesidir;
+# ortak HTTP+SSE davranışı tek çekirdekte yaşar.
+hermes-provider-compatible = { workspace = true }
 
 [lints]
 workspace = true
