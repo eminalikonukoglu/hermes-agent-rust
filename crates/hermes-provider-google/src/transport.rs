@@ -16,7 +16,10 @@
 use anyhow::Result;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hermes_core::{CompletionRequest, CompletionResponse, EventStream, ModelProvider, ProviderCapabilities, StreamEvent};
+use hermes_core::{
+    CompletionRequest, CompletionResponse, EventStream, ModelProvider, ProviderCapabilities,
+    StreamEvent,
+};
 use tokio::sync::mpsc;
 use tracing::warn;
 
@@ -112,7 +115,9 @@ impl GeminiTransport {
         request: &CompletionRequest,
     ) -> Result<CompletionResponse, ProviderError> {
         let url = self.method_url(&request.model, "generateContent");
-        let builder = self.prepare_post(&url, request, false).timeout(REQUEST_TIMEOUT);
+        let builder = self
+            .prepare_post(&url, request, false)
+            .timeout(REQUEST_TIMEOUT);
         let response = self.send_and_classify(builder).await?;
         let text = response
             .text()
@@ -409,7 +414,10 @@ mod tests {
     #[test]
     fn base_url_is_trimmed_and_env_name_follows_profile() {
         let transport = GeminiTransport::new(&profile());
-        assert_eq!(transport.base_url(), "https://generativelanguage.googleapis.com/v1beta");
+        assert_eq!(
+            transport.base_url(),
+            "https://generativelanguage.googleapis.com/v1beta"
+        );
         assert_eq!(transport.api_key_env(), "GEMINI_API_KEY");
         assert_eq!(transport.id(), "gemini");
     }
@@ -417,6 +425,9 @@ mod tests {
     #[test]
     fn api_key_override_takes_precedence() {
         let transport = GeminiTransport::with_api_key(&profile(), Some("açık-anahtar".to_string()));
-        assert_eq!(transport.resolve_api_key(), Some("açık-anahtar".to_string()));
+        assert_eq!(
+            transport.resolve_api_key(),
+            Some("açık-anahtar".to_string())
+        );
     }
 }

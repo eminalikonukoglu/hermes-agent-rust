@@ -175,7 +175,9 @@ impl Runtime {
             }
             Err(_) => None,
         };
-        let dag_waves = planned.as_ref().map_or(Vec::new(), |(_, waves)| waves.clone());
+        let dag_waves = planned
+            .as_ref()
+            .map_or(Vec::new(), |(_, waves)| waves.clone());
         let plan = planned.map(|(plan, _)| plan);
 
         // 2) Transcript: sabit system prompt + kullanıcı satırı.
@@ -239,8 +241,7 @@ fn build_gateway(config: &RuntimeConfig) -> RuntimeModelGateway {
                 .as_ref()
                 .and_then(|name| std::env::var(name).ok())
                 .filter(|key| !key.trim().is_empty());
-            let capabilities =
-                hermes_provider_compatible::profile::OPENAI_COMPATIBLE_CAPABILITIES;
+            let capabilities = hermes_provider_compatible::profile::OPENAI_COMPATIBLE_CAPABILITIES;
             RuntimeModelGateway::compatible(base_url.clone(), api_key, capabilities)
         }
         None => RuntimeModelGateway::mock(),
@@ -273,7 +274,7 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::mock::{MockModelProvider, MockTool, MOCK_USAGE};
+    use crate::mock::{MOCK_USAGE, MockModelProvider, MockTool};
     use hermes_core::{CompletionResponse, StopReason, ToolCall};
     use hermes_tools::ToolRegistry;
     use serde_json::json;
@@ -316,7 +317,10 @@ mod tests {
         assert_eq!(report.dag_waves.len(), 1, "tek adımlı plan tek dalga");
         assert_eq!(report.usage.input_tokens, MOCK_USAGE.input_tokens);
         assert_eq!(report.checkpoint_error, None, "checkpoint yazılmış olmalı");
-        assert!(root.join("ckpt/sess-demo.json").exists(), "checkpoint dosyası eksik");
+        assert!(
+            root.join("ckpt/sess-demo.json").exists(),
+            "checkpoint dosyası eksik"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -363,31 +367,24 @@ mod tests {
 
         let registry = ToolRegistry::new();
         registry.register(Arc::new(MockTool::echo())).unwrap();
-        let gateway = RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(
-            vec![
-                CompletionResponse::from_tool_calls(vec![ToolCall::from_json(
-                    "call-1",
-                    "echo",
-                    &json!({"text": "merhaba"}),
-                )
-                .unwrap()]),
+        let gateway =
+            RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(vec![
+                CompletionResponse::from_tool_calls(vec![
+                    ToolCall::from_json("call-1", "echo", &json!({"text": "merhaba"})).unwrap(),
+                ]),
                 CompletionResponse {
                     content: "Görev tamam.".to_owned(),
                     stop_reason: StopReason::Stop,
                     ..CompletionResponse::default()
                 },
-            ],
-        )));
+            ])));
 
         let config = RuntimeConfig {
             checkpoint_dir: Some(checkpoint_root.clone()),
             ..RuntimeConfig::default()
         };
-        let runtime = Runtime::from_parts(
-            config,
-            gateway,
-            RuntimeToolRuntime::new(Arc::new(registry)),
-        );
+        let runtime =
+            Runtime::from_parts(config, gateway, RuntimeToolRuntime::new(Arc::new(registry)));
 
         let report = runtime
             .run_turn("sess-int", "echo'yu kullan ve yanıtla")
@@ -395,14 +392,18 @@ mod tests {
             .unwrap();
 
         // Event sırası: tool başladı → bitti (hatasız) → turn tamamlandı.
-        let started = report
-            .events
-            .iter()
-            .any(|event| matches!(event, TurnEvent::ToolCallStarted { name, .. } if name == "echo"));
-        let finished = report
-            .events
-            .iter()
-            .any(|event| matches!(event, TurnEvent::ToolCallFinished { is_error: false, .. }));
+        let started = report.events.iter().any(
+            |event| matches!(event, TurnEvent::ToolCallStarted { name, .. } if name == "echo"),
+        );
+        let finished = report.events.iter().any(|event| {
+            matches!(
+                event,
+                TurnEvent::ToolCallFinished {
+                    is_error: false,
+                    ..
+                }
+            )
+        });
         assert!(started, "ToolCallStarted(echo) bekleniyordu: {report:?}");
         assert!(finished, "ToolCallFinished bekleniyordu: {report:?}");
         assert!(report.is_completed());
@@ -411,12 +412,18 @@ mod tests {
         // Checkpoint transcriptte tool-result satırını taşımalı
         // (assistant(tool_calls) → tool dizilimi kalıcıdır).
         let store = FileCheckpointStore::new(&checkpoint_root);
-        let snapshot = store.load("sess-int").await.unwrap().expect("snapshot yazılmış olmalı");
-        assert!(snapshot
-            .messages
-            .iter()
-            .any(|message| message.role == hermes_core::Role::Tool
-                && message.tool_call_id.as_deref() == Some("call-1")));
+        let snapshot = store
+            .load("sess-int")
+            .await
+            .unwrap()
+            .expect("snapshot yazılmış olmalı");
+        assert!(
+            snapshot
+                .messages
+                .iter()
+                .any(|message| message.role == hermes_core::Role::Tool
+                    && message.tool_call_id.as_deref() == Some("call-1"))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -427,20 +434,16 @@ mod tests {
         let root = temp_root("exhaust");
         let registry = ToolRegistry::new();
         registry.register(Arc::new(MockTool::echo())).unwrap();
-        let gateway = RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(
-            vec![CompletionResponse::from_tool_calls(vec![ToolCall::new(
-                "c1", "echo", "{}",
-            )])],
-        )));
+        let gateway =
+            RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(vec![
+                CompletionResponse::from_tool_calls(vec![ToolCall::new("c1", "echo", "{}")]),
+            ])));
         let config = RuntimeConfig {
             checkpoint_dir: None,
             ..RuntimeConfig::default()
         };
-        let runtime = Runtime::from_parts(
-            config,
-            gateway,
-            RuntimeToolRuntime::new(Arc::new(registry)),
-        );
+        let runtime =
+            Runtime::from_parts(config, gateway, RuntimeToolRuntime::new(Arc::new(registry)));
 
         let report = runtime.run_turn("sess", "görev").await.unwrap();
         assert!(report.is_completed());
@@ -453,7 +456,10 @@ mod tests {
         let runtime = offline_runtime(&temp_root("pick"));
         assert_eq!(runtime.gateway().provider_id(), "mock");
         assert!(runtime.tool_runtime().tool_names().is_empty());
-        assert_eq!(runtime.context().system_prompt(), crate::DEFAULT_SYSTEM_PROMPT);
+        assert_eq!(
+            runtime.context().system_prompt(),
+            crate::DEFAULT_SYSTEM_PROMPT
+        );
         assert_eq!(runtime.config().max_iterations, 8);
     }
 }

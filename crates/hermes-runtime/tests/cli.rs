@@ -41,7 +41,10 @@ fn run_executes_single_turn_offline_and_prints_events() {
     let (stdout, stderr, code) = run_binary(&cwd, &["run", "Bildirim sistemini derle"]);
 
     assert_eq!(code, Some(0), "exit kodu 0 olmalı. stderr: {stderr}");
-    assert!(stdout.contains("sağlayıcı: mock"), "mock provider anons edilmeli: {stdout}");
+    assert!(
+        stdout.contains("sağlayıcı: mock"),
+        "mock provider anons edilmeli: {stdout}"
+    );
     // Adım adım event basımı: faz geçişleri sırayla görünür.
     assert!(stdout.contains("==> faz: idle -> preparing"));
     assert!(stdout.contains("==> faz: preparing -> awaiting_model"));
@@ -72,7 +75,10 @@ fn run_prints_plan_for_numbered_task() {
     assert!(stdout.contains("Plan: 2 adım"), "plan basılmalı: {stdout}");
     assert!(stdout.contains("[action]"));
     assert!(stdout.contains("[verification]"));
-    assert!(stdout.contains("(bağımlılık: "), "'Sonra' bağımlılığı basılmalı");
+    assert!(
+        stdout.contains("(bağımlılık: "),
+        "'Sonra' bağımlılığı basılmalı"
+    );
     // DAG dalga satırı zinciri gösterir.
     assert!(stdout.contains("DAG dalgaları: "), "dalga satırı basılmalı");
     let _ = std::fs::remove_dir_all(&cwd);
@@ -87,7 +93,10 @@ fn run_rejects_empty_task_with_error() {
     assert_ne!(code, Some(0), "boş görev hata vermeli");
     assert!(stdout.is_empty() || !stdout.contains("==> faz: finalizing -> completed"));
     let combined = format!("{stdout}{stderr}");
-    assert!(combined.contains("görev metni boş"), "neden raporlanmalı: {combined}");
+    assert!(
+        combined.contains("görev metni boş"),
+        "neden raporlanmalı: {combined}"
+    );
     let _ = std::fs::remove_dir_all(&cwd);
 }
 

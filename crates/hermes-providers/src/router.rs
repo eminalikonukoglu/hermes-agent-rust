@@ -251,8 +251,7 @@ impl ProviderRouter {
             let started = Instant::now();
             match provider.complete(&effective).await {
                 Ok(response) => {
-                    self.health
-                        .record_success(provider.id(), started.elapsed());
+                    self.health.record_success(provider.id(), started.elapsed());
                     return Ok(response);
                 }
                 Err(error) => {
@@ -295,8 +294,7 @@ impl ProviderRouter {
             let started = Instant::now();
             match provider.stream(&effective).await {
                 Ok(stream) => {
-                    self.health
-                        .record_success(provider.id(), started.elapsed());
+                    self.health.record_success(provider.id(), started.elapsed());
                     return Ok(stream);
                 }
                 Err(error) => {

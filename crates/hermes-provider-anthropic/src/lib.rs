@@ -94,7 +94,10 @@ mod tests {
             // structured_output P0'da kapalı (beta output_format alanı).
             assert!(!ANTHROPIC_PROFILE.capabilities.structured_output);
             assert!(!ANTHROPIC_PROFILE.capabilities.audio_input);
-            assert!(matches!(ANTHROPIC_PROFILE.capabilities.max_context_tokens, Some(200_000)));
+            assert!(matches!(
+                ANTHROPIC_PROFILE.capabilities.max_context_tokens,
+                Some(200_000)
+            ));
         };
     }
 

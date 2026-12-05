@@ -10,8 +10,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use hermes_core::{
@@ -119,11 +119,8 @@ fn chain_of(providers: Vec<Arc<dyn ModelProvider>>) -> FallbackChain {
 
 #[tokio::test]
 async fn first_provider_500_falls_back_to_second() {
-    let (broken, broken_calls) = CountingProvider::failing(
-        "primary",
-        FailureClass::Server,
-        "sunucu hatası: 500",
-    );
+    let (broken, broken_calls) =
+        CountingProvider::failing("primary", FailureClass::Server, "sunucu hatası: 500");
     let (healthy, healthy_calls) = CountingProvider::text("secondary", "ikinciden geldi");
 
     let chain = chain_of(vec![Arc::new(broken), Arc::new(healthy)]);
@@ -136,10 +133,8 @@ async fn first_provider_500_falls_back_to_second() {
 
 #[tokio::test]
 async fn all_targets_failing_surfaces_last_error() {
-    let (first, _) =
-        CountingProvider::failing("bir", FailureClass::Server, "sunucu hatası: bir");
-    let (second, _) =
-        CountingProvider::failing("iki", FailureClass::Network, "ağ hatası: iki");
+    let (first, _) = CountingProvider::failing("bir", FailureClass::Server, "sunucu hatası: bir");
+    let (second, _) = CountingProvider::failing("iki", FailureClass::Network, "ağ hatası: iki");
 
     let chain = chain_of(vec![Arc::new(first), Arc::new(second)]);
     let error = chain.complete(&request()).await.unwrap_err();

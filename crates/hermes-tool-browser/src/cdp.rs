@@ -288,7 +288,10 @@ impl CdpConnection {
     }
 
     /// Sonraki metin çerçevesini okur; ping/pong `None` döner (atlanır).
-    async fn read_text(&mut self, deadline: Option<Instant>) -> Result<Option<String>, BrowserError> {
+    async fn read_text(
+        &mut self,
+        deadline: Option<Instant>,
+    ) -> Result<Option<String>, BrowserError> {
         let cancel = self.cancel.clone();
         let read = async { self.next_frame().await };
         let message = with_deadline(read, deadline, &cancel, "yanıt okuma").await?;
@@ -296,7 +299,10 @@ impl CdpConnection {
     }
 
     /// Kalan süre sınırlı okuma ([`read_text`] zaman aşımılı hâli).
-    async fn read_text_within(&mut self, remaining: Duration) -> Result<Option<String>, BrowserError> {
+    async fn read_text_within(
+        &mut self,
+        remaining: Duration,
+    ) -> Result<Option<String>, BrowserError> {
         let cancel = self.cancel.clone();
         let read = async { self.next_frame().await };
         let message = tokio::select! {

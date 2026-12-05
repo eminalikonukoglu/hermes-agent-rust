@@ -35,7 +35,7 @@ pub use checkpoint::FileCheckpointStore;
 pub use config::RuntimeConfig;
 pub use context::{DEFAULT_SYSTEM_PROMPT, SystemPromptContext};
 pub use gateway::RuntimeModelGateway;
-pub use mock::{MockModelProvider, MockTool, MOCK_USAGE};
+pub use mock::{MOCK_USAGE, MockModelProvider, MockTool};
 pub use runtime::{Runtime, TurnReport};
 pub use tool_runtime::RuntimeToolRuntime;
 

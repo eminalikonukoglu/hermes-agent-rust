@@ -180,7 +180,10 @@ impl EpisodeStore for SqliteEpisodes {
         }
 
         let tier = draft.meta.provenance.confidence.tier;
-        let importance = draft.meta.importance.unwrap_or_else(|| default_importance(tier));
+        let importance = draft
+            .meta
+            .importance
+            .unwrap_or_else(|| default_importance(tier));
         let importance = importance.clamp(0.0, 1.0);
         let episode = Episode::new(
             MemoryId::new(),
@@ -194,7 +197,8 @@ impl EpisodeStore for SqliteEpisodes {
         let content = draft.content.clone();
         self.handle
             .with(move |conn| {
-                let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let tx =
+                    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 tx.execute(
                     "INSERT INTO episodes
                         (id, session_id, turn, source_kind, source_detail, tier, score,
@@ -258,7 +262,10 @@ impl EpisodeStore for SqliteEpisodes {
                      ORDER BY created_at DESC, id ASC
                      LIMIT ?1",
                 )?;
-                let rows = stmt.query_map(params![i64::try_from(limit).unwrap_or(i64::MAX)], row_to_episode)?;
+                let rows = stmt.query_map(
+                    params![i64::try_from(limit).unwrap_or(i64::MAX)],
+                    row_to_episode,
+                )?;
                 collect_rows(rows)
             })
             .await
@@ -331,7 +338,8 @@ impl EpisodeStore for SqliteEpisodes {
         let status_text = status.as_str().to_owned();
         self.handle
             .with(move |conn| {
-                let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let tx =
+                    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 let changed = tx.execute(
                     "UPDATE episodes SET status = ?2, updated_at = ?3 WHERE id = ?1",
                     params![id, status_text, now],
@@ -373,9 +381,8 @@ impl EpisodeStore for SqliteEpisodes {
     async fn count(&self) -> MemResult<u64> {
         self.handle
             .with(move |conn| {
-                let count: i64 = conn.query_row("SELECT COUNT(*) FROM episodes", [], |row| {
-                    row.get(0)
-                })?;
+                let count: i64 =
+                    conn.query_row("SELECT COUNT(*) FROM episodes", [], |row| row.get(0))?;
                 Ok(u64::try_from(count).unwrap_or(u64::MAX))
             })
             .await

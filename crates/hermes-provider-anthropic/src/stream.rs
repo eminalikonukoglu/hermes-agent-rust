@@ -511,7 +511,13 @@ mod tests {
         );
         let events = collect_all(body);
         let last = events.last().unwrap();
-        assert!(matches!(last, StreamEvent::Finish { stop_reason: StopReason::Stop, .. }));
+        assert!(matches!(
+            last,
+            StreamEvent::Finish {
+                stop_reason: StopReason::Stop,
+                ..
+            }
+        ));
         assert_eq!(events.len(), 3);
     }
 
@@ -543,7 +549,9 @@ mod tests {
     #[test]
     fn errors_on_non_json_data() {
         let mut normalizer = AnthropicStreamNormalizer::new();
-        let err = normalizer.feed(b"data: gateway maintenance page\n\n").unwrap_err();
+        let err = normalizer
+            .feed(b"data: gateway maintenance page\n\n")
+            .unwrap_err();
         match err {
             ProviderError::Server { message, .. } => assert!(message.contains("JSON")),
             other => panic!("beklenmeyen hata: {other:?}"),

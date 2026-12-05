@@ -20,8 +20,8 @@ use hermes_core::{
 };
 use serde_json::{Value, json};
 
-use crate::error::{WebToolError, to_output};
 use crate::egress::EgressGate;
+use crate::error::{WebToolError, to_output};
 use crate::transport::HttpTransport;
 use crate::url::{ensure_http_scheme, host_of};
 
@@ -178,7 +178,9 @@ fn find_snippet_after(html: &str, from: usize) -> String {
     let abs = from + class_at;
     // Sınıfı taşıyan etiketin '>' karakterine kadar tara, ardından metni 'a' kapanışına kadar al.
     let content_start = html[abs..].find('>').map_or(abs, |gt| abs + gt + 1);
-    let end = html[content_start..].find("</a>").map_or(html.len(), |e| content_start + e);
+    let end = html[content_start..]
+        .find("</a>")
+        .map_or(html.len(), |e| content_start + e);
     crate::html::decode_entities(&strip_tags(&html[content_start..end]))
 }
 
@@ -246,10 +248,7 @@ impl SearchProvider for DuckDuckGoProvider {
     async fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>, WebToolError> {
         let url = Self::query_url(query);
         ensure_http_scheme(&url)?;
-        if !self
-            .gate
-            .allow_host(&host_of(&url).unwrap_or_default())
-        {
+        if !self.gate.allow_host(&host_of(&url).unwrap_or_default()) {
             return Err(WebToolError::EgressDenied("html.duckduckgo.com".into()));
         }
         let response = self.transport.get_bounded(&url, 512 * 1024).await?;
@@ -407,12 +406,18 @@ mod tests {
     }
 
     fn provider() -> Arc<dyn SearchProvider> {
-        Arc::new(DuckDuckGoProvider::new(Arc::new(StaticTransport), Arc::new(AllowAllGate)))
+        Arc::new(DuckDuckGoProvider::new(
+            Arc::new(StaticTransport),
+            Arc::new(AllowAllGate),
+        ))
     }
 
     #[test]
     fn percent_decode_handles_utf8_and_invalid_sequences() {
-        assert_eq!(percent_decode("https%3A%2F%2Fa.test%2F%C3%A7"), "https://a.test/ç");
+        assert_eq!(
+            percent_decode("https%3A%2F%2Fa.test%2F%C3%A7"),
+            "https://a.test/ç"
+        );
         assert_eq!(percent_decode("%zz"), "%zz");
         assert_eq!(percent_decode("%4"), "%4");
         assert_eq!(percent_decode("düz"), "düz");
@@ -424,8 +429,14 @@ mod tests {
             normalize_ddg_href("//duckduckgo.com/l/?uddg=https%3A%2F%2Fx.test%2Fa&rut=z"),
             "https://x.test/a"
         );
-        assert_eq!(normalize_ddg_href("https://direkt.test"), "https://direkt.test");
-        assert_eq!(normalize_ddg_href("//protokol-goreli.test/x"), "https://protokol-goreli.test/x");
+        assert_eq!(
+            normalize_ddg_href("https://direkt.test"),
+            "https://direkt.test"
+        );
+        assert_eq!(
+            normalize_ddg_href("//protokol-goreli.test/x"),
+            "https://protokol-goreli.test/x"
+        );
     }
 
     #[test]
@@ -450,7 +461,10 @@ mod tests {
     #[tokio::test]
     async fn execute_maps_provider_results() {
         let tool = WebSearchTool::new(provider()).unwrap();
-        let out = tool.execute(json!({"query": "tek", "limit": 5})).await.unwrap();
+        let out = tool
+            .execute(json!({"query": "tek", "limit": 5}))
+            .await
+            .unwrap();
         match out {
             ToolOutput::Ok(value) => {
                 assert_eq!(value["count"], 1);

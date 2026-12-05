@@ -79,12 +79,7 @@ pub fn recency_score(age_days: f64, half_life_days: f64) -> f64 {
 /// Üç kanalın ağırlıklı füzyonu. Ağırlıklar negatifse kırpılır (0'a çekilir) —
 /// negatif ağırlık sıralamayı tersine çevirir ve determinizmi bozar.
 #[must_use]
-pub fn fuse_scores(
-    keyword: f64,
-    recency: f64,
-    importance: f64,
-    weights: &RetrievalWeights,
-) -> f64 {
+pub fn fuse_scores(keyword: f64, recency: f64, importance: f64, weights: &RetrievalWeights) -> f64 {
     let w = RetrievalWeights {
         keyword: weights.keyword.max(0.0),
         recency: weights.recency.max(0.0),
@@ -127,7 +122,10 @@ impl Candidate {
 
 /// Füzyonlu sıralama: skor azalan, eşitlikte `id` artan (deterministik).
 #[must_use]
-pub fn rank_candidates(mut candidates: Vec<Candidate>, weights: &RetrievalWeights) -> Vec<(Candidate, f64)> {
+pub fn rank_candidates(
+    mut candidates: Vec<Candidate>,
+    weights: &RetrievalWeights,
+) -> Vec<(Candidate, f64)> {
     candidates.sort_by(|a, b| {
         let (sa, sb) = (a.fused(weights), b.fused(weights));
         sb.partial_cmp(&sa)

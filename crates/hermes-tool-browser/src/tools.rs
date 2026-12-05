@@ -110,7 +110,9 @@ impl NavigateTool {
         deadline: Option<Instant>,
     ) -> Result<ToolOutput, BrowserError> {
         let Some(url) = input.get("url").and_then(Value::as_str) else {
-            return Ok(ToolOutput::Err("'url' alanı string olarak zorunludur".into()));
+            return Ok(ToolOutput::Err(
+                "'url' alanı string olarak zorunludur".into(),
+            ));
         };
         // Minimal URL savunması: yalnızca http/https (dosya/javascript reddi).
         let parsed =
@@ -532,10 +534,14 @@ mod tests {
             let definition = match name {
                 "browser_navigate" => NavigateTool::new(deps(port)).unwrap().definition().clone(),
                 "browser_evaluate" => EvaluateTool::new(deps(port)).unwrap().definition().clone(),
-                "browser_extract_text" => {
-                    ExtractTextTool::new(deps(port)).unwrap().definition().clone()
-                }
-                "browser_screenshot" => ScreenshotTool::new(deps(port)).unwrap().definition().clone(),
+                "browser_extract_text" => ExtractTextTool::new(deps(port))
+                    .unwrap()
+                    .definition()
+                    .clone(),
+                "browser_screenshot" => ScreenshotTool::new(deps(port))
+                    .unwrap()
+                    .definition()
+                    .clone(),
                 "browser_close" => CloseTool::new(deps(port)).unwrap().definition().clone(),
                 other => panic!("bilinmeyen tool: {other}"),
             };
@@ -552,7 +558,10 @@ mod tests {
         let navigate = NavigateTool::new(deps(9321)).unwrap();
         assert_eq!(navigate.definition().parameters["required"][0], "url");
         let evaluate = EvaluateTool::new(deps(9322)).unwrap();
-        assert_eq!(evaluate.definition().parameters["required"][0], "expression");
+        assert_eq!(
+            evaluate.definition().parameters["required"][0],
+            "expression"
+        );
         // Parametresiz tool'lar boş required taşır.
         let extract = ExtractTextTool::new(deps(9323)).unwrap();
         assert_eq!(extract.definition().parameters["required"], json!([]));

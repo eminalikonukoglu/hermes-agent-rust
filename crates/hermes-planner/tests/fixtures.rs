@@ -133,7 +133,11 @@ fn manual_cyclic_plan_is_rejected() {
 
     let err = plan_to_dag(&plan).unwrap_err();
     match err {
-        hermes_planner::PlannerError::Dag(SchedulerError::CycleDetected { count, total, nodes }) => {
+        hermes_planner::PlannerError::Dag(SchedulerError::CycleDetected {
+            count,
+            total,
+            nodes,
+        }) => {
             assert_eq!((count, total), (0, 2));
             assert_eq!(nodes, vec!["a".to_owned(), "b".to_owned()]);
         }
@@ -145,8 +149,15 @@ fn manual_cyclic_plan_is_rejected() {
 #[test]
 fn empty_prompt_contract() {
     let heuristic = HeuristicPlanner.decompose("  ");
-    assert!(matches!(heuristic, Err(hermes_planner::PlannerError::EmptyPrompt)));
+    assert!(matches!(
+        heuristic,
+        Err(hermes_planner::PlannerError::EmptyPrompt)
+    ));
 
     let fallback = Plan::single("");
-    assert_eq!(fallback.steps.len(), 1, "Plan::single boşluğu tek adıma alır");
+    assert_eq!(
+        fallback.steps.len(),
+        1,
+        "Plan::single boşluğu tek adıma alır"
+    );
 }

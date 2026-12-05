@@ -67,9 +67,8 @@ impl RuntimeConfig {
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let text = std::fs::read_to_string(path)
             .map_err(|err| anyhow::anyhow!("config okunamadı ({}): {err}", path.display()))?;
-        let config: Self = toml::from_str(&text).map_err(|err| {
-            anyhow::anyhow!("config ayrıştırılamadı ({}): {err}", path.display())
-        })?;
+        let config: Self = toml::from_str(&text)
+            .map_err(|err| anyhow::anyhow!("config ayrıştırılamadı ({}): {err}", path.display()))?;
         Ok(config)
     }
 
@@ -99,7 +98,10 @@ mod tests {
         assert_eq!(config.model, "mock");
         assert_eq!(config.base_url, None);
         assert_eq!(config.max_iterations, 8);
-        assert!(!config.tools_enabled, "tool'lar varsayılan KAPALI (PLAN §14)");
+        assert!(
+            !config.tools_enabled,
+            "tool'lar varsayılan KAPALI (PLAN §14)"
+        );
         assert!(config.checkpoint_dir.is_some());
         assert!(config.system_prompt.is_none());
     }

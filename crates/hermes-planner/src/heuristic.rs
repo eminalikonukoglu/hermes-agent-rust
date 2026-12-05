@@ -6,12 +6,24 @@ use crate::plan::{Plan, PlanStep, StepKind, slugify};
 
 /// Adım türü çıkarımında doğrulama anahtar sözcükleri (küçük harf eşleşmesi).
 const VERIFICATION_KEYWORDS: &[&str] = &[
-    "doğrula", "doğrulama", "kontrol", "test", "onayla", "verify", "check", "review",
+    "doğrula",
+    "doğrulama",
+    "kontrol",
+    "test",
+    "onayla",
+    "verify",
+    "check",
+    "review",
 ];
 
 /// Adım türü çıkarımında araştırma anahtar sözcükleri.
 const RESEARCH_KEYWORDS: &[&str] = &[
-    "araştır", "araştırma", "incele", "analiz", "research", "explore",
+    "araştır",
+    "araştırma",
+    "incele",
+    "analiz",
+    "research",
+    "explore",
 ];
 
 /// Bağımlılık çıkarımında adım başında aranan anahtar sözcükler
@@ -21,7 +33,13 @@ const RESEARCH_KEYWORDS: &[&str] = &[
 /// diakritik'siz yazılan girdileri de yakalar; sınır denetimi (`sonra` önekinin
 /// `sonrasinda`'yı yanlış yutmasını) engellediği için sıralama serbesttir.
 const DEPENDENCY_KEYWORDS: &[&str] = &[
-    "sonra", "sonrasında", "sonrasinda", "ardından", "ardindan", "then", "daha sonra",
+    "sonra",
+    "sonrasında",
+    "sonrasinda",
+    "ardından",
+    "ardindan",
+    "then",
+    "daha sonra",
 ];
 
 /// LLM'siz, deterministik görev ayrıştırıcı.
@@ -75,7 +93,11 @@ impl HeuristicPlanner {
 
 /// Prompt metninden [`PlanStep`] listesi üretir (yukarıdaki kural tablosu).
 pub(crate) fn parse_steps(trimmed: &str) -> Vec<PlanStep> {
-    let lines: Vec<&str> = trimmed.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = trimmed
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
 
     if let Some(markers) = collect_marked(&lines) {
         return build_steps(markers);
@@ -247,9 +269,7 @@ fn build_steps(texts: Vec<String>) -> Vec<PlanStep> {
         used_ids.push(id.clone());
 
         let mut step = PlanStep::new(id, title, kind);
-        if depends_on_previous
-            && let Some(previous) = steps.last()
-        {
+        if depends_on_previous && let Some(previous) = steps.last() {
             step.add_dependency(previous.id.clone());
         }
         steps.push(step);
@@ -426,7 +446,9 @@ mod tests {
 
     #[test]
     fn duplicate_titles_get_unique_slugs() {
-        let plan = HeuristicPlanner.decompose("1. Çalıştır\n2. Çalıştır").unwrap();
+        let plan = HeuristicPlanner
+            .decompose("1. Çalıştır\n2. Çalıştır")
+            .unwrap();
         assert_ne!(plan.steps[0].id, plan.steps[1].id);
         assert_eq!(plan.steps[1].id, format!("{}-2", plan.steps[0].id));
     }

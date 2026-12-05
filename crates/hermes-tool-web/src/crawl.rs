@@ -16,8 +16,8 @@ use hermes_core::{
 };
 use serde_json::{Value, json};
 
-use crate::error::{WebToolError, to_output};
 use crate::egress::EgressGate;
+use crate::error::{WebToolError, to_output};
 use crate::html::html_to_text;
 use crate::transport::HttpTransport;
 use crate::url::{ensure_http_scheme, host_of, resolve_url};
@@ -242,9 +242,7 @@ pub fn extract_links(html: &str) -> Vec<String> {
         let abs = cursor + anchor;
         // Anchor sınırlama kontrolü: "<a" sonrası harf gelirse (örn. "<abbr") anchor değil.
         let next_char = html[abs + 2..].chars().next();
-        if !next_char.is_none_or(|c| {
-            c.is_whitespace() || c == '>' || c == '/'
-        }) {
+        if !next_char.is_none_or(|c| c.is_whitespace() || c == '>' || c == '/') {
             cursor = abs + 2;
             continue;
         }
@@ -365,7 +363,9 @@ mod tests {
         assert!(matches!(def.category, ToolCategory::Web));
         assert_eq!(
             hermes_tools::validate_input(&def.parameters.clone(), &json!({})),
-            Err(hermes_tools::ValidationError::MissingField("start_url".into()))
+            Err(hermes_tools::ValidationError::MissingField(
+                "start_url".into()
+            ))
         );
     }
 
@@ -401,7 +401,14 @@ mod tests {
                     .iter()
                     .filter_map(|p| p["url"].as_str())
                     .collect();
-                assert_eq!(urls, vec!["https://site.test/", "https://site.test/b", "https://site.test/c"]);
+                assert_eq!(
+                    urls,
+                    vec![
+                        "https://site.test/",
+                        "https://site.test/b",
+                        "https://site.test/c"
+                    ]
+                );
                 // /d limit yüzünden ziyaret edilmedi; other.test hiç ziyaret edilmedi.
             }
             other => panic!("Ok bekleniyordu, geldi: {other:?}"),

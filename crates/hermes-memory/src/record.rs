@@ -181,10 +181,12 @@ mod tests {
         ] {
             assert_eq!(MemoryStatus::parse(status.as_str()).unwrap(), status);
         }
-        assert!(MemoryStatus::parse("bilinmeyen")
-            .unwrap_err()
-            .to_string()
-            .starts_with("kod çözme hatası"));
+        assert!(
+            MemoryStatus::parse("bilinmeyen")
+                .unwrap_err()
+                .to_string()
+                .starts_with("kod çözme hatası")
+        );
         assert!(matches!(
             MemoryStatus::parse("x"),
             Err(MemoryError::Decode(_))

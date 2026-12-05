@@ -94,7 +94,9 @@ pub use decay::DecayConfig;
 pub use engine::{MemoryConfig, MemoryEngine, MemoryKind, ScoredMemory, SemanticWriteOutcome};
 pub use episodes::{EpisodeStore, KeywordHit, NewEpisode, SqliteEpisodes};
 pub use error::{MemResult, MemoryError};
-pub use gate::{ApprovalGate, ApprovalPolicy, PendingApproval, SemanticIntent, WriteDecision, WriteGrant};
+pub use gate::{
+    ApprovalGate, ApprovalPolicy, PendingApproval, SemanticIntent, WriteDecision, WriteGrant,
+};
 pub use ids::{EntityId, FactId, MemoryId, RelationId};
 pub use provenance::{
     Confidence, ConfidenceTier, MemorySource, NewProvenance, Provenance, default_importance,

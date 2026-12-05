@@ -147,13 +147,24 @@ fn sniff_class(lowered: &str) -> Option<FailureClass> {
     // Kimlik doğrulama (compatible Türkçe öneki + İngilizce).
     if contains_any(
         lowered,
-        &["kimlik doğrulama", "authentication", "unauthorized", "invalid api key"],
+        &[
+            "kimlik doğrulama",
+            "authentication",
+            "unauthorized",
+            "invalid api key",
+        ],
     ) {
         return Some(FailureClass::Auth);
     }
     if contains_any(
         lowered,
-        &["hız sınırı", "rate limit", "rate_limit", "resource_exhausted", "429"],
+        &[
+            "hız sınırı",
+            "rate limit",
+            "rate_limit",
+            "resource_exhausted",
+            "429",
+        ],
     ) {
         return Some(FailureClass::RateLimited);
     }
@@ -164,17 +175,31 @@ fn sniff_class(lowered: &str) -> Option<FailureClass> {
     }
     if contains_any(
         lowered,
-        &["ağ hatası", "network", "connection refused", "connection reset", "dns"],
+        &[
+            "ağ hatası",
+            "network",
+            "connection refused",
+            "connection reset",
+            "dns",
+        ],
     ) {
         return Some(FailureClass::Network);
     }
     if contains_any(
         lowered,
-        &["sunucu hatası", "server error", "overloaded", "internal error"],
+        &[
+            "sunucu hatası",
+            "server error",
+            "overloaded",
+            "internal error",
+        ],
     ) {
         return Some(FailureClass::Server);
     }
-    if contains_any(lowered, &["geçersiz istek", "invalid request", "invalid_argument"]) {
+    if contains_any(
+        lowered,
+        &["geçersiz istek", "invalid request", "invalid_argument"],
+    ) {
         return Some(FailureClass::InvalidRequest);
     }
     None
@@ -192,10 +217,8 @@ mod tests {
 
     #[test]
     fn classified_failure_downcast_is_deterministic() {
-        let error = anyhow::Error::new(ClassifiedFailure::new(
-            FailureClass::RateLimited,
-            "yavaşla",
-        ));
+        let error =
+            anyhow::Error::new(ClassifiedFailure::new(FailureClass::RateLimited, "yavaşla"));
         let classifier = DefaultFailureClassifier;
         assert_eq!(classifier.classify(&error), FailureClass::RateLimited);
     }
@@ -242,10 +265,7 @@ mod tests {
 
     #[test]
     fn chain_actions_separate_failover_from_terminal() {
-        assert_eq!(
-            FailureClass::Server.chain_action(),
-            ChainAction::Failover
-        );
+        assert_eq!(FailureClass::Server.chain_action(), ChainAction::Failover);
         assert_eq!(FailureClass::Auth.chain_action(), ChainAction::Failover);
         // Sert kural: bağlam taşması failover DEĞİLDİR.
         assert_eq!(

@@ -109,11 +109,7 @@ async fn serve(listener: TcpListener, script: Script, port: u16) {
     }
 }
 
-async fn handle_conn(
-    stream: tokio::net::TcpStream,
-    script: Script,
-    port: u16,
-) {
+async fn handle_conn(stream: tokio::net::TcpStream, script: Script, port: u16) {
     let mut stream = stream;
     // İstek başlıklarını peek ile oku (tüketmeden): WebSocket upgrade'de
     // handshake'i tungstenite'in kendisi yapacak ve isteği kendi okuyacak.
@@ -215,11 +211,7 @@ fn ctx() -> ToolExecContext {
     ToolExecContext::default()
 }
 
-async fn call_tool(
-    tool: &dyn Tool,
-    name: &str,
-    args: &Value,
-) -> anyhow::Result<ToolOutput> {
+async fn call_tool(tool: &dyn Tool, name: &str, args: &Value) -> anyhow::Result<ToolOutput> {
     tool.call(&ToolCall::new("c-test", name, args.to_string()), &ctx())
         .await
 }
@@ -232,7 +224,12 @@ async fn call_tool(
 async fn navigate_happy_path_with_load_event() -> anyhow::Result<()> {
     let fake = FakeCdp::start(standard_script()).await;
     let tool = hermes_tool_browser::NavigateTool::new(fake.deps())?;
-    let out = call_tool(&tool, "browser_navigate", &json!({"url": "https://ornek.test/sayfa"})).await?;
+    let out = call_tool(
+        &tool,
+        "browser_navigate",
+        &json!({"url": "https://ornek.test/sayfa"}),
+    )
+    .await?;
     match out {
         ToolOutput::Ok(value) => {
             assert_eq!(value["frame_id"], "F-1");
@@ -403,9 +400,13 @@ async fn no_page_target_maps_to_err_output() -> anyhow::Result<()> {
 async fn malformed_arguments_yield_err_not_panic() -> anyhow::Result<()> {
     let fake = FakeCdp::start(standard_script()).await;
     let tool = hermes_tool_browser::NavigateTool::new(fake.deps())?;
-    let out = tool.call(&ToolCall::new("c", "browser_navigate", "{bozuk"), &ctx()).await?;
+    let out = tool
+        .call(&ToolCall::new("c", "browser_navigate", "{bozuk"), &ctx())
+        .await?;
     assert!(matches!(out, ToolOutput::Err(_)));
-    let out = tool.call(&ToolCall::new("c", "browser_navigate", "{}"), &ctx()).await?;
+    let out = tool
+        .call(&ToolCall::new("c", "browser_navigate", "{}"), &ctx())
+        .await?;
     assert!(matches!(out, ToolOutput::Err(_)));
     Ok(())
 }
@@ -417,7 +418,10 @@ async fn json_rpc_framing_matches_ids_under_noise() -> anyhow::Result<()> {
     let script: Script = Arc::new(HashMap::from([(
         "Page.close".to_owned(),
         ScriptedReply {
-            events_before: vec!["Noise.unsolicited".to_owned(), "Page.frameStartedLoading".to_owned()],
+            events_before: vec![
+                "Noise.unsolicited".to_owned(),
+                "Page.frameStartedLoading".to_owned(),
+            ],
             result: json!({"ok": true}),
             events: vec![],
         },

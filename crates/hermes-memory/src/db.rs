@@ -232,9 +232,10 @@ pub(crate) fn fts_upsert_tx(
     ref_id: &crate::ids::MemoryId,
     body: &str,
 ) -> MemResult<()> {
-    tx.execute("DELETE FROM memory_fts WHERE ref_id = ?1", rusqlite::params![
-        ref_id.to_string()
-    ])?;
+    tx.execute(
+        "DELETE FROM memory_fts WHERE ref_id = ?1",
+        rusqlite::params![ref_id.to_string()],
+    )?;
     tx.execute(
         "INSERT INTO memory_fts (ref_kind, ref_id, body) VALUES (?1, ?2, ?3)",
         rusqlite::params![ref_kind, ref_id.to_string(), body],
@@ -244,10 +245,14 @@ pub(crate) fn fts_upsert_tx(
 
 /// FTS5 satırını transaction içinde kaldırır (retire edilen kayıt
 /// keyword kanalında çıkmasın).
-pub(crate) fn fts_remove_tx(conn: &rusqlite::Connection, ref_id: &crate::ids::MemoryId) -> MemResult<()> {
-    conn.execute("DELETE FROM memory_fts WHERE ref_id = ?1", rusqlite::params![
-        ref_id.to_string()
-    ])?;
+pub(crate) fn fts_remove_tx(
+    conn: &rusqlite::Connection,
+    ref_id: &crate::ids::MemoryId,
+) -> MemResult<()> {
+    conn.execute(
+        "DELETE FROM memory_fts WHERE ref_id = ?1",
+        rusqlite::params![ref_id.to_string()],
+    )?;
     Ok(())
 }
 
@@ -310,7 +315,11 @@ fn run_migrations(conn: &mut rusqlite::Connection) -> MemResult<()> {
             continue;
         }
 
-        tracing::info!(from = current, to = target, "memory şema migration uygulanıyor");
+        tracing::info!(
+            from = current,
+            to = target,
+            "memory şema migration uygulanıyor"
+        );
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute_batch(sql)?;
         tx.commit()?;

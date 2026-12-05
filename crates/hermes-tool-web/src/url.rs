@@ -42,8 +42,7 @@ pub fn resolve_url(base: &str, candidate: &str) -> Result<String, WebToolError> 
 /// # Errors
 /// Şema dışı/eksik şema durumunda [`WebToolError::InvalidUrl`].
 pub fn ensure_http_scheme(url: &str) -> Result<(), WebToolError> {
-    let parsed = reqwest::Url::parse(url)
-        .map_err(|_| WebToolError::InvalidUrl(url.to_owned()))?;
+    let parsed = reqwest::Url::parse(url).map_err(|_| WebToolError::InvalidUrl(url.to_owned()))?;
     match parsed.scheme() {
         "http" | "https" => Ok(()),
         other => Err(WebToolError::InvalidUrl(format!(
@@ -60,7 +59,10 @@ mod tests {
 
     #[test]
     fn host_extraction_lowercases_and_drops_port() {
-        assert_eq!(host_of("https://EXAMPLE.org:8443/a?b"), Some("example.org".into()));
+        assert_eq!(
+            host_of("https://EXAMPLE.org:8443/a?b"),
+            Some("example.org".into())
+        );
         assert_eq!(host_of("not a url"), None);
     }
 

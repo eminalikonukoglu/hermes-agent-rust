@@ -375,23 +375,27 @@ mod tests {
 
     #[test]
     fn score_out_of_range_rejected() {
-        assert!(validate_provenance(&prov(
-            MemorySource::UserStated {
-                author: "ali".to_owned()
-            },
-            ConfidenceTier::Verified,
-            1.5,
-        ))
-        .is_err());
+        assert!(
+            validate_provenance(&prov(
+                MemorySource::UserStated {
+                    author: "ali".to_owned()
+                },
+                ConfidenceTier::Verified,
+                1.5,
+            ))
+            .is_err()
+        );
 
-        assert!(validate_provenance(&prov(
-            MemorySource::UserStated {
-                author: "ali".to_owned()
-            },
-            ConfidenceTier::Verified,
-            f32::NAN,
-        ))
-        .is_err());
+        assert!(
+            validate_provenance(&prov(
+                MemorySource::UserStated {
+                    author: "ali".to_owned()
+                },
+                ConfidenceTier::Verified,
+                f32::NAN,
+            ))
+            .is_err()
+        );
     }
 
     #[test]
@@ -495,11 +499,17 @@ mod tests {
 
     #[test]
     fn default_importance_follows_tier_order() {
-        assert!(default_importance(ConfidenceTier::Verified)
-            > default_importance(ConfidenceTier::Observed));
-        assert!(default_importance(ConfidenceTier::Observed)
-            > default_importance(ConfidenceTier::Inferred));
-        assert!(default_importance(ConfidenceTier::Inferred)
-            > default_importance(ConfidenceTier::Hypothetical));
+        assert!(
+            default_importance(ConfidenceTier::Verified)
+                > default_importance(ConfidenceTier::Observed)
+        );
+        assert!(
+            default_importance(ConfidenceTier::Observed)
+                > default_importance(ConfidenceTier::Inferred)
+        );
+        assert!(
+            default_importance(ConfidenceTier::Inferred)
+                > default_importance(ConfidenceTier::Hypothetical)
+        );
     }
 }

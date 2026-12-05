@@ -18,7 +18,10 @@
 use anyhow::Result;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hermes_core::{CompletionRequest, CompletionResponse, EventStream, ModelProvider, ProviderCapabilities, StreamEvent};
+use hermes_core::{
+    CompletionRequest, CompletionResponse, EventStream, ModelProvider, ProviderCapabilities,
+    StreamEvent,
+};
 use tokio::sync::mpsc;
 use tracing::warn;
 
@@ -365,15 +368,22 @@ mod tests {
     #[test]
     fn endpoint_joins_base_and_path_and_trims_slash() {
         let transport = AnthropicTransport::with_api_key(&profile(), Some("k".to_string()));
-        assert_eq!(transport.endpoint(), "https://api.anthropic.com/v1/messages");
+        assert_eq!(
+            transport.endpoint(),
+            "https://api.anthropic.com/v1/messages"
+        );
         assert_eq!(transport.base_url(), "https://api.anthropic.com");
         assert_eq!(transport.api_key_env(), "ANTHROPIC_API_KEY");
     }
 
     #[test]
     fn api_key_override_takes_precedence() {
-        let transport = AnthropicTransport::with_api_key(&profile(), Some("açık-anahtar".to_string()));
-        assert_eq!(transport.resolve_api_key(), Some("açık-anahtar".to_string()));
+        let transport =
+            AnthropicTransport::with_api_key(&profile(), Some("açık-anahtar".to_string()));
+        assert_eq!(
+            transport.resolve_api_key(),
+            Some("açık-anahtar".to_string())
+        );
     }
 
     #[test]

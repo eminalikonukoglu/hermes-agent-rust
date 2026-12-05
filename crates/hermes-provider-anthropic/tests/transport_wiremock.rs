@@ -11,7 +11,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use futures::StreamExt;
-use hermes_core::{CompletionRequest, Message, ModelProvider, StopReason, StreamEvent, ToolCall, ToolSpec, Usage};
+use hermes_core::{
+    CompletionRequest, Message, ModelProvider, StopReason, StreamEvent, ToolCall, ToolSpec, Usage,
+};
 use hermes_provider_anthropic::{ANTHROPIC_PROFILE, AnthropicTransport};
 use hermes_provider_compatible::error::ProviderError;
 use serde_json::{Value, json};
@@ -360,8 +362,8 @@ async fn missing_api_key_omits_x_api_key_header() {
     )
     .await;
 
-    let transport = AnthropicTransport::with_api_key(&ANTHROPIC_PROFILE, None)
-        .with_base_url(server.uri());
+    let transport =
+        AnthropicTransport::with_api_key(&ANTHROPIC_PROFILE, None).with_base_url(server.uri());
     let response = transport.complete(&sample_request()).await.unwrap();
     assert_eq!(response.model, Some("claude-sonnet-4-6".to_string()));
 

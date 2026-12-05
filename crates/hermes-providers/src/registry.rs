@@ -140,7 +140,12 @@ mod tests {
     #[test]
     fn registers_and_resolves_by_name() {
         let registry = ProviderRegistry::new();
-        registry.register("openai", Arc::new(FakeProvider { id: "openai".to_string() }));
+        registry.register(
+            "openai",
+            Arc::new(FakeProvider {
+                id: "openai".to_string(),
+            }),
+        );
         let provider = registry.get("openai").unwrap();
         assert_eq!(provider.id(), "openai");
         assert!(registry.get("anthropic").is_none());
@@ -149,9 +154,19 @@ mod tests {
     #[test]
     fn re_register_replaces_and_returns_previous() {
         let registry = ProviderRegistry::new();
-        registry.register("p", Arc::new(FakeProvider { id: "p".to_string() }));
+        registry.register(
+            "p",
+            Arc::new(FakeProvider {
+                id: "p".to_string(),
+            }),
+        );
         let previous = registry
-            .register("p", Arc::new(FakeProvider { id: "p".to_string() }))
+            .register(
+                "p",
+                Arc::new(FakeProvider {
+                    id: "p".to_string(),
+                }),
+            )
             .unwrap();
         assert_eq!(previous.id(), "p");
         assert_eq!(registry.len(), 1);

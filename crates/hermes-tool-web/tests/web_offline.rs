@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use hermes_core::{Tool, ToolCall, ToolExecContext, ToolOutput};
 use hermes_tool_web::{
-    AllowAllGate, DuckDuckGoProvider, DomainGate, HttpTransport, ReqwestTransport, WebFetchTool,
+    AllowAllGate, DomainGate, DuckDuckGoProvider, HttpTransport, ReqwestTransport, WebFetchTool,
     WebSearchTool,
 };
 use serde_json::json;
@@ -102,7 +102,10 @@ async fn transport_maps_http_error_status() {
         .mount(&server)
         .await;
     let transport = ReqwestTransport::new(Duration::from_secs(5)).unwrap();
-    let err = transport.get_bounded(&server.uri(), 1024).await.unwrap_err();
+    let err = transport
+        .get_bounded(&server.uri(), 1024)
+        .await
+        .unwrap_err();
     assert!(err.to_string().contains("503"), "{err}");
 }
 
@@ -123,7 +126,8 @@ async fn fetch_end_to_end_over_wiremock() -> anyhow::Result<()> {
         .mount(&server)
         .await;
 
-    let transport: Arc<dyn HttpTransport> = Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
+    let transport: Arc<dyn HttpTransport> =
+        Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
     let tool = WebFetchTool::new(transport, Arc::new(AllowAllGate))?;
     let out = call(&tool, "web_fetch", &json!({"url": server.uri()})).await;
     match out {
@@ -142,7 +146,8 @@ async fn fetch_end_to_end_over_wiremock() -> anyhow::Result<()> {
 #[tokio::test]
 async fn fetch_denied_by_domain_gate() -> anyhow::Result<()> {
     // Gate loopback'i reddediyor: transport'a hiç gitmemeli.
-    let transport: Arc<dyn HttpTransport> = Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
+    let transport: Arc<dyn HttpTransport> =
+        Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
     let tool = WebFetchTool::new(transport, Arc::new(DomainGate::new(["ornek.test"])))?;
     let out = call(&tool, "web_fetch", &json!({"url": "http://127.0.0.1:1/x"})).await;
     match out {
@@ -277,8 +282,10 @@ async fn search_tool_via_fixture_transport() -> anyhow::Result<()> {
 #[tokio::test]
 async fn search_egress_denied_stops_before_transport() -> anyhow::Result<()> {
     let (transport, seen) = FixtureTransport::new(DDG_FIXTURE);
-    let provider =
-        DuckDuckGoProvider::new(Arc::new(transport), Arc::new(DomainGate::new(["baskasi.test"])));
+    let provider = DuckDuckGoProvider::new(
+        Arc::new(transport),
+        Arc::new(DomainGate::new(["baskasi.test"])),
+    );
     let tool = WebSearchTool::new(Arc::new(provider))?;
     let out = call(&tool, "web_search", &json!({"query": "hermes"})).await;
     match out {
@@ -299,7 +306,10 @@ async fn crawl_walks_same_host_pages_within_limits() -> anyhow::Result<()> {
     let server = MockServer::start().await;
     let base = server.uri();
     let html_with_links = |links: &[&str]| {
-        let anchors: String = links.iter().map(|l| format!(r#"<a href="{l}">l</a>"#)).collect();
+        let anchors: String = links
+            .iter()
+            .map(|l| format!(r#"<a href="{l}">l</a>"#))
+            .collect();
         format!("<html><body>{anchors}</body></html>")
     };
     // Not: set_body_raw content-type'ı text/html yapar
@@ -307,7 +317,11 @@ async fn crawl_walks_same_host_pages_within_limits() -> anyhow::Result<()> {
     let html_response =
         |body: String| ResponseTemplate::new(200).set_body_raw(body.as_bytes(), "text/html");
     Mock::given(path("/"))
-        .respond_with(html_response(html_with_links(&["/a", "/b", "https://diger.test/x"])))
+        .respond_with(html_response(html_with_links(&[
+            "/a",
+            "/b",
+            "https://diger.test/x",
+        ])))
         .mount(&server)
         .await;
     Mock::given(path("/a"))
@@ -323,7 +337,8 @@ async fn crawl_walks_same_host_pages_within_limits() -> anyhow::Result<()> {
         .mount(&server)
         .await;
 
-    let transport: Arc<dyn HttpTransport> = Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
+    let transport: Arc<dyn HttpTransport> =
+        Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
     let tool = hermes_tool_web::CrawlTool::new(transport, Arc::new(AllowAllGate))?;
     let out = call(
         &tool,
@@ -345,7 +360,10 @@ async fn crawl_walks_same_host_pages_within_limits() -> anyhow::Result<()> {
                 "dış host ziyaret edilmemeli"
             );
             // BFS: kök → a,b → c; hepsi aynı host.
-            assert!(pages.len() >= 3, "en az kök+a+b ziyaret edilmeli: {pages:?}");
+            assert!(
+                pages.len() >= 3,
+                "en az kök+a+b ziyaret edilmeli: {pages:?}"
+            );
         }
         other => panic!("Ok bekleniyordu, geldi: {other:?}"),
     }
@@ -356,16 +374,19 @@ async fn crawl_walks_same_host_pages_within_limits() -> anyhow::Result<()> {
 async fn crawl_hard_caps_enforced() -> anyhow::Result<()> {
     let server = MockServer::start().await;
     // Tek yanıt 30 benzersiz bağlantı üretir; hard cap (25) gezinmeyi keser.
-    let links: String = (0..30).map(|i| format!(r#"<a href="/p{i}">p{i}</a>"#)).collect();
+    let links: String = (0..30)
+        .map(|i| format!(r#"<a href="/p{i}">p{i}</a>"#))
+        .collect();
     Mock::given(method("GET"))
-        .respond_with(ResponseTemplate::new(200).set_body_raw(
-            format!("<body>{links}</body>").as_bytes(),
-            "text/html",
-        ))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(format!("<body>{links}</body>").as_bytes(), "text/html"),
+        )
         .mount(&server)
         .await;
 
-    let transport: Arc<dyn HttpTransport> = Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
+    let transport: Arc<dyn HttpTransport> =
+        Arc::new(ReqwestTransport::new(Duration::from_secs(5))?);
     let tool = hermes_tool_web::CrawlTool::new(transport, Arc::new(AllowAllGate))?;
     // Kullanıcı sınırsız ister (999) → hard cap 25 sayfa uygulanmalı.
     let out = call(

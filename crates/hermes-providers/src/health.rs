@@ -128,8 +128,7 @@ impl HealthTracker {
         }
         entry.consecutive_failures = entry.consecutive_failures.saturating_add(1);
         if entry.consecutive_failures >= config.open_after_failures {
-            entry.breaker_open_until =
-                Some(std::time::Instant::now() + config.cooldown);
+            entry.breaker_open_until = Some(std::time::Instant::now() + config.cooldown);
         }
     }
 

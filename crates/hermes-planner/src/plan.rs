@@ -163,11 +163,7 @@ pub(crate) fn slugify(text: &str) -> Option<String> {
         }
     }
     let slug = slug.trim_end_matches('-').to_owned();
-    if slug.is_empty() {
-        None
-    } else {
-        Some(slug)
-    }
+    if slug.is_empty() { None } else { Some(slug) }
 }
 
 #[cfg(test)]
@@ -247,7 +243,10 @@ mod tests {
         plan.steps[1].add_dependency("a");
 
         let err = plan_to_dag(&plan).unwrap_err();
-        assert!(matches!(err, PlannerError::Dag(SchedulerError::CycleDetected { .. })));
+        assert!(matches!(
+            err,
+            PlannerError::Dag(SchedulerError::CycleDetected { .. })
+        ));
     }
 
     #[test]
@@ -255,7 +254,10 @@ mod tests {
         let mut plan = Plan::single("yaprak");
         plan.steps[0].add_dependency("hayalet");
         let err = plan_to_dag(&plan).unwrap_err();
-        assert!(matches!(err, PlannerError::Dag(SchedulerError::UnknownDependency { .. })));
+        assert!(matches!(
+            err,
+            PlannerError::Dag(SchedulerError::UnknownDependency { .. })
+        ));
     }
 
     #[test]

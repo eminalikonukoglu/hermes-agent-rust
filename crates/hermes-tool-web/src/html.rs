@@ -342,7 +342,10 @@ mod tests {
 
     #[test]
     fn decodes_named_and_numeric_entities() {
-        assert_eq!(decode_entities("a&amp;b &lt;c&gt; &quot;q&quot; &apos;"), "a&b <c> \"q\" '");
+        assert_eq!(
+            decode_entities("a&amp;b &lt;c&gt; &quot;q&quot; &apos;"),
+            "a&b <c> \"q\" '"
+        );
         assert_eq!(decode_entities("&#72;i"), "Hi");
         assert_eq!(decode_entities("&#x41;&#x42;"), "AB");
         assert_eq!(decode_entities("bozuk &xyz; kalır"), "bozuk &xyz; kalır");

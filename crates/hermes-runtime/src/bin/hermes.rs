@@ -16,7 +16,11 @@ use hermes_runtime::{Runtime, RuntimeConfig, TurnReport};
 
 /// Komut satırı arayüzü.
 #[derive(Debug, Parser)]
-#[command(name = "hermes", version, about = "HERMES RUST — native agent runtime CLI")]
+#[command(
+    name = "hermes",
+    version,
+    about = "HERMES RUST — native agent runtime CLI"
+)]
 struct Cli {
     /// Yapılandırma dosyası (TOML); verilmezse `hermes.toml` denenir.
     #[arg(short, long, global = true)]
@@ -69,7 +73,10 @@ async fn cmd_run(config: RuntimeConfig, task: &str) -> anyhow::Result<()> {
 
     let runtime = Runtime::from_config(config)?;
     let session_id = format!("cli-{}", uuid::Uuid::now_v7());
-    println!("Hermes çalışıyor (sağlayıcı: {})", runtime.gateway().provider_id());
+    println!(
+        "Hermes çalışıyor (sağlayıcı: {})",
+        runtime.gateway().provider_id()
+    );
 
     let report = runtime
         .run_turn(&session_id, task)
@@ -93,7 +100,13 @@ fn print_report(report: &TurnReport) {
                 .depends_on
                 .first()
                 .map_or_else(String::new, |dep| format!(" (bağımlılık: {dep})"));
-            println!("  {}. {} [{}]{}", index + 1, step.title, step.kind.as_str(), dependency);
+            println!(
+                "  {}. {} [{}]{}",
+                index + 1,
+                step.title,
+                step.kind.as_str(),
+                dependency
+            );
         }
         if report.dag_waves.len() > 1 {
             let waves = report

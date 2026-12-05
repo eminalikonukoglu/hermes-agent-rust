@@ -34,7 +34,11 @@ impl fmt::Debug for FallbackChain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // dyn ModelProvider/FailureClassifier Debug uygulamaz; kimlikler
         // yazılır.
-        let ids: Vec<&str> = self.providers.iter().map(|provider| provider.id()).collect();
+        let ids: Vec<&str> = self
+            .providers
+            .iter()
+            .map(|provider| provider.id())
+            .collect();
         f.debug_struct("FallbackChain")
             .field("providers", &ids)
             .finish_non_exhaustive()

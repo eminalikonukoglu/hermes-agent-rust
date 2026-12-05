@@ -47,7 +47,10 @@ mod tests {
     fn profile_fields_match_contract() {
         assert_eq!(OPENROUTER_PROFILE.name, "openrouter");
         assert_eq!(OPENROUTER_PROFILE.base_url, "https://openrouter.ai/api/v1");
-        assert_eq!(OPENROUTER_PROFILE.default_model, "anthropic/claude-sonnet-4.6");
+        assert_eq!(
+            OPENROUTER_PROFILE.default_model,
+            "anthropic/claude-sonnet-4.6"
+        );
         assert_eq!(OPENROUTER_PROFILE.api_key_env, "OPENROUTER_API_KEY");
     }
 

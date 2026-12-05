@@ -60,7 +60,10 @@ mod tests {
             "sayfa hedefi bulunamadı (type=page yok)"
         );
         assert_eq!(
-            BrowserError::Rpc { message: "x".into() }.to_string(),
+            BrowserError::Rpc {
+                message: "x".into()
+            }
+            .to_string(),
             "CDP hatası: x"
         );
         assert!(BrowserError::Closed.to_string().contains("kapandı"));

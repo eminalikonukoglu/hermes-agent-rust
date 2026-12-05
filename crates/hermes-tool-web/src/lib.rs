@@ -47,7 +47,9 @@ pub use egress::{AllowAllGate, DenyAllGate, DomainGate, EgressGate};
 pub use error::WebToolError;
 pub use fetch::WebFetchTool;
 pub use search::{DuckDuckGoProvider, SearchProvider, SearchResult, WebSearchTool};
-pub use transport::{BoundedResponse, HttpTransport, MAX_PAGE_BYTES, MAX_REDIRECTS, ReqwestTransport};
+pub use transport::{
+    BoundedResponse, HttpTransport, MAX_PAGE_BYTES, MAX_REDIRECTS, ReqwestTransport,
+};
 
 /// Bu crate'in ürettiği tool adları (contract test referansı).
 pub const TOOL_NAMES: &[&str] = &["web_crawl", "web_fetch", "web_search"];
@@ -102,12 +104,7 @@ mod tests {
     #[test]
     fn registers_all_three_tools_without_conflict() {
         let registry = ToolRegistry::new();
-        register(
-            &registry,
-            Arc::new(EmptyTransport),
-            Arc::new(DenyAllGate),
-        )
-        .unwrap();
+        register(&registry, Arc::new(EmptyTransport), Arc::new(DenyAllGate)).unwrap();
         let names: Vec<String> = registry.names();
         let expected: Vec<String> = TOOL_NAMES.iter().map(|n| (*n).to_owned()).collect();
         assert_eq!(names, expected);
@@ -125,7 +122,11 @@ mod tests {
                 "{}: statik sınıf ReadOnly",
                 def.name
             );
-            assert!(def.default_timeout.is_some(), "{}: timeout bildirilmeli", def.name);
+            assert!(
+                def.default_timeout.is_some(),
+                "{}: timeout bildirilmeli",
+                def.name
+            );
         }
     }
 }

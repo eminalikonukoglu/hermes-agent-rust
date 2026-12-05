@@ -37,10 +37,7 @@ pub const DEFAULT_READY_TIMEOUT: Duration = Duration::from_secs(20);
 /// etmez — tırnaklı yollar Phase 2 launcher'da desteklenir).
 #[must_use]
 pub fn browser_args(cmd_env: &str, port: u16) -> Vec<String> {
-    let mut args: Vec<String> = cmd_env
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
+    let mut args: Vec<String> = cmd_env.split_whitespace().map(str::to_owned).collect();
     args.push(format!("--remote-debugging-port={port}"));
     args
 }
@@ -52,11 +49,10 @@ pub fn browser_args(cmd_env: &str, port: u16) -> Vec<String> {
 /// # Errors
 /// Env bozuk, süreç başlatılamadı veya port zamanında hazır olmadıysa
 /// hata metniyle döner.
-pub async fn start_browser(
-    port: u16,
-    ready_timeout: Duration,
-) -> anyhow::Result<Option<Child>> {
-    let Some(cmd_env) = std::env::var("HERMES_BROWSER_CMD").ok().filter(|v| !v.trim().is_empty())
+pub async fn start_browser(port: u16, ready_timeout: Duration) -> anyhow::Result<Option<Child>> {
+    let Some(cmd_env) = std::env::var("HERMES_BROWSER_CMD")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
     else {
         return Ok(None);
     };
@@ -83,9 +79,7 @@ pub async fn start_browser(
         }
         if started.elapsed() >= ready_timeout.max(Duration::from_millis(500)) {
             let _ = child.kill().await;
-            anyhow::bail!(
-                "tarayıcı {ready_timeout:?} içinde CDP portunu açmadı (port {port})"
-            );
+            anyhow::bail!("tarayıcı {ready_timeout:?} içinde CDP portunu açmadı (port {port})");
         }
         tokio::time::sleep(POLL_INTERVAL).await;
     }

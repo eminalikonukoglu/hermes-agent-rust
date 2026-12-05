@@ -12,7 +12,9 @@
 //!   user mesajında birleştirilir (API alternasyon kuralı).
 //! - Auth `x-api-key` başlığıyla yapılır (`Authorization: Bearer` DEĞİL).
 
-use hermes_core::{CompletionRequest, CompletionResponse, ContentBlock, Message, Role, StopReason, ToolCall, Usage};
+use hermes_core::{
+    CompletionRequest, CompletionResponse, ContentBlock, Message, Role, StopReason, ToolCall, Usage,
+};
 use serde_json::{Value, json};
 use tracing::warn;
 
@@ -179,7 +181,9 @@ fn assistant_content(message: &Message) -> Value {
         .iter()
         .filter_map(|block| match block {
             ContentBlock::Text { text } => Some(json!({ "type": "text", "text": text })),
-            ContentBlock::Image { .. } | ContentBlock::Audio { .. } | ContentBlock::Extension { .. } => {
+            ContentBlock::Image { .. }
+            | ContentBlock::Audio { .. }
+            | ContentBlock::Extension { .. } => {
                 warn!("assistant mesajındaki metin-dışı blok Anthropic tele çevrilmiyor; atlandı");
                 None
             }
@@ -201,7 +205,13 @@ fn assistant_content(message: &Message) -> Value {
 /// metin, veri kaybını görünür kılmak için marker nesneye sarılır.
 fn tool_use_block(call: &ToolCall) -> Value {
     let input = serde_json::from_str::<Value>(call.arguments.trim())
-        .map(|value| if value.is_object() { value } else { json!({ "value": value }) })
+        .map(|value| {
+            if value.is_object() {
+                value
+            } else {
+                json!({ "value": value })
+            }
+        })
         .unwrap_or_else(|_| {
             warn!(
                 call_id = %call.id,
@@ -314,9 +324,7 @@ pub fn parse_usage(usage: &Value) -> Usage {
         output_tokens: usage["output_tokens"].as_u64().unwrap_or(0),
         reasoning_tokens: 0,
         cache_read_tokens: usage["cache_read_input_tokens"].as_u64().unwrap_or(0),
-        cache_write_tokens: usage["cache_creation_input_tokens"]
-            .as_u64()
-            .unwrap_or(0),
+        cache_write_tokens: usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
     }
 }
 
@@ -331,7 +339,10 @@ pub fn stop_reason_from_wire(reason: Option<&str>) -> StopReason {
         Some("max_tokens") => StopReason::Length,
         Some("refusal") => StopReason::ContentFilter,
         Some(other) => {
-            warn!(reason = other, "bilinmeyen Anthropic stop_reason; Stop'a düşürüldü");
+            warn!(
+                reason = other,
+                "bilinmeyen Anthropic stop_reason; Stop'a düşürüldü"
+            );
             StopReason::Stop
         }
     }
@@ -415,7 +426,10 @@ mod tests {
             Message::system("ikinci"),
             Message::user("selam"),
         ];
-        assert_eq!(build_system_text(&messages).as_deref(), Some("birinci\n\nikinci"));
+        assert_eq!(
+            build_system_text(&messages).as_deref(),
+            Some("birinci\n\nikinci")
+        );
         assert!(build_system_text(&[Message::user("yalnız")]).is_none());
     }
 
@@ -562,10 +576,22 @@ mod tests {
     #[test]
     fn maps_stop_reasons_and_unknown_falls_back_to_stop() {
         assert_eq!(stop_reason_from_wire(Some("end_turn")), StopReason::Stop);
-        assert_eq!(stop_reason_from_wire(Some("stop_sequence")), StopReason::Stop);
-        assert_eq!(stop_reason_from_wire(Some("tool_use")), StopReason::ToolCalls);
-        assert_eq!(stop_reason_from_wire(Some("max_tokens")), StopReason::Length);
-        assert_eq!(stop_reason_from_wire(Some("refusal")), StopReason::ContentFilter);
+        assert_eq!(
+            stop_reason_from_wire(Some("stop_sequence")),
+            StopReason::Stop
+        );
+        assert_eq!(
+            stop_reason_from_wire(Some("tool_use")),
+            StopReason::ToolCalls
+        );
+        assert_eq!(
+            stop_reason_from_wire(Some("max_tokens")),
+            StopReason::Length
+        );
+        assert_eq!(
+            stop_reason_from_wire(Some("refusal")),
+            StopReason::ContentFilter
+        );
         assert_eq!(stop_reason_from_wire(Some("tuhaf")), StopReason::Stop);
         assert_eq!(stop_reason_from_wire(None), StopReason::Stop);
     }

@@ -10,8 +10,8 @@ use std::sync::Arc;
 use hermes_core::{CompletionResponse, StopReason, ToolCall};
 use hermes_planner::StepKind;
 use hermes_runtime::{
-    CheckpointStore, FileCheckpointStore, MockModelProvider, MockTool, Runtime, RuntimeConfig,
-    RuntimeModelGateway, RuntimeToolRuntime, TurnEvent, MOCK_USAGE,
+    CheckpointStore, FileCheckpointStore, MOCK_USAGE, MockModelProvider, MockTool, Runtime,
+    RuntimeConfig, RuntimeModelGateway, RuntimeToolRuntime, TurnEvent,
 };
 use hermes_state::SessionSnapshot;
 use hermes_tools::ToolRegistry;
@@ -43,7 +43,10 @@ fn offline_runtime(root: &std::path::Path) -> Runtime {
 fn tool_round_runtime(root: &std::path::Path) -> Runtime {
     let registry = ToolRegistry::new();
     registry.register(Arc::new(MockTool::echo())).unwrap();
-    registry.register(Arc::new(MockTool::named("ping", "sabit pong döner").with_output("pong")))
+    registry
+        .register(Arc::new(
+            MockTool::named("ping", "sabit pong döner").with_output("pong"),
+        ))
         .unwrap();
 
     let gateway = RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(vec![
@@ -68,11 +71,7 @@ fn tool_round_runtime(root: &std::path::Path) -> Runtime {
         checkpoint_dir: Some(root.join("ckpt")),
         ..RuntimeConfig::default()
     };
-    Runtime::from_parts(
-        config,
-        gateway,
-        RuntimeToolRuntime::new(Arc::new(registry)),
-    )
+    Runtime::from_parts(config, gateway, RuntimeToolRuntime::new(Arc::new(registry)))
 }
 
 #[tokio::test]
@@ -104,12 +103,23 @@ async fn full_turn_with_mock_gateway_and_mock_tool_completes() {
     let finished_count = report
         .events
         .iter()
-        .filter(|event| matches!(event, TurnEvent::ToolCallFinished { is_error: false, .. }))
+        .filter(|event| {
+            matches!(
+                event,
+                TurnEvent::ToolCallFinished {
+                    is_error: false,
+                    ..
+                }
+            )
+        })
         .count();
     assert_eq!(finished_count, 2, "iki tool hatasız bitmeliydi");
 
     // Final yanıt senaryodaki ikinci yanıttır.
-    assert_eq!(report.final_response, "İki tool çağrısı tamamlandı; görev bitti.");
+    assert_eq!(
+        report.final_response,
+        "İki tool çağrısı tamamlandı; görev bitti."
+    );
 
     // Plan: prompt numarasız → tek adım fallback.
     assert_eq!(report.plan.as_ref().unwrap().step_count(), 1);
@@ -145,7 +155,10 @@ async fn tool_results_are_persisted_in_checkpoint_transcript() {
     );
     assert_eq!(tool_rows[0].tool_call_id.as_deref(), Some("call-1"));
     assert_eq!(tool_rows[1].tool_call_id.as_deref(), Some("call-2"));
-    assert!(tool_rows[0].text().contains("echo: "), "echo çıktısı metin olmalı");
+    assert!(
+        tool_rows[0].text().contains("echo: "),
+        "echo çıktısı metin olmalı"
+    );
     assert_eq!(tool_rows[1].text(), "pong");
 
     let _ = std::fs::remove_dir_all(&root);
@@ -156,7 +169,10 @@ async fn phase_transition_sequence_follows_state_machine() {
     let root = temp_root("phases");
     let runtime = offline_runtime(&root);
 
-    let report = runtime.run_turn("sess-phases", "tek cümlelik görev").await.unwrap();
+    let report = runtime
+        .run_turn("sess-phases", "tek cümlelik görev")
+        .await
+        .unwrap();
 
     let phases: Vec<hermes_agent::TurnPhase> = report
         .events

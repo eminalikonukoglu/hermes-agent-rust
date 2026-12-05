@@ -76,7 +76,10 @@ pub fn build_request_body(request: &CompletionRequest, stream: bool) -> Value {
         generation_config["responseMimeType"] = json!("application/json");
         generation_config["responseJsonSchema"] = json!(schema);
     }
-    if generation_config.as_object().is_some_and(|map| !map.is_empty()) {
+    if generation_config
+        .as_object()
+        .is_some_and(|map| !map.is_empty())
+    {
         body["generationConfig"] = generation_config;
     }
 
@@ -146,7 +149,9 @@ fn tool_name_lookup(messages: &[Message]) -> std::collections::HashMap<String, S
     for message in messages {
         if let Some(calls) = &message.tool_calls {
             for call in calls {
-                lookup.entry(call.id.clone()).or_insert_with(|| call.name.clone());
+                lookup
+                    .entry(call.id.clone())
+                    .or_insert_with(|| call.name.clone());
             }
         }
     }
@@ -191,7 +196,9 @@ fn assistant_parts_to_wire(blocks: &[ContentBlock], calls: Option<&[ToolCall]>) 
         .iter()
         .filter_map(|block| match block {
             ContentBlock::Text { text } => Some(json!({ "text": text })),
-            ContentBlock::Image { .. } | ContentBlock::Audio { .. } | ContentBlock::Extension { .. } => {
+            ContentBlock::Image { .. }
+            | ContentBlock::Audio { .. }
+            | ContentBlock::Extension { .. } => {
                 warn!("assistant mesajındaki metin-dışı blok Gemini tele çevrilmiyor; atlandı");
                 None
             }
@@ -299,9 +306,7 @@ fn parse_parts(parts: &Value) -> (String, Vec<ToolCall>) {
                 let name = call.get("name").and_then(Value::as_str).unwrap_or_default();
                 let args = call
                     .get("args")
-                    .map(|args| {
-                        serde_json::to_string(args).unwrap_or_else(|_| "{}".to_string())
-                    })
+                    .map(|args| serde_json::to_string(args).unwrap_or_else(|_| "{}".to_string()))
                     .unwrap_or_else(|| "{}".to_string());
                 calls.push(ToolCall::new(
                     format!("{SYNTHETIC_CALL_PREFIX}{}", calls.len()),
@@ -427,9 +432,7 @@ mod tests {
         assert_eq!(response["name"], "get_weather");
         assert_eq!(response["response"]["result"], "20°C, parçalı bulutlu");
 
-        let declarations = body["tools"][0]["functionDeclarations"]
-            .as_array()
-            .unwrap();
+        let declarations = body["tools"][0]["functionDeclarations"].as_array().unwrap();
         assert_eq!(declarations[0]["name"], "get_weather");
         assert_eq!(declarations[0]["parameters"]["type"], "object");
 
@@ -470,7 +473,10 @@ mod tests {
             body["generationConfig"]["responseMimeType"],
             "application/json"
         );
-        assert_eq!(body["generationConfig"]["responseJsonSchema"]["type"], "object");
+        assert_eq!(
+            body["generationConfig"]["responseJsonSchema"]["type"],
+            "object"
+        );
     }
 
     #[test]
@@ -619,7 +625,10 @@ mod tests {
     fn maps_finish_reasons_and_unknown_falls_back_to_stop() {
         assert_eq!(stop_reason_from_wire(Some("STOP")), StopReason::Stop);
         assert_eq!(stop_reason_from_wire(None), StopReason::Stop);
-        assert_eq!(stop_reason_from_wire(Some("MAX_TOKENS")), StopReason::Length);
+        assert_eq!(
+            stop_reason_from_wire(Some("MAX_TOKENS")),
+            StopReason::Length
+        );
         assert_eq!(
             stop_reason_from_wire(Some("SAFETY")),
             StopReason::ContentFilter

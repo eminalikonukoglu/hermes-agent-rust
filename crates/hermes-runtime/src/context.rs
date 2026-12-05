@@ -78,6 +78,9 @@ mod tests {
 
     #[test]
     fn default_impl_matches_hermes_default() {
-        assert_eq!(SystemPromptContext::default(), SystemPromptContext::hermes_default());
+        assert_eq!(
+            SystemPromptContext::default(),
+            SystemPromptContext::hermes_default()
+        );
     }
 }

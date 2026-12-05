@@ -183,8 +183,7 @@ pub trait SemanticStore: Send + Sync {
     ///
     /// # Errors
     /// [`MemoryError::NotFound`], [`MemoryError::Sqlite`].
-    async fn set_fact_status(&self, id: &FactId, status: MemoryStatus, now: i64)
-        -> MemResult<()>;
+    async fn set_fact_status(&self, id: &FactId, status: MemoryStatus, now: i64) -> MemResult<()>;
 
     /// Toplam fact sayısı.
     ///
@@ -217,14 +216,21 @@ impl SemanticStore for SqliteSemantic {
     async fn put_entity(&self, draft: &NewEntity, _grant: &WriteGrant) -> MemResult<Entity> {
         validate_provenance(&draft.meta.provenance)?;
         if draft.name.trim().is_empty() {
-            return Err(MemoryError::InvalidInput("entity adı boş olamaz".to_owned()));
+            return Err(MemoryError::InvalidInput(
+                "entity adı boş olamaz".to_owned(),
+            ));
         }
         if draft.kind.trim().is_empty() {
-            return Err(MemoryError::InvalidInput("entity türü boş olamaz".to_owned()));
+            return Err(MemoryError::InvalidInput(
+                "entity türü boş olamaz".to_owned(),
+            ));
         }
 
         let tier = draft.meta.provenance.confidence.tier;
-        let importance = draft.meta.importance.unwrap_or_else(|| default_importance(tier));
+        let importance = draft
+            .meta
+            .importance
+            .unwrap_or_else(|| default_importance(tier));
         let now = resolve_created_at(&draft.meta);
         let norm = normalize_name(&draft.name);
         let kind = draft.kind.clone();
@@ -309,12 +315,17 @@ impl SemanticStore for SqliteSemantic {
     async fn put_fact(&self, draft: &NewFact, grant: &WriteGrant) -> MemResult<Fact> {
         validate_provenance(&draft.meta.provenance)?;
         if draft.content.trim().is_empty() {
-            return Err(MemoryError::InvalidInput("oluğ metni boş olamaz".to_owned()));
+            return Err(MemoryError::InvalidInput(
+                "oluğ metni boş olamaz".to_owned(),
+            ));
         }
         let _ = grant; // kapı sözleşmesi: izin var ama değer taşımaz
 
         let tier = draft.meta.provenance.confidence.tier;
-        let importance = draft.meta.importance.unwrap_or_else(|| default_importance(tier));
+        let importance = draft
+            .meta
+            .importance
+            .unwrap_or_else(|| default_importance(tier));
         let importance = importance.clamp(0.0, 1.0);
         let status = initial_status(tier);
         let now = resolve_created_at(&draft.meta);
@@ -325,16 +336,10 @@ impl SemanticStore for SqliteSemantic {
 
         self.handle
             .with(move |conn| {
-                let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let tx =
+                    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 let fact = insert_fact(
-                    &tx,
-                    entity,
-                    prov,
-                    status,
-                    content,
-                    importance,
-                    now,
-                    expires_at,
+                    &tx, entity, prov, status, content, importance, now, expires_at,
                 )?;
                 tx.commit()?;
                 Ok(fact)
@@ -345,9 +350,7 @@ impl SemanticStore for SqliteSemantic {
     async fn put_relation(&self, draft: &NewRelation, grant: &WriteGrant) -> MemResult<Relation> {
         validate_provenance(&draft.meta.provenance)?;
         if draft.predicate.trim().is_empty() {
-            return Err(MemoryError::InvalidInput(
-                "predicate boş olamaz".to_owned(),
-            ));
+            return Err(MemoryError::InvalidInput("predicate boş olamaz".to_owned()));
         }
         if draft.subject.1.trim().is_empty() || draft.object.1.trim().is_empty() {
             return Err(MemoryError::InvalidInput(
@@ -364,7 +367,8 @@ impl SemanticStore for SqliteSemantic {
 
         self.handle
             .with(move |conn| {
-                let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let tx =
+                    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 let subject_id = resolve_or_insert_entity(&tx, &subject.0, &subject.1, &prov, now)?;
                 let object_id = resolve_or_insert_entity(&tx, &object.0, &object.1, &prov, now)?;
 
@@ -422,9 +426,10 @@ impl SemanticStore for SqliteSemantic {
                         other => Err(other),
                     })?;
                 match found {
-                    Some(id_text) => Ok(Some(load_entity(conn, &EntityId::from(
-                        uuid::Uuid::parse_str(&id_text).map_err(uuid_error(0))?,
-                    ))?)),
+                    Some(id_text) => Ok(Some(load_entity(
+                        conn,
+                        &EntityId::from(uuid::Uuid::parse_str(&id_text).map_err(uuid_error(0))?),
+                    )?)),
                     None => Ok(None),
                 }
             })
@@ -488,14 +493,16 @@ impl SemanticStore for SqliteSemantic {
                      LIMIT ?3",
                 )?;
                 let rows = stmt.query_map(
-                    params![match_expr, FTS_KIND_FACT, i64::try_from(limit).unwrap_or(i64::MAX)],
+                    params![
+                        match_expr,
+                        FTS_KIND_FACT,
+                        i64::try_from(limit).unwrap_or(i64::MAX)
+                    ],
                     |row| {
                         let id_text: String = row.get(0)?;
                         let bm25: f64 = row.get(1)?;
                         Ok((
-                            FactId::from(
-                                uuid::Uuid::parse_str(&id_text).map_err(uuid_error(0))?,
-                            ),
+                            FactId::from(uuid::Uuid::parse_str(&id_text).map_err(uuid_error(0))?),
                             bm25,
                         ))
                     },
@@ -544,18 +551,14 @@ impl SemanticStore for SqliteSemantic {
             .await
     }
 
-    async fn set_fact_status(
-        &self,
-        id: &FactId,
-        status: MemoryStatus,
-        now: i64,
-    ) -> MemResult<()> {
+    async fn set_fact_status(&self, id: &FactId, status: MemoryStatus, now: i64) -> MemResult<()> {
         let fact_id = *id;
         let id = id.to_string();
         let status_text = status.as_str().to_owned();
         self.handle
             .with(move |conn| {
-                let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+                let tx =
+                    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 let changed = tx.execute(
                     "UPDATE facts SET status = ?2, updated_at = ?3 WHERE id = ?1",
                     params![id, status_text, now],
@@ -610,9 +613,7 @@ impl SemanticStore for SqliteSemantic {
 // ---------------------------------------------------------------------------
 
 /// uuid çözümleme hatasını `FromSqlConversionFailure`'a sarar.
-fn uuid_error(
-    column: usize,
-) -> impl FnOnce(uuid::Error) -> rusqlite::Error {
+fn uuid_error(column: usize) -> impl FnOnce(uuid::Error) -> rusqlite::Error {
     move |err| {
         rusqlite::Error::FromSqlConversionFailure(
             column,
@@ -780,14 +781,26 @@ fn load_entity(conn: &rusqlite::Connection, id: &EntityId) -> MemResult<Entity> 
             },
         )
         .map_err(|err| match err {
-            rusqlite::Error::QueryReturnedNoRows => {
-                MemoryError::NotFound(format!("entity: {id}"))
-            }
+            rusqlite::Error::QueryReturnedNoRows => MemoryError::NotFound(format!("entity: {id}")),
             other => other.into(),
         })?;
 
-    let (id_text, kind, name, importance, source_kind, source_detail, tier_raw, score,
-         session_id, turn, access_count, created_at, updated_at, last_accessed_at) = row;
+    let (
+        id_text,
+        kind,
+        name,
+        importance,
+        source_kind,
+        source_detail,
+        tier_raw,
+        score,
+        session_id,
+        turn,
+        access_count,
+        created_at,
+        updated_at,
+        last_accessed_at,
+    ) = row;
 
     Ok(Entity {
         id: EntityId::from(uuid::Uuid::parse_str(&id_text).map_err(uuid_error(0))?),

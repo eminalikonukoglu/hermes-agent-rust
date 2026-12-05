@@ -68,13 +68,7 @@ impl WorkingMemory {
     /// En yeni `limit` girişi **yeni→eski** sırayla döner.
     pub async fn recent(&self, limit: usize) -> Vec<WorkingItem> {
         let state = self.inner.read().await;
-        state
-            .buffer
-            .iter()
-            .rev()
-            .take(limit)
-            .cloned()
-            .collect()
+        state.buffer.iter().rev().take(limit).cloned().collect()
     }
 
     /// Şu anki giriş sayısı.

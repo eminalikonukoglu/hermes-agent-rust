@@ -172,7 +172,10 @@ impl GeminiStreamNormalizer {
         for part in parts {
             if let Some(call) = part["functionCall"].as_object() {
                 self.saw_tool_call = true;
-                let name = call.get("name").and_then(serde_json::Value::as_str).unwrap_or_default();
+                let name = call
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
                 let fragment = call
                     .get("args")
                     .map(|args| serde_json::to_string(args).unwrap_or_else(|_| "{}".to_string()))
@@ -180,7 +183,11 @@ impl GeminiStreamNormalizer {
                 events.push(StreamEvent::ToolCallDelta {
                     index: self.next_call_index,
                     id: None,
-                    name: if name.is_empty() { None } else { Some(name.to_string()) },
+                    name: if name.is_empty() {
+                        None
+                    } else {
+                        Some(name.to_string())
+                    },
                     arguments_fragment: Some(fragment),
                 });
                 self.next_call_index += 1;
@@ -327,8 +334,7 @@ mod tests {
                 fragments.entry(*index).or_default().push_str(fragment);
             }
         }
-        let parsed: serde_json::Value =
-            serde_json::from_str(&fragments[&1]).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&fragments[&1]).unwrap();
         assert_eq!(parsed, json!({ "city": "Paris", "unit": "c" }));
         assert_eq!(names.get(&0).map(String::as_str), Some("get_weather"));
     }
@@ -443,7 +449,9 @@ mod tests {
     #[test]
     fn errors_on_non_json_data() {
         let mut normalizer = GeminiStreamNormalizer::new();
-        let err = normalizer.feed(b"data: gateway maintenance page\n\n").unwrap_err();
+        let err = normalizer
+            .feed(b"data: gateway maintenance page\n\n")
+            .unwrap_err();
         match err {
             ProviderError::Server { message, .. } => assert!(message.contains("JSON")),
             other => panic!("beklenmeyen hata: {other:?}"),
@@ -474,9 +482,7 @@ mod tests {
         let events = collect_all(body);
         assert!(events.iter().all(|event| matches!(
             event,
-            StreamEvent::Start { .. }
-                | StreamEvent::TextDelta { .. }
-                | StreamEvent::Finish { .. }
+            StreamEvent::Start { .. } | StreamEvent::TextDelta { .. } | StreamEvent::Finish { .. }
         )));
     }
 }

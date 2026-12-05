@@ -87,8 +87,8 @@ pub fn effective_importance(
     config: &DecayConfig,
 ) -> f64 {
     let damped = importance * decay_factor(age_days, config.half_life_days);
-    let reinforced =
-        damped + (importance - damped) * access_reinforcement(access_count, config.access_saturation);
+    let reinforced = damped
+        + (importance - damped) * access_reinforcement(access_count, config.access_saturation);
     reinforced.clamp(0.0, importance.max(0.0))
 }
 
@@ -182,9 +182,12 @@ mod tests {
             stale_candidates: 3,
         };
         assert_eq!(report.total(), 5);
-        assert_eq!(DecayReport::default(), DecayReport {
-            expired: 0,
-            stale_candidates: 0
-        });
+        assert_eq!(
+            DecayReport::default(),
+            DecayReport {
+                expired: 0,
+                stale_candidates: 0
+            }
+        );
     }
 }

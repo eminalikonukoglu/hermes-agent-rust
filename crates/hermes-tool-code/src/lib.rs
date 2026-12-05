@@ -63,10 +63,14 @@ mod tests {
     fn registers_execute_code_without_conflict() {
         let registry = ToolRegistry::new();
         let dir = tempfile::tempdir().unwrap();
-        let backend: Arc<dyn TerminalBackend> =
-            Arc::new(NativeBackend::new(dir.path()).unwrap());
-        register(&registry, backend, dir.path().to_path_buf(), builtin_languages())
-            .unwrap();
+        let backend: Arc<dyn TerminalBackend> = Arc::new(NativeBackend::new(dir.path()).unwrap());
+        register(
+            &registry,
+            backend,
+            dir.path().to_path_buf(),
+            builtin_languages(),
+        )
+        .unwrap();
         let names: Vec<String> = TOOL_NAMES.iter().map(|n| (*n).to_owned()).collect();
         assert_eq!(registry.names(), names);
 

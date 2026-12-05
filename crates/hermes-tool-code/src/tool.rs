@@ -148,7 +148,9 @@ impl CodeExecTool {
             ));
         };
         let Some(code) = input.get("code").and_then(Value::as_str) else {
-            return Ok(ToolOutput::Err("'code' alanı string olarak zorunludur".into()));
+            return Ok(ToolOutput::Err(
+                "'code' alanı string olarak zorunludur".into(),
+            ));
         };
         let Some(language) = self.languages.iter().find(|l| l.id == language_id) else {
             return Ok(ToolOutput::Err(format!(
@@ -311,11 +313,7 @@ mod tests {
         fn always(program: &str, exit_code: Option<i32>) -> Self {
             Self {
                 program_log: Mutex::new(vec![program.to_owned()]),
-                results: Mutex::new(
-                    (0..64)
-                        .map(|_| Ok(exec_result(exit_code)))
-                        .collect(),
-                ),
+                results: Mutex::new((0..64).map(|_| Ok(exec_result(exit_code))).collect()),
             }
         }
 
@@ -382,7 +380,11 @@ mod tests {
         let tool = tool_with_mock(backend, std::env::temp_dir());
         let out = tool
             .call(
-                &ToolCall::new("c1", "execute_code", r#"{"language":"ruby","code":"puts 1"}"#),
+                &ToolCall::new(
+                    "c1",
+                    "execute_code",
+                    r#"{"language":"ruby","code":"puts 1"}"#,
+                ),
                 &ctx(),
             )
             .await?;
@@ -402,7 +404,11 @@ mod tests {
         let tool = tool_with_mock(backend.clone(), std::env::temp_dir());
         let out = tool
             .call(
-                &ToolCall::new("c2", "execute_code", r#"{"language":"shell","code":"echo hi"}"#),
+                &ToolCall::new(
+                    "c2",
+                    "execute_code",
+                    r#"{"language":"shell","code":"echo hi"}"#,
+                ),
                 &ctx(),
             )
             .await?;
@@ -471,10 +477,15 @@ mod tests {
     async fn malformed_arguments_yield_err() -> anyhow::Result<()> {
         let backend = Arc::new(MockBackend::always("mock", Some(0)));
         let tool = tool_with_mock(backend, std::env::temp_dir());
-        let out = tool.call(&ToolCall::new("c5", "execute_code", "{bozuk"), &ctx()).await?;
+        let out = tool
+            .call(&ToolCall::new("c5", "execute_code", "{bozuk"), &ctx())
+            .await?;
         assert!(matches!(out, ToolOutput::Err(_)));
         let out = tool
-            .call(&ToolCall::new("c6", "execute_code", r#"{"language":"shell"}"#), &ctx())
+            .call(
+                &ToolCall::new("c6", "execute_code", r#"{"language":"shell"}"#),
+                &ctx(),
+            )
             .await?;
         assert!(matches!(out, ToolOutput::Err(_)));
         Ok(())
@@ -489,7 +500,11 @@ mod tests {
         assert_eq!(std::fs::read_dir(root.path())?.count(), 0);
         let out = tool
             .call(
-                &ToolCall::new("c7", "execute_code", r#"{"language":"shell","code":"echo x"}"#),
+                &ToolCall::new(
+                    "c7",
+                    "execute_code",
+                    r#"{"language":"shell","code":"echo x"}"#,
+                ),
                 &ctx(),
             )
             .await?;
@@ -522,7 +537,9 @@ mod tests {
     #[tokio::test]
     async fn real_shell_echo_runs() -> anyhow::Result<()> {
         let root = tempfile::tempdir()?;
-        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(root.path())?);
+        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(
+            root.path(),
+        )?);
         let tool = CodeExecTool::new(backend, root.path().to_path_buf(), builtin_languages())?;
         let out = tool
             .call(
@@ -552,7 +569,9 @@ mod tests {
     #[tokio::test]
     async fn real_timeout_marks_timed_out() -> anyhow::Result<()> {
         let root = tempfile::tempdir()?;
-        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(root.path())?);
+        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(
+            root.path(),
+        )?);
         let tool = CodeExecTool::new(backend, root.path().to_path_buf(), builtin_languages())?;
         // Platforma uygun ~2 sn'lik uyku komutu.
         let (sleep_cmd, sleep_ms) = if cfg!(windows) {
@@ -566,7 +585,10 @@ mod tests {
             "timeout_ms": sleep_ms,
         });
         let out = tool
-            .call(&ToolCall::new("c10", "execute_code", args.to_string()), &ctx())
+            .call(
+                &ToolCall::new("c10", "execute_code", args.to_string()),
+                &ctx(),
+            )
             .await?;
         match out {
             ToolOutput::Ok(value) => {
@@ -589,9 +611,14 @@ mod tests {
             return Ok(());
         }
         let root = tempfile::tempdir()?;
-        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(root.path())?);
+        let backend = Arc::new(hermes_tool_terminal::native::NativeBackend::new(
+            root.path(),
+        )?);
         let languages = crate::language::detect_languages(backend.as_ref(), root.path()).await?;
-        let Some(python) = languages.iter().find(|l| l.id == crate::language::LANG_PYTHON) else {
+        let Some(python) = languages
+            .iter()
+            .find(|l| l.id == crate::language::LANG_PYTHON)
+        else {
             return Ok(()); // python yok: test ortamında sessiz geçiş
         };
         let tool = CodeExecTool::new(backend, root.path().to_path_buf(), languages.clone())?;

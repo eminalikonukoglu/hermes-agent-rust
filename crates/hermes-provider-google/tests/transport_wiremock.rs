@@ -12,9 +12,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use futures::StreamExt;
-use hermes_core::{CompletionRequest, Message, ModelProvider, StopReason, StreamEvent, ToolCall, ToolSpec, Usage};
-use hermes_provider_google::{GEMINI_PROFILE, GeminiTransport};
+use hermes_core::{
+    CompletionRequest, Message, ModelProvider, StopReason, StreamEvent, ToolCall, ToolSpec, Usage,
+};
 use hermes_provider_compatible::error::ProviderError;
+use hermes_provider_google::{GEMINI_PROFILE, GeminiTransport};
 use serde_json::{Value, json};
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
 
@@ -303,7 +305,13 @@ async fn server_error_is_retryable() {
         .await
         .unwrap_err();
     let classified = err.downcast_ref::<ProviderError>().unwrap();
-    assert!(matches!(classified, ProviderError::Server { status: Some(500), .. }));
+    assert!(matches!(
+        classified,
+        ProviderError::Server {
+            status: Some(500),
+            ..
+        }
+    ));
     assert!(classified.retryable());
 }
 

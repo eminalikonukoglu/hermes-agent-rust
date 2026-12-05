@@ -35,7 +35,8 @@ impl FileCheckpointStore {
 
     /// Snapshot'ın yazılacağı dosya yolu.
     fn path_for(&self, session_id: &str) -> PathBuf {
-        self.root.join(format!("{}.json", sanitize_session_id(session_id)))
+        self.root
+            .join(format!("{}.json", sanitize_session_id(session_id)))
     }
 }
 

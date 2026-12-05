@@ -477,8 +477,7 @@ impl MemoryEngine {
         }
 
         // 4) Füzyon + deterministik sıralama + kırpma.
-        let candidates =
-            pool.build(self.config.recency_half_life_days, now, &self.config.decay);
+        let candidates = pool.build(self.config.recency_half_life_days, now, &self.config.decay);
         let ranked = crate::retrieval::rank_candidates(candidates, &self.config.weights);
         let top: Vec<(Candidate, f64)> = ranked.into_iter().take(limit).collect();
 
@@ -791,7 +790,10 @@ impl CandidatePool {
 
         // Deterministik girdi sırası (füzyon zaten sıralar; tie-break id'dir).
         candidates.sort_by(|a, b| a.0.cmp(&b.0));
-        candidates.into_iter().map(|(_, _, candidate)| candidate).collect()
+        candidates
+            .into_iter()
+            .map(|(_, _, candidate)| candidate)
+            .collect()
     }
 
     /// Sıralanmış adayları [`ScoredMemory`] listesine çevirir.

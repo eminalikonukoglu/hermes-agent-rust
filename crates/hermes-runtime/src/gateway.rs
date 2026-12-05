@@ -128,7 +128,8 @@ mod tests {
 
     #[test]
     fn profile_gateway_uses_profile_name() {
-        let gateway = RuntimeModelGateway::from_profile(&hermes_provider_compatible::OPENAI_PROFILE);
+        let gateway =
+            RuntimeModelGateway::from_profile(&hermes_provider_compatible::OPENAI_PROFILE);
         assert_eq!(gateway.provider_id(), "openai");
     }
 

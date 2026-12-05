@@ -109,24 +109,28 @@ status/boyut/kesilme bilgisiyle döndürür. Yalnızca metin türleri kabul edil
         }
     }
 
-    pub(crate) async fn execute(
-        &self,
-        input: Value,
-    ) -> anyhow::Result<ToolOutput> {
+    pub(crate) async fn execute(&self, input: Value) -> anyhow::Result<ToolOutput> {
         let Some(url) = input.get("url").and_then(Value::as_str) else {
-            return Ok(ToolOutput::Err("'url' alanı string olarak zorunludur".into()));
+            return Ok(ToolOutput::Err(
+                "'url' alanı string olarak zorunludur".into(),
+            ));
         };
         let max_bytes = input
             .get("max_bytes")
             .and_then(Value::as_u64)
             .map_or(DEFAULT_MAX_BYTES, |v| v.min(MAX_PAGE_BYTES as u64) as usize);
-        let raw_html = input.get("raw_html").and_then(Value::as_bool).unwrap_or(false);
+        let raw_html = input
+            .get("raw_html")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
 
         if let Err(err) = ensure_http_scheme(url) {
             return Ok(to_output(&err));
         }
         let Some(host) = host_of(url) else {
-            return Ok(ToolOutput::Err(WebToolError::InvalidUrl(url.to_owned()).to_string()));
+            return Ok(ToolOutput::Err(
+                WebToolError::InvalidUrl(url.to_owned()).to_string(),
+            ));
         };
         if !self.gate.allow_host(&host) {
             return Ok(ToolOutput::Denied(format!(
@@ -287,12 +291,15 @@ mod tests {
 
     #[tokio::test]
     async fn fetch_converts_html_to_text() -> anyhow::Result<()> {
-        let html = "<html><head><title>t</title></head><body><p>Selam <b>dünya</b></p></body></html>";
+        let html =
+            "<html><head><title>t</title></head><body><p>Selam <b>dünya</b></p></body></html>";
         let tool = WebFetchTool::new(
             Arc::new(MockTransport::ok(html, Some("text/html; charset=utf-8"))),
             Arc::new(AllowAllGate),
         )?;
-        let out = tool.call(&call_args(r#"{"url":"https://example.org/a"}"#), &ctx()).await?;
+        let out = tool
+            .call(&call_args(r#"{"url":"https://example.org/a"}"#), &ctx())
+            .await?;
         match out {
             ToolOutput::Ok(value) => {
                 assert_eq!(value["status"], 200);
@@ -329,14 +336,20 @@ mod tests {
         let out = tool
             .call(&call_args(r#"{"url":"https://example.org/"}"#), &ctx())
             .await?;
-        assert!(matches!(out, ToolOutput::Denied(_)), "varsayılan kapalı olmalı");
+        assert!(
+            matches!(out, ToolOutput::Denied(_)),
+            "varsayılan kapalı olmalı"
+        );
         Ok(())
     }
 
     #[tokio::test]
     async fn binary_content_type_is_rejected() -> anyhow::Result<()> {
         let tool = WebFetchTool::new(
-            Arc::new(MockTransport::ok("\x00\x01", Some("application/octet-stream"))),
+            Arc::new(MockTransport::ok(
+                "\x00\x01",
+                Some("application/octet-stream"),
+            )),
             Arc::new(AllowAllGate),
         )?;
         let out = tool
@@ -405,7 +418,10 @@ mod tests {
             Arc::new(AllowAllGate),
         )?;
         let out = tool
-            .call(&call_args(r#"{"url":"https://example.org/","raw_html":true}"#), &ctx())
+            .call(
+                &call_args(r#"{"url":"https://example.org/","raw_html":true}"#),
+                &ctx(),
+            )
             .await?;
         match out {
             ToolOutput::Ok(value) => assert_eq!(value["text"], html),

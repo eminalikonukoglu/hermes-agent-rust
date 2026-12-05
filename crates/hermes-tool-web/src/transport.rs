@@ -51,8 +51,11 @@ pub trait HttpTransport: Send + Sync {
     ///
     /// # Errors
     /// Ağ hatası, HTTP >= 400 veya aktarım arızası [`WebToolError`] olarak döner.
-    async fn get_bounded(&self, url: &str, max_bytes: usize)
-        -> Result<BoundedResponse, WebToolError>;
+    async fn get_bounded(
+        &self,
+        url: &str,
+        max_bytes: usize,
+    ) -> Result<BoundedResponse, WebToolError>;
 }
 
 /// [`HttpTransport`] üretim gerçekleştirimi: `reqwest` + rustls.

@@ -14,8 +14,8 @@
 use std::sync::Arc;
 
 use hermes_memory::{
-    ApprovalPolicy, Confidence, ConfidenceTier, EpisodeStore, MemoryConfig, MemoryEngine,
-    MemoryId, MemorySource, MemoryStatus, NewEpisode, NewProvenance, Provenance, SemanticIntent,
+    ApprovalPolicy, Confidence, ConfidenceTier, EpisodeStore, MemoryConfig, MemoryEngine, MemoryId,
+    MemorySource, MemoryStatus, NewEpisode, NewProvenance, Provenance, SemanticIntent,
     SemanticStore, WorkingItem, WorkingMemory,
 };
 
@@ -159,7 +159,10 @@ async fn l2_append_and_get_roundtrip() {
         .unwrap();
 
     assert_eq!(episode.status, MemoryStatus::Active);
-    assert!(episode.is_verified_like(), "kullanıcı beyanı doğrulanmış sayılır");
+    assert!(
+        episode.is_verified_like(),
+        "kullanıcı beyanı doğrulanmış sayılır"
+    );
 
     let loaded = engine.episodes().get(&episode.id).await.unwrap().unwrap();
     assert_eq!(loaded.content, episode.content);
@@ -239,7 +242,10 @@ async fn l2_retired_episode_leaves_keyword_channel() {
         .episodes()
         .set_status(&MemoryId::new(), MemoryStatus::Archived, 0)
         .await;
-    assert!(matches!(unknown, Err(hermes_memory::MemoryError::NotFound(_))));
+    assert!(matches!(
+        unknown,
+        Err(hermes_memory::MemoryError::NotFound(_))
+    ));
 }
 
 #[tokio::test]

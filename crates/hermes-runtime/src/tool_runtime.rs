@@ -11,7 +11,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use hermes_agent::{ToolCallResult, ToolRuntime};
 use hermes_core::{ToolCall, ToolExecContext, ToolOutput};
-use hermes_tools::{ApprovalPolicy, ApprovalSink, ApprovedSet, AutoApprove, ToolRegistry, execute_call};
+use hermes_tools::{
+    ApprovalPolicy, ApprovalSink, ApprovedSet, AutoApprove, ToolRegistry, execute_call,
+};
 use serde_json::Value;
 
 /// [`hermes_agent::ToolRuntime`] portunun registry-temelli gerçeklemesi.
@@ -174,7 +176,11 @@ mod tests {
             .await
             .unwrap();
         assert!(results[0].is_error);
-        assert!(results[0].output_text.contains("argüman JSON'u çözümlenemedi"));
+        assert!(
+            results[0]
+                .output_text
+                .contains("argüman JSON'u çözümlenemedi")
+        );
     }
 
     #[test]

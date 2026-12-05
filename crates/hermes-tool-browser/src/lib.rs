@@ -96,6 +96,9 @@ mod tests {
     fn duplicate_registration_is_rejected() {
         let registry = ToolRegistry::new();
         register(&registry, 9_351).unwrap();
-        assert!(register(&registry, 9_352).is_err(), "aynı adlar tekrar kaydedilemez");
+        assert!(
+            register(&registry, 9_352).is_err(),
+            "aynı adlar tekrar kaydedilemez"
+        );
     }
 }

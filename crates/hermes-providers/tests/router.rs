@@ -143,7 +143,10 @@ async fn first_available_keeps_config_order() {
         FakeProvider::text("a", "a-yanıtı"),
         FakeProvider::text("b", "b-yanıtı"),
     ]);
-    let router = router_with(registry, config(RoutingStrategy::FirstAvailable, &["a", "b"]));
+    let router = router_with(
+        registry,
+        config(RoutingStrategy::FirstAvailable, &["a", "b"]),
+    );
     assert_eq!(first_available_answer(&router).await, "a-yanıtı");
 
     // Sıra değişince yanıt kaynağı değişir (config sırası korunur).
@@ -151,7 +154,10 @@ async fn first_available_keeps_config_order() {
         FakeProvider::text("a", "a-yanıtı"),
         FakeProvider::text("b", "b-yanıtı"),
     ]);
-    let router = router_with(registry, config(RoutingStrategy::FirstAvailable, &["b", "a"]));
+    let router = router_with(
+        registry,
+        config(RoutingStrategy::FirstAvailable, &["b", "a"]),
+    );
     assert_eq!(first_available_answer(&router).await, "b-yanıtı");
 }
 
@@ -231,12 +237,12 @@ async fn router_is_a_model_provider() {
     assert_eq!(response.content, "tek yanıt");
 
     // Yetenek beyanı birincil hedeften gelir.
-    let registry = registry_with(vec![
-        FakeProvider::text("tek", "tek").with_capabilities(ProviderCapabilities {
+    let registry = registry_with(vec![FakeProvider::text("tek", "tek").with_capabilities(
+        ProviderCapabilities {
             tool_calling: true,
             ..ProviderCapabilities::default()
-        }),
-    ]);
+        },
+    )]);
     let router = router_with(registry, config(RoutingStrategy::FirstAvailable, &["tek"]));
     assert!(ModelProvider::capabilities(&router).tool_calling);
 }
@@ -286,7 +292,10 @@ async fn unknown_route_names_are_skipped_not_fatal() {
     let registry = registry_with(vec![FakeProvider::text("var-olan", "çalıştı")]);
     let router = router_with(
         registry,
-        config(RoutingStrategy::FirstAvailable, &["yok-boyle-provider", "var-olan"]),
+        config(
+            RoutingStrategy::FirstAvailable,
+            &["yok-boyle-provider", "var-olan"],
+        ),
     );
     assert_eq!(first_available_answer(&router).await, "çalıştı");
 }

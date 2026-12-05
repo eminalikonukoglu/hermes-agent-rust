@@ -8,9 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hermes_tool_terminal::backend::{
-    ExecResult, ExecSpec, TerminalBackend, TerminalError,
-};
+use hermes_tool_terminal::backend::{ExecResult, ExecSpec, TerminalBackend, TerminalError};
 
 /// Yerleşik `shell` dili kimliği.
 pub const LANG_SHELL: &str = "shell";

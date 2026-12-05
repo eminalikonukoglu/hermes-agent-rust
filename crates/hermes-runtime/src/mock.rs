@@ -13,7 +13,7 @@ use async_trait::async_trait;
 
 use hermes_core::{
     CompletionRequest, CompletionResponse, EventStream, ModelProvider, ProviderCapabilities,
-    Role, StopReason, StreamEvent, ToolCategory, ToolDefinition, ToolOutput, RiskClass, Usage,
+    RiskClass, Role, StopReason, StreamEvent, ToolCategory, ToolDefinition, ToolOutput, Usage,
 };
 use serde_json::json;
 
@@ -191,7 +191,10 @@ mod tests {
     #[tokio::test]
     async fn echo_provider_quotes_last_user_message() {
         let provider = MockModelProvider::new();
-        let response = provider.complete(&request_with_user("merhaba dünya")).await.unwrap();
+        let response = provider
+            .complete(&request_with_user("merhaba dünya"))
+            .await
+            .unwrap();
         assert_eq!(response.content, "MOCK: merhaba dünya");
         assert_eq!(response.stop_reason, StopReason::Stop);
         assert_eq!(response.usage, MOCK_USAGE);
@@ -206,7 +209,10 @@ mod tests {
         ]);
         let first = provider.complete(&request_with_user("x")).await.unwrap();
         let second = provider.complete(&request_with_user("x")).await.unwrap();
-        let third = provider.complete(&request_with_user("üçüncü çağrı")).await.unwrap();
+        let third = provider
+            .complete(&request_with_user("üçüncü çağrı"))
+            .await
+            .unwrap();
         assert_eq!(first.content, "birinci");
         assert_eq!(second.content, "ikinci");
         assert_eq!(third.content, "MOCK: üçüncü çağrı");
@@ -237,15 +243,18 @@ mod tests {
     async fn echo_tool_round_trips_arguments() {
         let tool = MockTool::echo();
         let call = hermes_core::ToolCall::new("c1", "echo", r#"{"text":"selam"}"#);
-        let output = tool.call(&call, &hermes_core::ToolExecContext::default()).await.unwrap();
-        assert_eq!(
-            output,
-            ToolOutput::ok_text(r#"echo: {"text":"selam"}"#)
-        );
+        let output = tool
+            .call(&call, &hermes_core::ToolExecContext::default())
+            .await
+            .unwrap();
+        assert_eq!(output, ToolOutput::ok_text(r#"echo: {"text":"selam"}"#));
 
         let fixed = MockTool::named("sabit", "sabit çıktılı").with_output("hazır");
         let call = hermes_core::ToolCall::new("c2", "sabit", "{}");
-        let output = fixed.call(&call, &hermes_core::ToolExecContext::default()).await.unwrap();
+        let output = fixed
+            .call(&call, &hermes_core::ToolExecContext::default())
+            .await
+            .unwrap();
         assert_eq!(output, ToolOutput::ok_text("hazır"));
     }
 }

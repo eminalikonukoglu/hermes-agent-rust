@@ -66,7 +66,11 @@ impl SemanticIntent {
     pub fn summary(&self) -> String {
         match self {
             Self::Entity { kind, name } => format!("entity:{kind}:{name}"),
-            Self::Fact { entity_name, content, .. } => {
+            Self::Fact {
+                entity_name,
+                content,
+                ..
+            } => {
                 format!("fact:{entity_name}:{content}")
             }
             Self::Triple {
@@ -136,7 +140,9 @@ pub(crate) enum GateOrigin {
 impl WriteGrant {
     /// Yalnız kapı bileşenleri izin basabilir (crate-içi).
     pub(crate) const fn new(origin: GateOrigin) -> Self {
-        Self { _granted_by: origin }
+        Self {
+            _granted_by: origin,
+        }
     }
 
     /// İznin audit etiketi ("auto" / "verified_source" / "approved").
@@ -166,7 +172,9 @@ pub struct ApprovalGate {
 fn lock_queue(
     queue: &Mutex<VecDeque<PendingApproval>>,
 ) -> std::sync::MutexGuard<'_, VecDeque<PendingApproval>> {
-    queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    queue
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl ApprovalGate {
@@ -314,9 +322,7 @@ mod tests {
     fn require_approval_stages_unverified_sources() {
         let gate = ApprovalGate::new(ApprovalPolicy::RequireApproval);
 
-        let inference = gate
-            .decide(ConfidenceTier::Inferred)
-            .unwrap();
+        let inference = gate.decide(ConfidenceTier::Inferred).unwrap();
         assert_eq!(inference.path, DecisionPath::Staged);
         assert!(inference.grant.is_none());
 
@@ -348,10 +354,13 @@ mod tests {
         assert!(gate.approve(&id).is_none(), "reddedilen onaylanamaz");
 
         // Onay: izin + niyet döner.
-        let id2 = gate.stage(SemanticIntent::Entity {
-            kind: "project".to_owned(),
-            name: "hermes".to_owned(),
-        }, origin);
+        let id2 = gate.stage(
+            SemanticIntent::Entity {
+                kind: "project".to_owned(),
+                name: "hermes".to_owned(),
+            },
+            origin,
+        );
         let (grant, pending) = gate.approve(&id2).unwrap();
         assert_eq!(pending.intent.summary(), "entity:project:hermes");
         assert_eq!(grant.origin_label(), "approved");

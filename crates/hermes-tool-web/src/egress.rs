@@ -85,12 +85,12 @@ impl EgressGate for DomainGate {
         }
         // Alt etki alanı: "docs.example.org" için "example.org" soneki
         // nokta sınırıyla eşleşmelidir.
-        self.allowed
-            .iter()
-            .any(|root| host.ends_with(root) && host.len() > root.len() && {
+        self.allowed.iter().any(|root| {
+            host.ends_with(root) && host.len() > root.len() && {
                 let boundary = host.len() - root.len();
                 host.as_bytes()[boundary - 1] == b'.'
-            })
+            }
+        })
     }
 }
 
