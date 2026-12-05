@@ -6,10 +6,15 @@ license.workspace = true
 description = "Görev planlama ve ayrıştırma (task decomposition) motoru."
 
 [dependencies]
-hermes-core = { workspace = true }
+hermes-scheduler = { workspace = true }
+async-trait = { workspace = true }
 serde = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,1 +1,46 @@
-//! Kompozisyon kökü: 'hermes' ikilisini üretir; feature flag'lerle alt sistemleri tek çalışma zamanında birleştirir.
+//! Kompozisyon kökü: [`hermes_agent`] portlarını ([`ModelGateway`],
+//! [`ToolRuntime`], [`ContextProvider`], [`CheckpointStore`]) gerçek
+//! adaptörlerle dolduran çalışma zamanı katmanı (PLAN §2, ADR 0001/0002;
+//! docs/03-agent-engine.md §2 — "kompozisyon yalnızca hermes-runtime'da").
+//!
+//! Modül haritası (Gün 7 demosu hattı):
+//!
+//! - [`config`] — `hermes.toml` tabanlı [`RuntimeConfig`] (toml crate,
+//!   crate-local bağımlılık).
+//! - [`gateway`] — [`RuntimeModelGateway`]: çekirdek [`ModelProvider`] sözleşmesini
+//!   agent portuna sarmalar; `hermes-provider-compatible` transport'u veya
+//!   offline [`MockModelProvider`] ile kurulur.
+//! - [`tool_runtime`] — [`RuntimeToolRuntime`]: `hermes-tools` registry +
+//!   executor hattını [`ToolRuntime`] portuna delege eder.
+//! - [`context`] — [`SystemPromptContext`]: sabit system prompt prefix'i.
+//! - [`checkpoint`] — [`FileCheckpointStore`]: session snapshot'ını JSON dosya
+//!   olarak saklayan gerçek [`CheckpointStore`] adaptörü.
+//! - [`mock`] — offline demolar ve testler için [`MockModelProvider`] +
+//!   [`MockTool`].
+//! - [`runtime`] — [`Runtime`]: tüm portları bağlar ve tek turn'i
+//!   `hermes_agent::run_simple_turn` ile yürütür; [`TurnReport`] döner.
+//!
+//! `hermes` ikilisi (`src/bin/hermes.rs`) bu crate'ten üretilir:
+//! `hermes run "görev"` tek turn'i offline (mock provider) çalıştırır.
+
+pub mod checkpoint;
+pub mod config;
+pub mod context;
+pub mod gateway;
+pub mod mock;
+pub mod runtime;
+pub mod tool_runtime;
+
+pub use checkpoint::FileCheckpointStore;
+pub use config::RuntimeConfig;
+pub use context::{DEFAULT_SYSTEM_PROMPT, SystemPromptContext};
+pub use gateway::RuntimeModelGateway;
+pub use mock::{MockModelProvider, MockTool, MOCK_USAGE};
+pub use runtime::{Runtime, TurnReport};
+pub use tool_runtime::RuntimeToolRuntime;
+
+// Port sözleşmeleri ve agent loop'u tek bağlantı noktasından alınır.
+pub use hermes_agent::{
+    BudgetLedger, CheckpointStore, ContextProvider, ModelGateway, ToolCallResult, ToolRuntime,
+    TurnEvent, TurnPhase, run_simple_turn,
+};
