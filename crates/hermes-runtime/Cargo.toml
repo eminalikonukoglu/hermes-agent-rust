@@ -45,6 +45,16 @@ uuid = { workspace = true }
 futures = "0.3"
 toml = "0.9"
 
+# API sunucusu (hermes serve): OpenAI-uyumlu router + auth (PLAN §2).
+hermes-api = { workspace = true }
+
+[dev-dependencies]
+# `hermes serve` entegrasyon testleri: gerçek HTTP üzerinden healthz/auth/
+# completions doğrulaması (loopback + ephemeral port; harici ağ YOK).
+# rustls: windows-gnu zincirinde native-tls gerektirmez (crate-local pin
+# konvansiyonu; bkz. hermes-skills winapi-util pini).
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
 [lints]
 workspace = true
 

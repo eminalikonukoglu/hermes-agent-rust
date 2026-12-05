@@ -3,8 +3,10 @@
 //!
 //! - `hermes run "görev"` — tek turn; config'te `base_url` yoksa **offline**
 //!   mock provider ile çalışır ve event akışını adım adım basar.
-//! - `hermes serve` — stub: Phase 2'de `hermes-api`'ye bağlanacak; şimdilik
-//!   yalnızca uyarı basar.
+//! - `hermes serve` — OpenAI-uyumlu API'yi (`hermes-api` Axum router)
+//!   açar: `POST /v1/chat/completions`, `GET /v1/models`, `GET /healthz`.
+//!   Varsayılan adres `127.0.0.1:4096`; auth `HERMES_API_TOKEN` ile,
+//!   upstream `HERMES_PROVIDER_*` env'leriyle seçilir (bkz. [`serve`]).
 //! - `hermes models` — aktif provider/model/tool yüzeyini raporlar.
 
 use std::path::PathBuf;
@@ -38,8 +40,12 @@ enum Command {
         /// Çalıştırılacak görev metni.
         task: String,
     },
-    /// API sunucusu (stub — Phase 2'de hermes-api'ye bağlanacak).
-    Serve,
+    /// API sunucusu: OpenAI-uyumlu `hermes-api` router'ını dinler.
+    Serve {
+        /// Dinlenecek adres (`host:port`); varsayılan 127.0.0.1:4096.
+        #[arg(long, default_value = "127.0.0.1:4096")]
+        bind: String,
+    },
     /// Aktif provider/model/tool yüzeyini gösterir.
     Models,
 }
@@ -51,7 +57,7 @@ async fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Command::Run { task } => cmd_run(config, &task).await,
-        Command::Serve => cmd_serve(),
+        Command::Serve { bind } => cmd_serve(&bind).await,
         Command::Models => cmd_models(&config).await,
     }
 }
@@ -173,10 +179,28 @@ fn phase_name(phase: hermes_agent::TurnPhase) -> &'static str {
     }
 }
 
-/// `hermes serve`: stub uyarısı (Phase 2'de hermes-api'ye bağlanacak).
-fn cmd_serve() -> anyhow::Result<()> {
-    println!("uyarı: 'hermes serve' Phase 2'de hermes-api'ye bağlanacak; şu an yalnızca stub.");
-    Ok(())
+/// `hermes serve`: OpenAI-uyumlu API'yi açar (mock ya da gerçek upstream).
+///
+/// Karar matrisi ve auth davranışı `hermes_runtime::serve` dokümantasyonunda.
+async fn cmd_serve(bind: &str) -> anyhow::Result<()> {
+    let config = hermes_api::ServerConfig::from_env();
+    let plan = hermes_runtime::serve::prepare(bind, config).await?;
+
+    println!("Hermes API hazır: http://{}", plan.bind);
+    println!("  Backend: {:?}", plan.kind);
+    println!(
+        "  Auth:    {}",
+        if plan.auth_secured {
+            "Bearer zorunlu (HERMES_API_TOKEN set edildi)"
+        } else {
+            "dev modu — auth YOK (güvenli mod için HERMES_API_TOKEN set edin)"
+        }
+    );
+    println!("  Uçlar:   POST /v1/chat/completions · GET /v1/models · GET /healthz");
+
+    plan.run()
+        .await
+        .context("API sunucusu beklenmedik biçimde kapandı")
 }
 
 /// `hermes models`: aktif yüzeyi raporlar.

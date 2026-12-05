@@ -3,7 +3,19 @@
 Format: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) temelli;
 projede SemVer kullanılır. Tüm kayıtlar PLAN.md fazlarına referanslıdır.
 
-## [0.1.0] — 2026-12-04
+## [Unreleased]
+
+### Fixed
+
+- `hermes serve` stub'ı gerçek API sunucusuna bağlandı: `hermes-api` Axum
+  router'ı artık `hermes` ikilisinden çalışır (varsayılan `127.0.0.1:4096`,
+  `--bind` ile değiştirilir). Upstream env'leri yoksa offline mock backend
+  (`hermes-mock` kataloğu) kullanılır; `HERMES_PROVIDER_BASE_URL` /
+  `HERMES_PROVIDER_API_KEY` / `OPENAI_API_KEY` set ise OpenAI-uyumlu
+  upstream'e proxy yapılır. Auth `HERMES_API_TOKEN` ile Bearer zorunlu moda
+  geçer (PLAN §2 "API Server" tamamlanması).
+
+## [0.1.0] - 2026-12-04
 
 İlk sürüm işaretlemesi: Phase 0–2 iskeletlerinin birleşik durumu
 (workspace, 34 crate; ayrıntı [ROADMAP.md](ROADMAP.md) ve [PLAN.md](PLAN.md) §15).

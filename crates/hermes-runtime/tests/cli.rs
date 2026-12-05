@@ -118,17 +118,19 @@ fn run_with_explicit_config_honours_max_iterations() {
 }
 
 #[test]
-fn serve_prints_stub_warning_without_server() {
-    let cwd = temp_cwd("serve");
+fn serve_reports_bind_failure_with_context() {
+    // `hermes serve` artık gerçek sunucudur: geçersiz adres exit 1 + Türkçe
+    // bağlam verir (eski stub davranışı kalktı; olumlu yol `tests/serve.rs`
+    // içinde in-process doğrulanır).
+    let cwd = temp_cwd("serve-bind-fail");
 
-    let (stdout, stderr, code) = run_binary(&cwd, &["serve"]);
+    let (stdout, stderr, code) = run_binary(&cwd, &["serve", "--bind", "999.999.999.999:1"]);
 
-    assert_eq!(code, Some(0), "stub exit kodu 0 olmalı. stderr: {stderr}");
+    assert_eq!(code, Some(1), "geçersiz adres exit 1 olmalı. stdout: {stdout}");
     assert!(
-        stdout.contains("Phase 2") && stdout.contains("hermes-api"),
-        "stub uyarısı hermes-api'yi işaret etmeli: {stdout}"
+        stderr.contains("dinlenemedi"),
+        "bağlanma hatası bağlam içermeli: {stderr}"
     );
-    assert!(stdout.contains("uyarı:"), "uyarı ön eki korunmalı");
     let _ = std::fs::remove_dir_all(&cwd);
 }
 

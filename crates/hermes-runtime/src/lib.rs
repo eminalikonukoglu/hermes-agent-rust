@@ -17,11 +17,14 @@
 //!   olarak saklayan gerçek [`CheckpointStore`] adaptörü.
 //! - [`mock`] — offline demolar ve testler için [`MockModelProvider`] +
 //!   [`MockTool`].
+//! - [`serve`] — `hermes serve`: [`hermes_api`] router'ını mock ya da gerçek
+//!   upstream backend ile çalıştırır (PLAN §2 "API Server").
 //! - [`runtime`] — [`Runtime`]: tüm portları bağlar ve tek turn'i
 //!   `hermes_agent::run_simple_turn` ile yürütür; [`TurnReport`] döner.
 //!
 //! `hermes` ikilisi (`src/bin/hermes.rs`) bu crate'ten üretilir:
-//! `hermes run "görev"` tek turn'i offline (mock provider) çalıştırır.
+//! `hermes run "görev"` tek turn'i offline (mock provider) çalıştırır;
+//! `hermes serve` OpenAI-uyumlu API'yi (varsayılan `127.0.0.1:4096`) açar.
 
 pub mod checkpoint;
 pub mod config;
@@ -29,6 +32,7 @@ pub mod context;
 pub mod gateway;
 pub mod mock;
 pub mod runtime;
+pub mod serve;
 pub mod tool_runtime;
 
 pub use checkpoint::FileCheckpointStore;
