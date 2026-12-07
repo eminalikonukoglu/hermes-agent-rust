@@ -12,6 +12,13 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+# crate-local (workspace kökünde sabitlenmemiş): cron sonraki-çalışma hesabı
+# takvim aritmetiği + IANA saat dilimi veritabanı (DST/gece yarısı/29 Şubat
+# kenar durumları). `=` pini: crate-local bağımlılık konvansiyonu (bkz.
+# hermes-skills tempfile notu) — sürüm sürprizlerini ve lock çakışmalarını
+# entegratör öncesi sabitler.
+chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock"] }
+chrono-tz = { version = "=0.10.4", default-features = false, features = ["case-insensitive"] }
 
 [dev-dependencies]
 serde_json = { workspace = true }
