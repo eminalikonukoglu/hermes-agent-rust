@@ -48,14 +48,14 @@
 
 **Sahip crate'ler:** `hermes-learning`, `hermes-scheduler`
 
-- [ ] `docs/08-skills-learning.md` oku: review fork, curator, rollback bölümleri
-- [ ] **Review fork:** skill draft için izole review agent sözleşmesi (fork, değerlendirme çıktısı, veto/passes kaydı)
-- [ ] **Curator:** yinelenen/çakışan skill'leri birleştirme, deprecated işaretleme, sürüm promosyon kuralları (§8 "otomatik değişiklik sınırlı ve denetlenebilir")
-- [ ] Skill lifecycle yönetimi API'si (onay/promosyon/rollback — gerçek CLI bağlantısı entegratörde; crate içinde trait/builder yeter)
-- [ ] Rollback/restore tam akış testleri (**fail-closed**: blob eksik → kısmi geri alma yok)
-- [ ] `hermes-scheduler`: **cron** ifadesi parser + sonraki-çalışma hesabı (standart 5 alan + `@daily`/`@hourly`/`@weekly`)
-- [ ] Cron job store + tetik → TaskDAG köprüsü; event-driven tetik kayıt API'si (dosya/webhook sinyalleri)
-- [ ] Saat testleri `hermes-testing::clock` ile deterministik; DST/gece yarısı/29 Şubat kenar durumları
+- [x] `docs/08-skills-learning.md` oku: review fork, curator, rollback bölümleri
+- [x] **Review fork:** skill draft için izole review agent sözleşmesi (fork, değerlendirme çıktısı, veto/passes kaydı)
+- [x] **Curator:** yinelenen/çakışan skill'leri birleştirme, deprecated işaretleme, sürüm promosyon kuralları (§8 "otomatik değişiklik sınırlı ve denetlenebilir")
+- [x] Skill lifecycle yönetimi API'si (onay/promosyon/rollback — gerçek CLI bağlantısı entegratörde; crate içinde trait/builder yeter)
+- [x] Rollback/restore tam akış testleri (**fail-closed**: blob eksik → kısmi geri alma yok)
+- [x] `hermes-scheduler`: **cron** ifadesi parser + sonraki-çalışma hesabı (standart 5 alan + `@daily`/`@hourly`/`@weekly`)
+- [x] Cron job store + tetik → TaskDAG köprüsü; event-driven tetik kayıt API'si (dosya/webhook sinyalleri)
+- [x] Saat testleri `hermes-testing::clock` ile deterministik; DST/gece yarısı/29 Şubat kenar durumları
 
 ## D — Multi-agent ileri + API/ACP derinleştirme (`phase3/d-multiapi`)
 
