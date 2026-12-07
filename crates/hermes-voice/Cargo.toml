@@ -8,6 +8,15 @@ rust-version.workspace = true
 authors.workspace = true
 description = "Ses hattı: STT, TTS ve streaming."
 
+[features]
+default = ["stt-http", "tts-http"]
+# Whisper-uyumlu HTTP STT sürücüsü (OpenAI /v1/audio/transcriptions sözleşmesi).
+# Crate-local reqwest pini: provider-compatible crate'indeki feature setiyle
+# aynı (rustls; windows-gnu zincirinde native-tls gerektirmez) + multipart.
+stt-http = ["dep:reqwest"]
+# OpenAI-uyumlu HTTP TTS sürücüsü (/v1/audio/speech; WAV/PCM yanıt).
+tts-http = ["dep:reqwest"]
+
 [dependencies]
 hermes-core = { workspace = true }
 # Trait'lerde async fn (docs/06 port deseni; boxed Future ile dyn-compatible).
@@ -18,12 +27,25 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 # Pipeline iptali (CancellationToken) — ADR 0002 iptal sözleşmesi.
 tokio-util = { workspace = true }
+# HTTP sürücüleri (stt-http/tts-http feature'ları): crate-local pin. rustls
+# seçimi provider-compatible deseniyle aynı (GNU zinciri dostu). multipart:
+# Whisper transcriptions isteği dosyayı form-data olarak taşır.
+reqwest = { version = "0.12", default-features = false, optional = true, features = [
+    "charset",
+    "http2",
+    "json",
+    "multipart",
+    "rustls-tls",
+] }
 
 [dev-dependencies]
 # WAV doğrulaması için ek dep YOK — codec saf Rust'tır.
 # #[tokio::test(start_paused = true)] simülasyon saati için (crate-local
 # feature birleşimi; root manifest'e dokunulmaz).
 tokio = { workspace = true, features = ["test-util"] }
+# HTTP sürücü testleri: offline wiremock sunucusu (gerçek ağ YOK; crate-local
+# pin — provider-compatible/gateway deseniyle aynı).
+wiremock = "0.6"
 
 [lints]
 workspace = true
