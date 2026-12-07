@@ -3,6 +3,7 @@ name = "hermes-acp"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "ACP adaptörü: IDE entegrasyonu (Zed ve uyumlu editörler) — JSONL satır protokolü."
@@ -10,7 +11,8 @@ description = "ACP adaptörü: IDE entegrasyonu (Zed ve uyumlu editörler) — J
 [dependencies]
 # Transport sözleşmeleri (async-trait) ve handler tabanlı servis iskeleti.
 async-trait = { workspace = true }
-# Köprü: `hermes_agent::TurnEvent` → `SessionUpdate` çevirisi (bkz. bridge.rs).
+# Köprü: `hermes_agent::TurnEvent` → `SessionUpdate` çevirisi (bkz. bridge.rs)
+# ve gerçek ajan wiring'i (agent.rs: run_simple_turn + event pompası).
 hermes-agent = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -19,7 +21,15 @@ thiserror = { workspace = true }
 # stdio'suna bağlanan StdioTransport::for_current_process. Tokio'nun mevcut
 # grafiğine ek bağımlılık getirmez (yalnızca feature).
 tokio = { workspace = true, features = ["io-util", "io-std"] }
+# Ajan loop'unun iptal token'ı (InterruptHandle tabanı) prompt başına kurulur.
+tokio-util = { workspace = true }
 tracing = { workspace = true }
+# session/new oturum kimlikleri UUIDv7 (hermes-agent ile aynı üretici).
+uuid = { workspace = true }
+
+[dev-dependencies]
+# Test gateway'leri anyhow tabanlı ModelGateway sözleşmesini uygular.
+anyhow = { workspace = true }
 
 [lints]
 workspace = true

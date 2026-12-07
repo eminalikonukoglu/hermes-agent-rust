@@ -1,0 +1,69 @@
+# cargo-deny configuration — supply-chain policy for the HERMES RUST workspace.
+# Docs: https://embarkstudios.github.io/cargo-deny/
+#
+# Written against the current (cargo-deny 0.19+) config schema. The legacy
+# `vulnerability = "deny"`, `unmaintained = "warn"` and `licenses.unlicensed`
+# keys were removed upstream and now emit hard errors, so the current
+# equivalents are used instead (see inline comments).
+
+[advisories]
+# Official RustSec advisory database (this equals the built-in default;
+# spelled out so the source of truth is obvious).
+db-urls = ["https://github.com/RustSec/advisory-db"]
+
+# Vulnerability advisories always hard-error in current cargo-deny — the
+# old severity knob was removed. Suppress a specific advisory (with a
+# written justification and, ideally, an expiry) via `ignore` below.
+#
+# `unmaintained`/`unsound`: the legacy "warn" level no longer exists; these
+# options take a scope that controls when an advisory becomes an error.
+# "workspace" keeps the signal useful without failing on arbitrary
+# transitive noise; set to "none" to silence a category entirely.
+unmaintained = "workspace"
+unsound = "workspace"
+
+# Yanked releases are surfaced as warnings only; they do not fail the check
+# (a released lockfile can contain yanked versions until a new one is cut).
+yanked = "warn"
+
+# Ignored advisories, e.g.:
+# ignore = [{ id = "RUSTSEC-0000-0000", reason = "...", expiry = "YYYY-MM-DD" }]
+ignore = []
+
+[licenses]
+# Permissive licenses accepted anywhere in the dependency graph. Everything
+# not listed here is denied (deny-by-default since the `deny`/`copyleft`
+# knobs were removed upstream).
+#
+# NOTE: the legacy `unlicensed = "warn"` key was removed — crates without a
+# recognizable license now fail the check. For crates with non-standard
+# LICENSE files, declare the intended license via [[licenses.clarify]].
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "Zlib",
+    "CC0-1.0",
+]
+
+# Workspace members are internal and unpublished; skip their license checks.
+[licenses.private]
+ignore = true
+
+[bans]
+# Duplicate versions of the same crate are common in a 34-crate workspace;
+# warn for now so the baseline is visible without being blocking.
+multiple-versions = "warn"
+
+[sources]
+# Only the official crates.io registry is allowed; any other registry is flagged.
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+unknown-registry = "warn"
+# Git dependencies are likewise flagged unless explicitly allowed below.
+unknown-git = "warn"
+allow-git = []

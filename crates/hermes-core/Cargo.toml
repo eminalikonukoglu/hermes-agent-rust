@@ -3,6 +3,7 @@ name = "hermes-core"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Sürücü-bağımsız çekirdek sözleşmeler: alan tipleri, temel trait'ler (ModelProvider, Tool, MemoryStore) ve ortak hata-kimlik tipleri."
 
 [dependencies]

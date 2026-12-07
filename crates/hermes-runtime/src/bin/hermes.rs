@@ -3,6 +3,9 @@
 //!
 //! - `hermes run "görev"` — tek turn; config'te `base_url` yoksa **offline**
 //!   mock provider ile çalışır ve event akışını adım adım basar.
+//!   `--approval auto|deny` onay sink'ini seçer (CLI > `HERMES_APPROVAL_MODE`
+//!   env'i > config > auto); `--tools filesystem,terminal,web,code,browser`
+//!   kaydedilecek tool setlerini seçer (verildiğinde tool motorunu açar).
 //! - `hermes serve` — OpenAI-uyumlu API'yi (`hermes-api` Axum router)
 //!   açar: `POST /v1/chat/completions`, `GET /v1/models`, `GET /healthz`.
 //!   Varsayılan adres `127.0.0.1:4096`; auth `HERMES_API_TOKEN` ile,
@@ -14,7 +17,10 @@ use std::path::PathBuf;
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
 use hermes_agent::TurnEvent;
-use hermes_runtime::{Runtime, RuntimeConfig, TurnReport};
+use hermes_runtime::{
+    ApprovalMode, Runtime, RuntimeConfig, ToolSet, TurnReport, cdp_port_from_env,
+    ensure_browser_cdp, resolve_approval_mode,
+};
 
 /// Komut satırı arayüzü.
 #[derive(Debug, Parser)]
@@ -27,6 +33,19 @@ struct Cli {
     /// Yapılandırma dosyası (TOML); verilmezse `hermes.toml` denenir.
     #[arg(short, long, global = true)]
     config: Option<PathBuf>,
+
+    /// Onay modu: `auto` (varsayılan; yüksek riskli çağrılarda uyarı) veya
+    /// `deny` (tüm onay isteklerini reddet). Öncelik: CLI bayrağı >
+    /// `HERMES_APPROVAL_MODE` env'i > config dosyası > `auto`.
+    #[arg(long, global = true)]
+    approval: Option<ApprovalMode>,
+
+    /// Kaydedilecek tool setleri (virgülle ayrılmış):
+    /// `filesystem,terminal,web,code,browser`. Verildiğinde tool motoru
+    /// (`tools_enabled`) zorunlu açılır; verilmezse config'teki seçim
+    /// (varsayılan `filesystem`) geçerlidir.
+    #[arg(long, global = true)]
+    tools: Option<String>,
 
     #[command(subcommand)]
     command: Command,
@@ -53,7 +72,22 @@ enum Command {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    let config = load_config(cli.config.as_deref())?;
+    let mut config = load_config(cli.config.as_deref())?;
+
+    // Onay modu: CLI bayrağı > env (HERMES_APPROVAL_MODE) > config > auto
+    // ("env < CLI flag" önceliği; çözümleyici saf, env'i kendisi okumaz).
+    let hermes_approval_mode = std::env::var("HERMES_APPROVAL_MODE").ok();
+    config.approval_mode = resolve_approval_mode(
+        cli.approval,
+        hermes_approval_mode.as_deref(),
+        config.approval_mode,
+    )?;
+
+    // --tools açıkça verildiyse tool motorunu aç ve set seçimini uygula.
+    if let Some(tools) = cli.tools {
+        config.tools = Some(tools);
+        config.tools_enabled = true;
+    }
 
     match cli.command {
         Command::Run { task } => cmd_run(config, &task).await,
@@ -75,6 +109,16 @@ fn load_config(explicit: Option<&std::path::Path>) -> anyhow::Result<RuntimeConf
 async fn cmd_run(config: RuntimeConfig, task: &str) -> anyhow::Result<()> {
     if task.trim().is_empty() {
         anyhow::bail!("görev metni boş");
+    }
+
+    // Browser seti seçiliyse CDP tarayıcısını hazırla (kibarca hata: env
+    // bozuksa/süreç başlatılamazsa/port açılmazsa turn başlamadan döner).
+    if config.tools_enabled {
+        let sets = config.tool_sets()?;
+        if sets.contains(&ToolSet::Browser) {
+            let port = cdp_port_from_env()?;
+            ensure_browser_cdp(port).await?;
+        }
     }
 
     let runtime = Runtime::from_config(config)?;
@@ -143,6 +187,18 @@ fn print_report(report: &TurnReport) {
             TurnEvent::TurnCompleted => println!("==> turn tamamlandı"),
             TurnEvent::TurnFailed { reason } => println!("==> turn hata: {reason}"),
             TurnEvent::TurnCancelled => println!("==> turn iptal edildi"),
+            TurnEvent::SteerApplied { applied } => {
+                println!("==> steer uygulandı: {applied} girdi transcript'e eklendi");
+            }
+            TurnEvent::BudgetWrapup {
+                iteration_count,
+                max_iterations,
+            } => {
+                println!("==> bütçe wrap-up: {iteration_count}/{max_iterations} iterasyon");
+            }
+            TurnEvent::ToolCallsDeferred { count } => {
+                println!("==> tool dalgası ertelendi: {count} çağrı");
+            }
         }
     }
 
@@ -214,6 +270,7 @@ async fn cmd_models(config: &RuntimeConfig) -> anyhow::Result<()> {
     println!("Sağlayıcı:      {}", gateway.provider_id());
     println!("Uç nokta:       {endpoint}");
     println!("Maks. iterasyon: {}", config.max_iterations);
+    println!("Onay modu:      {:?}", config.approval_mode);
     println!(
         "Tool'lar:       {}",
         if config.tools_enabled {

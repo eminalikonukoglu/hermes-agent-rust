@@ -23,3 +23,4 @@ Genişletme kuralı (base-hermes dersi, "core dar beli kalınlaştırmayla müca
 - **Negatif:** Ortak tip seti en büyük ortak payda sıkışmasına eğilimlidir; her yeni provider yeteneği önce extension tasarımı tartışılır, core genişletme son basamaktır (footprint ladder).
 - **Negatif:** Streaming/kutulanmış stream soyutlaması sıcak yolda ufak maliyet getirir (ADR 0002'nin negatif kalemi).
 - **Açık:** Trait'in tam imzaları provider tasarım dokümanının işidir; bu ADR yalnız yeri ve genişletme politikasını sabitler.
+- **Not (2026-12-07):** Karar metni sözleşmeyi `complete`, `stream`, `models`, `capabilities` olarak sayar; v0 impl'de `ModelProvider` trait'inde `models()` metodu yoktur (bkz. `crates/hermes-core/src/provider.rs`). Dar bel kararı doğrultusunda model kataloğu `hermes-providers` yüzeyinde kaldı; sonraki revizyonda `models` iması ADR 0005'e devredilmiştir (ADR 0005 ek karar 5: "core trait'ine `models()`, `metadata()`, `refresh_credentials()` girmedi").

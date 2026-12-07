@@ -3,6 +3,7 @@ name = "hermes-security"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "Güvenlik çekirdeği: politika motoru, onay akışları, sır yönetimi, redaction ve audit olayları."

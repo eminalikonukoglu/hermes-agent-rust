@@ -3,6 +3,7 @@ name = "hermes-scheduler"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Zamana dayalı iş motorunun alt katmanı: TaskDAG, admission control, bounded queue, claim registry, cancel scope."
 
 [dependencies]

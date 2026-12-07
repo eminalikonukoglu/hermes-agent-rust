@@ -146,6 +146,25 @@ impl MockTool {
         }
     }
 
+    /// Yüksek riskli (High, salt-okuma DEĞİL) mock tool kurar; onay akışı
+    /// testlerinde politikanın `RequireApproval` yolunu tetikler.
+    #[must_use]
+    pub fn high_risk(name: &str, description: &str) -> Self {
+        Self {
+            definition: ToolDefinition {
+                name: name.to_owned(),
+                description: description.to_owned(),
+                parameters: json!({"type": "object"}),
+                category: ToolCategory::System,
+                risk: RiskClass::High,
+                read_only: false,
+                max_result_chars: 2_000,
+                default_timeout: Some(Duration::from_secs(5)),
+            },
+            output: String::new(),
+        }
+    }
+
     /// Sabit çıktı metni ayarlar (`<ad>: <argüman>` şablonu yerine).
     #[must_use]
     pub fn with_output(mut self, output: impl Into<String>) -> Self {

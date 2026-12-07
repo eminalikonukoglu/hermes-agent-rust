@@ -3,6 +3,7 @@ name = "hermes-api"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "OpenAI-uyumlu HTTP API sunucusu (Axum): /v1/chat/completions (JSON + SSE), /v1/models, /healthz."

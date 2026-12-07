@@ -3,11 +3,11 @@ name = "hermes-state"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Session ve mesaj durum modeli; kalıcılık çekirdeki saklama trait'leri üzerinden yapılır."
 
 [dependencies]
 hermes-core = { workspace = true }
-hermes-storage = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }

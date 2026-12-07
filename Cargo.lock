@@ -602,13 +602,16 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 name = "hermes-acp"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "hermes-agent",
  "serde",
  "serde_json",
  "thiserror",
  "tokio",
+ "tokio-util",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -617,13 +620,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "hermes-context",
  "hermes-core",
- "hermes-planner",
- "hermes-providers",
- "hermes-security",
  "hermes-state",
- "hermes-tools",
  "serde",
  "serde_json",
  "thiserror",
@@ -850,6 +848,7 @@ name = "hermes-provider-ollama"
 version = "0.1.0"
 dependencies = [
  "hermes-provider-compatible",
+ "serde_json",
 ]
 
 [[package]]
@@ -857,6 +856,7 @@ name = "hermes-provider-openai"
 version = "0.1.0"
 dependencies = [
  "hermes-provider-compatible",
+ "serde_json",
  "tracing",
 ]
 
@@ -865,6 +865,7 @@ name = "hermes-provider-openrouter"
 version = "0.1.0"
 dependencies = [
  "hermes-provider-compatible",
+ "serde_json",
 ]
 
 [[package]]
@@ -893,9 +894,19 @@ dependencies = [
  "hermes-api",
  "hermes-core",
  "hermes-planner",
+ "hermes-provider-anthropic",
  "hermes-provider-compatible",
+ "hermes-provider-google",
+ "hermes-provider-ollama",
+ "hermes-provider-openai",
+ "hermes-provider-openrouter",
  "hermes-state",
+ "hermes-storage",
+ "hermes-tool-browser",
+ "hermes-tool-code",
  "hermes-tool-filesystem",
+ "hermes-tool-terminal",
+ "hermes-tool-web",
  "hermes-tools",
  "reqwest",
  "serde",
@@ -953,7 +964,6 @@ name = "hermes-state"
 version = "0.1.0"
 dependencies = [
  "hermes-core",
- "hermes-storage",
  "serde",
  "serde_json",
  "tokio",
@@ -980,7 +990,12 @@ dependencies = [
 name = "hermes-testing"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
+ "futures-core",
+ "hermes-agent",
  "hermes-core",
+ "hermes-state",
  "serde_json",
  "tokio",
 ]

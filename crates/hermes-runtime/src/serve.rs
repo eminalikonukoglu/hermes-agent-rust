@@ -62,8 +62,11 @@ impl BackendChoice {
 /// istedi" sinyali yalnızca açık env'dir.)
 #[must_use]
 pub fn decide_backend() -> ServeBackend {
-    let non_empty =
-        |key: &str| std::env::var(key).ok().is_some_and(|value| !value.trim().is_empty());
+    let non_empty = |key: &str| {
+        std::env::var(key)
+            .ok()
+            .is_some_and(|value| !value.trim().is_empty())
+    };
     if non_empty("HERMES_PROVIDER_BASE_URL")
         || non_empty("HERMES_PROVIDER_API_KEY")
         || non_empty("OPENAI_API_KEY")
@@ -105,7 +108,10 @@ pub fn app_state(choice: BackendChoice, config: &ServerConfig) -> (AppState, Ser
     let backend: Arc<dyn ApiBackend> = match kind {
         ServeBackend::Mock => {
             let provider = Arc::new(MockModelProvider::new()) as Arc<dyn ModelProvider>;
-            Arc::new(ProviderBackend::new(provider, vec!["hermes-mock".to_owned()]))
+            Arc::new(ProviderBackend::new(
+                provider,
+                vec!["hermes-mock".to_owned()],
+            ))
         }
         ServeBackend::Upstream => Arc::new(ProviderBackend::from_config(&config.provider)),
     };

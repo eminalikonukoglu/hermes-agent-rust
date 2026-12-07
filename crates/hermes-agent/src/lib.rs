@@ -15,6 +15,7 @@ pub mod error;
 pub mod events;
 pub mod interrupt;
 pub mod ports;
+pub mod steer;
 pub mod turn;
 
 #[path = "loop.rs"]
@@ -31,5 +32,6 @@ pub use ports::{
     CheckpointStore, ContextProvider, ModelGateway, ToolCallResult, ToolExecContext, ToolRuntime,
     ephemeral_tool_exec_context, tool_exec_context,
 };
+pub use steer::{MAX_STEER_ROUNDS, SteerInput, SteerQueue};
 pub use turn::{TurnPhase, TurnSignal, transition};
-pub use turn_loop::run_simple_turn;
+pub use turn_loop::{run_simple_turn, run_simple_turn_with_steer};

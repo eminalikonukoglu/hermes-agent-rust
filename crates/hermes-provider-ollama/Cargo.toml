@@ -3,6 +3,7 @@ name = "hermes-provider-ollama"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Yerel Ollama sunucu adaptörü (local-first çıkarım)."
 
 [dependencies]
@@ -10,6 +11,11 @@ description = "Yerel Ollama sunucu adaptörü (local-first çıkarım)."
 # bu crate compatible transport'un ince bir profil parametrelendirmesidir;
 # ortak HTTP+SSE davranışı tek çekirdekte yaşar.
 hermes-provider-compatible = { workspace = true }
+
+[dev-dependencies]
+# Wire gövdesi testleri (profil default model'in istek gövdesine akışı,
+# stream alanları) için; workspace tablosunda pinli.
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

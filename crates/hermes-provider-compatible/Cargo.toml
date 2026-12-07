@@ -3,6 +3,7 @@ name = "hermes-provider-compatible"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "OpenAI-uyumlu genel endpoint adaptörü (xAI, DeepSeek, Groq, Together, Fireworks, Cerebras vb.)."

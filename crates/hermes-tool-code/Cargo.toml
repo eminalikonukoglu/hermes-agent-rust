@@ -3,6 +3,7 @@ name = "hermes-tool-code"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Kod yürütme tool'ları: çalıştırma, test ve doğrulama; kaynak limitleri ile."
 
 [dependencies]

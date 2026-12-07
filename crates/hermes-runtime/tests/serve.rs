@@ -6,13 +6,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hermes_api::{
-    AppState, AuthConfig, ProviderBackend, ProviderBackendConfig, ServerConfig,
-};
+use hermes_api::{AppState, AuthConfig, ProviderBackend, ProviderBackendConfig, ServerConfig};
 use hermes_runtime::mock::MockModelProvider;
 use hermes_runtime::serve::{self, BackendChoice, ServeBackend};
 
-const CHAT_BODY: &str = r#"{"model":"hermes-mock","messages":[{"role":"user","content":"selam dünya"}]}"#;
+const CHAT_BODY: &str =
+    r#"{"model":"hermes-mock","messages":[{"role":"user","content":"selam dünya"}]}"#;
 
 fn open_config() -> ServerConfig {
     ServerConfig::open(ProviderBackendConfig {
@@ -87,7 +86,11 @@ async fn secured_mode_rejects_missing_and_wrong_tokens() {
     assert!(body["error"]["message"].is_string(), "OpenAI hata şeması");
 
     // Models de auth'a tabidir.
-    let models = client.get(format!("{base}/v1/models")).send().await.unwrap();
+    let models = client
+        .get(format!("{base}/v1/models"))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(models.status(), 401);
 }
 
@@ -117,7 +120,9 @@ async fn secured_mode_accepts_correct_token_and_mock_completes() {
         .unwrap();
     assert_eq!(completion.status(), 200, "mock backend tamamlamalı");
     let body: serde_json::Value = completion.json().await.unwrap();
-    let content = body["choices"][0]["message"]["content"].as_str().unwrap_or("");
+    let content = body["choices"][0]["message"]["content"]
+        .as_str()
+        .unwrap_or("");
     assert!(
         content.contains("MOCK:") && content.contains("selam dünya"),
         "mock yankısı beklenirdi, gelen: {content}"
@@ -129,7 +134,10 @@ async fn secured_mode_accepts_correct_token_and_mock_completes() {
 async fn unknown_model_is_404_when_catalog_nonempty() {
     let provider = Arc::new(MockModelProvider::new());
     let state = AppState {
-        backend: Arc::new(ProviderBackend::new(provider, vec!["hermes-mock".to_owned()])),
+        backend: Arc::new(ProviderBackend::new(
+            provider,
+            vec!["hermes-mock".to_owned()],
+        )),
         auth: AuthConfig::open(),
     };
     let (client, base) = spawn(state).await;

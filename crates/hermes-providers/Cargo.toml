@@ -3,6 +3,7 @@ name = "hermes-providers"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Provider kayıt defteri, yönlendirme (routing), fallback zinciri ve sağlık skoru altyapısı."
 
 [dependencies]

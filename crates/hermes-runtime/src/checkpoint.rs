@@ -1,15 +1,23 @@
-//! [`CheckpointStore`] portunun gerçek gerçeklemesi: session snapshot'ını
-//! session kimliği başına bir JSON dosyası olarak saklar.
+//! [`CheckpointStore`] portunun gerçek gerçeklemeleri: session snapshot'ını
+//! session kimliği başına bir JSON dosyası ([`FileCheckpointStore`]) veya
+//! SQLite `kv` satırı ([`SqliteCheckpointStore`]) olarak saklar.
 //!
 //! Phase-1 kararı (docs/03 §6.7 notu): tam kopya + dosya tabanlı store;
 //! content-addressed dedup (blake3 + zstd) Phase 2'de aynı portun arkasına
-//! gelir. I/O ADR 0002 kuralına uygun olarak `tokio::fs` üzerinden yapılır.
+//! gelir. I/O ADR 0002 kuralına uygun olarak `tokio::fs` (dosya yolu) veya
+//! hermes-storage'ın `spawn_blocking` köprüsü (SQLite) üzerinden yapılır.
+//!
+//! Seçim [`build_checkpoint_store`] içindedir: `HERMES_DB` env'i doluysa
+//! SQLite, yoksa config `checkpoint_dir`'i, ikisi de yoksa checkpoint kapalı.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use hermes_agent::CheckpointStore;
 use hermes_state::SessionSnapshot;
+
+use crate::config::RuntimeConfig;
 
 /// Dosya tabanlı snapshot saklayıcı.
 ///
@@ -81,6 +89,91 @@ fn sanitize_session_id(id: &str) -> String {
     } else {
         cleaned
     }
+}
+
+/// SQLite tabanlı snapshot saklayıcı: hermes-storage'ın `kv` repo'su
+/// üzerinde çalışır.
+///
+/// Depolama biçimi: `checkpoint:<session_id>` anahtarıyla snapshot JSON'u
+/// (upsert). V1 şemasındaki `kv` tablosu kullanılır — ek migration
+/// gerektirmez. WAL + `synchronous=NORMAL` crash dayanıklılığı hermes-storage
+/// bağlantı kurulumundan gelir; tüm sorgular `spawn_blocking` arkasındadır
+/// (docs/06 §8).
+#[derive(Debug, Clone)]
+pub struct SqliteCheckpointStore {
+    kv: hermes_storage::SqliteKv,
+}
+
+/// Snapshot'ın KV anahtarı (session başına tek satır, sanitize edilmiş kimlik).
+fn checkpoint_key(session_id: &str) -> String {
+    format!("checkpoint:{}", sanitize_session_id(session_id))
+}
+
+impl SqliteCheckpointStore {
+    /// Verilen SQLite DB dosyasında store açar (migration idempotent koşar;
+    /// dosya yoksa üst dizinle birlikte oluşturulur).
+    ///
+    /// # Hatalar
+    /// DB açılışı veya şema migration'ı başarısız olursa.
+    pub fn new(path: impl Into<PathBuf>) -> anyhow::Result<Self> {
+        let storage =
+            hermes_storage::Storage::open_sync(hermes_storage::StorageConfig::new(path.into()))
+                .map_err(|err| anyhow::anyhow!("checkpoint SQLite DB açılamadı: {err}"))?;
+        Ok(Self { kv: storage.kv() })
+    }
+}
+
+#[async_trait]
+impl CheckpointStore for SqliteCheckpointStore {
+    async fn save(&self, snapshot: &SessionSnapshot) -> anyhow::Result<()> {
+        use hermes_storage::KvRepo as _;
+        let json = serde_json::to_string(snapshot)
+            .map_err(|err| anyhow::anyhow!("snapshot serileştirilemedi: {err}"))?;
+        self.kv
+            .set(&checkpoint_key(&snapshot.session_id), &json)
+            .await
+            .map_err(|err| anyhow::anyhow!("SQLite checkpoint yazılamadı: {err}"))
+    }
+
+    async fn load(&self, id: &str) -> anyhow::Result<Option<SessionSnapshot>> {
+        use hermes_storage::KvRepo as _;
+        let Some(json) = self
+            .kv
+            .get(&checkpoint_key(id))
+            .await
+            .map_err(|err| anyhow::anyhow!("SQLite checkpoint okunamadı: {err}"))?
+        else {
+            return Ok(None);
+        };
+        let snapshot = serde_json::from_str(&json)
+            .map_err(|err| anyhow::anyhow!("snapshot geri yüklenemedi ({id}): {err}"))?;
+        Ok(Some(snapshot))
+    }
+}
+
+/// Checkpoint store seçimi (runtime montaj hattının çağrı noktası).
+///
+/// * `db_path` (CLI tarafı `HERMES_DB` env'ini besler) doluysa
+///   [`SqliteCheckpointStore`] — checkpoint_dir yok sayılır;
+/// * yoksa config'in `checkpoint_dir`'iyle [`FileCheckpointStore`];
+/// * ikisi de yoksa `Ok(None)` (checkpoint kapalı).
+///
+/// # Hatalar
+/// SQLite DB açılışı başarısız olursa.
+pub fn build_checkpoint_store(
+    config: &RuntimeConfig,
+    db_path: Option<String>,
+) -> anyhow::Result<Option<Arc<dyn CheckpointStore>>> {
+    if let Some(path) = db_path
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        return Ok(Some(Arc::new(SqliteCheckpointStore::new(path)?)));
+    }
+    Ok(config
+        .checkpoint_dir
+        .as_ref()
+        .map(|dir| Arc::new(FileCheckpointStore::new(dir.clone())) as Arc<dyn CheckpointStore>))
 }
 
 #[cfg(test)]

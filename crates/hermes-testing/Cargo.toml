@@ -3,11 +3,31 @@ name = "hermes-testing"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Test yardımcıları: sahte provider-tool-memory uygulamaları, fixture'lar ve entegrasyon yardımcıları."
 
+# NOT (adopsyon disiplini): bu crate agent portlarını gerçekler ve
+# `hermes-agent`'a normal bağımlılıkla bağlanır (döngü: agent ileride
+# hermes-testing'i DEV-dependency olarak alacak — Cargo bunu kabul eder).
+# Bu adımda HİÇBİR crate'e hermes-testing dev-bağımlılığı eklenmez.
 [dependencies]
+# Sahte gerçeklemelerin hedeflediği port trait'leri ve yardımcı kurucular.
+hermes-agent = { workspace = true }
+# Çekirdek sözleşme tipleri (CompletionRequest/Response, ToolCall, ToolOutput…).
 hermes-core = { workspace = true }
+# CheckpointStore portunun SessionSnapshot yüzeyi doğrudan bu tipten gelir.
+hermes-state = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+# Script'li stream'leri kutulanmış `EventStream`'e çeviren minimal
+# `futures_core::Stream` gerçeklemesi için; ek harici crate GEREKMEZ
+# (workspace tablosunda pinli).
+futures-core = { workspace = true }
+
+[dev-dependencies]
+# Unit testler async port sözleşmelerini #[tokio::test] ile çalıştırır.
 tokio = { workspace = true }
+# Script'li ToolOutput::Ok(Value) kurulumları için (workspace pinli).
 serde_json = { workspace = true }
 
 [lints]

@@ -3,6 +3,7 @@ name = "hermes-storage"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Kalıcılık adaptörleri: SQLite (local-first), PostgreSQL (merkezi) ve FTS5 full-text arama."
 
 [dependencies]

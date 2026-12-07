@@ -64,8 +64,10 @@ impl BudgetLedger {
     /// Wrap-up eşiği aşıldı mı? (iteration veya duvar saatinin %80'i)
     ///
     /// Aşıldığında loop, tek seferlik kapanış (wrap-up) duyurusu yapmalıdır
-    /// (parity: `_maybe_inject_run_budget_wrapup`); duyurunun event olarak
-    /// eklenmesi Phase 2'de tamamlanır.
+    /// (parity: `_maybe_inject_run_budget_wrapup`). Duyuru uygulanmıştır:
+    /// [`crate::events::TurnEvent::BudgetWrapup`] event'i + transcript'e
+    /// kullanıcı-kanalı duyurusu; duyuru sonrası yeni dalga istekleri
+    /// `deferred_until` taşıyan tool-result ile ertelenir (ADR 0007 §1).
     pub fn wrapup_threshold_reached(&self) -> bool {
         if self.max_iterations == 0 {
             return true;

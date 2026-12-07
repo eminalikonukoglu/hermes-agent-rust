@@ -3,6 +3,7 @@ name = "hermes-provider-anthropic"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "Anthropic Messages API adaptörü (x-api-key, content blocks, SSE)."

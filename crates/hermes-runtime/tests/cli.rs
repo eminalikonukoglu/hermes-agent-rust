@@ -126,7 +126,11 @@ fn serve_reports_bind_failure_with_context() {
 
     let (stdout, stderr, code) = run_binary(&cwd, &["serve", "--bind", "999.999.999.999:1"]);
 
-    assert_eq!(code, Some(1), "geçersiz adres exit 1 olmalı. stdout: {stdout}");
+    assert_eq!(
+        code,
+        Some(1),
+        "geçersiz adres exit 1 olmalı. stdout: {stdout}"
+    );
     assert!(
         stderr.contains("dinlenemedi"),
         "bağlanma hatası bağlam içermeli: {stderr}"
@@ -190,6 +194,63 @@ fn run_with_broken_config_fails_loudly() {
     assert!(
         combined.contains("ayrıştırılamadı") || combined.contains("config"),
         "config hatası raporlanmalı: {combined}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// `--approval deny` bayrağı mevcut offline akışı bozmaz (varsayılan auto
+/// davranışı korunur; deny modda onay isteyecek tool çağrısı mock'ta yok).
+#[test]
+fn approval_deny_flag_is_accepted() {
+    let cwd = temp_cwd("approval-deny");
+
+    let (stdout, stderr, code) = run_binary(&cwd, &["--approval", "deny", "run", "onaysız görev"]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert!(stdout.contains("==> turn tamamlandı"));
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// Geçersiz onay modu değeri başlangıçta reddedilir (fail-closed).
+#[test]
+fn approval_invalid_value_fails_at_parse_time() {
+    let cwd = temp_cwd("approval-invalid");
+
+    let (stdout, stderr, code) = run_binary(&cwd, &["--approval", "yanlis", "models"]);
+    assert_ne!(code, Some(0), "geçersiz onay modu hata vermeli");
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        combined.contains("auto|deny"),
+        "geçerli değerler raporlanmalı: {combined}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// `--tools filesystem` tool motorunu açar ve models çıktısında registry
+/// yüzeyini gösterir (eski `kapalı` satırı açık davranışa döner).
+#[test]
+fn tools_flag_enables_registry_in_models_output() {
+    let cwd = temp_cwd("tools-flag");
+
+    let (stdout, stderr, code) = run_binary(&cwd, &["--tools", "filesystem", "models"]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert!(
+        stdout.contains("Tool'lar:       açık") && stdout.contains("read_file"),
+        "filesystem tool'ları raporlanmalı: {stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// Bilinmeyen tool seti adı başlangıçta reddedilir.
+#[test]
+fn tools_flag_unknown_set_fails_loudly() {
+    let cwd = temp_cwd("tools-invalid");
+
+    let (stdout, stderr, code) = run_binary(&cwd, &["--tools", "filesystem,yasak", "models"]);
+    assert_ne!(code, Some(0), "bilinmeyen tool seti hata vermeli");
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        combined.contains("yasak"),
+        "hatalı set adı raporlanmalı: {combined}"
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }

@@ -2,17 +2,18 @@
 //!
 //! ## Kancanın bugünkü ve gelecekteki yeri
 //!
-//! Şimdi (v0, handler tabanlı): modül yalnızca **event → update çevirisi**
-//! sunar. Bu çeviri, gerçek wiring'in tüm karar noktalarını tek yerde
-//! toplar: hangi event hangi `SessionUpdate`'e düşer, hangisi güncelleme
-//! üretmez.
+//! Şimdi: modül, gerçek wiring'in çeviri tablosudur ve
+//! [`crate::agent::HermesAcpAgent`] bunu tüketir (`session/prompt` içinde
+//! `TurnEvent` akışı buradan `SessionUpdate`'e düşer). Hangi event hangi
+//! `SessionUpdate`'e düşer, hangisi güncelleme üretmez — tüm karar noktaları
+//! bu tek fonksiyonda toplanmıştır.
 //!
-//! Phase sonrası wiring (taslak):
+//! Streaming'a geçişte (taslak):
 //!
 //! ```text
 //! hermes-agent loop ──turn_event_channel──▶ Receiver<TurnEvent>
 //!     │                                          │
-//!     │                              pompa görevi (wiring'de):
+//!     │                              pompa görevi:
 //!     │                              for event in receiver {
 //!     │                                  if let Some(update) =
 //!     │                                      turn_event_to_update(&event)
@@ -23,19 +24,24 @@
 //! ```
 //!
 //! Pompa görevi `hermes-agent`'ın streaming parser'ı turn'ü gerçek
-//! `TextDelta`'larla doldurduğunda yazılır; bugünkü eşleme tablosu onun
-//! sözleşmesidir. [`TurnEvent::TurnCompleted`] `Done { end_turn }`,
-//! [`TurnEvent::TurnCancelled`] `Done { cancelled }` olur; hata ayrıntısı
-//! (`TurnFailed`) v0'da ayrı bir tool_call_update/notice update'ine terfi
-//! etmediği için `Done { stop_reason: None }` olarak kapanır — bu karar
-//! wiring açılırken yeniden değerlendirilecektir.
+//! `TextDelta`'larla doldurduğunda async göreve taşınır; bugünkü eşleme
+//! tablosu onun sözleşmesidir. [`TurnEvent::TurnCompleted`]
+//! `Done { end_turn }`, [`TurnEvent::TurnCancelled`] `Done { cancelled }`
+//! olur; hata ayrıntısı (`TurnFailed`) v0'da ayrı bir tool_call_update/notice
+//! update'ine terfi etmediği için `Done { stop_reason: None }` olarak kapanır
+//! — bu karar ayrı bir update tasarlanırken yeniden değerlendirilecektir.
 
 use hermes_agent::TurnEvent;
 
 use crate::types::{SessionUpdate, StopReason, ToolCallStatus};
 
 /// Bir turn eventini ACP güncellemesine çevirir; ACP tarafında karşılığı
-/// olmayan eventler (`PhaseChanged`) `None` döner ve akışa yazılmaz.
+/// olmayan eventler `None` döner ve akışa yazılmaz.
+///
+/// ACP'de karşılığı olmayan eventler: `PhaseChanged` (faz muhasebesi içseldir),
+/// `SteerApplied` (kullanıcı kanalı içeriğidir; v0 `SessionUpdate` evreninde
+/// user-satır güncellemesi yoktur), `BudgetWrapup` ve `ToolCallsDeferred`
+/// (loop içi bütçe muhasebesi; model iletişimi transcript üzerinden taşınır).
 #[must_use]
 pub fn turn_event_to_update(event: &TurnEvent) -> Option<SessionUpdate> {
     match event {
@@ -63,7 +69,10 @@ pub fn turn_event_to_update(event: &TurnEvent) -> Option<SessionUpdate> {
             // açılırken ayrı bir update'e terfi eder (bkz. modül dokümanı).
             Some(SessionUpdate::Done { stop_reason: None })
         }
-        TurnEvent::PhaseChanged { .. } => None,
+        TurnEvent::PhaseChanged { .. }
+        | TurnEvent::SteerApplied { .. }
+        | TurnEvent::BudgetWrapup { .. }
+        | TurnEvent::ToolCallsDeferred { .. } => None,
     }
 }
 
@@ -144,6 +153,27 @@ mod tests {
                 from: hermes_agent::TurnPhase::Idle,
                 to: hermes_agent::TurnPhase::AwaitingModel,
             }),
+            None
+        );
+    }
+
+    #[test]
+    fn bookkeeping_events_produce_no_update() {
+        // Steer/bütçe muhasebesi eventleri ACP güncelleme evreninde karşılık
+        // bulmaz; akışa yazılmazlar (modül dokümanındaki tablo).
+        assert_eq!(
+            turn_event_to_update(&TurnEvent::SteerApplied { applied: 1 }),
+            None
+        );
+        assert_eq!(
+            turn_event_to_update(&TurnEvent::BudgetWrapup {
+                iteration_count: 4,
+                max_iterations: 5,
+            }),
+            None
+        );
+        assert_eq!(
+            turn_event_to_update(&TurnEvent::ToolCallsDeferred { count: 2 }),
             None
         );
     }

@@ -11,6 +11,7 @@ name = "hermes-runtime"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Kompozisyon kökü: 'hermes' ikilisini üretir; agent portlarını gerçek adaptörlerle bağlar."
 
 [dependencies]
@@ -20,12 +21,24 @@ hermes-agent = { workspace = true }
 hermes-planner = { workspace = true }
 hermes-state = { workspace = true }
 
-# Tool motoru + ilk gerçek tool seti (filesystem; allowlist köklü)
+# Tool motoru + gerçek tool setleri (`--tools filesystem,terminal,web,code,browser`)
 hermes-tools = { workspace = true }
 hermes-tool-filesystem = { workspace = true }
+hermes-tool-terminal = { workspace = true }
+hermes-tool-web = { workspace = true }
+hermes-tool-code = { workspace = true }
+hermes-tool-browser = { workspace = true }
 
-# Provider tarafı: tek gerçek transport (OpenAI-uyumlu uçlar)
+# Provider tarafı: generic transport + profil crate'leri (`provider.kind`)
 hermes-provider-compatible = { workspace = true }
+hermes-provider-openai = { workspace = true }
+hermes-provider-anthropic = { workspace = true }
+hermes-provider-google = { workspace = true }
+hermes-provider-openrouter = { workspace = true }
+hermes-provider-ollama = { workspace = true }
+
+# Kalıcılık: SQLite checkpoint store'u (HERMES_DB env'i)
+hermes-storage = { workspace = true }
 
 # CLI (§18: Clap) ve çalışma zamanı
 clap = { workspace = true }

@@ -69,4 +69,51 @@ mod tests {
         assert_eq!(transport.base_url(), "https://openrouter.ai/api/v1");
         assert_eq!(transport.api_key_env(), "OPENROUTER_API_KEY");
     }
+
+    #[test]
+    fn cloud_endpoint_is_https_without_trailing_slash() {
+        // Bulut uç sözleşmesi: TLS zorunlu, sonda fazladan '/' olmadan
+        // (CompatibleTransport base_url'i trim eder; profil zaten temizdir).
+        let url = OPENROUTER_PROFILE.base_url;
+        assert!(url.starts_with("https://openrouter.ai"));
+        assert!(url.ends_with("/api/v1"));
+        assert!(!url.ends_with('/'));
+    }
+
+    #[test]
+    fn transport_reports_profile_capabilities() {
+        // Trait yüzeyi (ModelProvider::capabilities) profil beyanıyla
+        // birebir dönmelidir: capability seçimi transport'tan sızamaz.
+        assert_eq!(transport().capabilities(), OPENROUTER_PROFILE.capabilities);
+    }
+
+    #[test]
+    fn wire_body_carries_profile_default_model() {
+        // Model eşleme: kullanıcı model pin'lemediğinde tele yazılacak
+        // model profilin default'udur (base-hermes fallback_models paritesi).
+        let request = hermes_provider_compatible::CompletionRequest::new(
+            OPENROUTER_PROFILE.default_model,
+            vec![hermes_provider_compatible::Message::user("merhaba")],
+        );
+        let body = hermes_provider_compatible::wire::build_request_body(&request, false);
+        assert_eq!(body["model"], "anthropic/claude-sonnet-4.6");
+        assert_eq!(body["stream"], false);
+    }
+
+    #[test]
+    fn wire_stream_mode_requests_usage_in_final_chunk() {
+        // Wire alanları: stream=true iken usage toplama için
+        // stream_options.include_usage zorunlu (§6 madde 4); non-stream
+        // gövdede alan hiç yazılmaz.
+        let request = hermes_provider_compatible::CompletionRequest::new(
+            OPENROUTER_PROFILE.default_model,
+            vec![hermes_provider_compatible::Message::user("akışla")],
+        );
+        let streaming = hermes_provider_compatible::wire::build_request_body(&request, true);
+        assert_eq!(streaming["stream"], true);
+        assert_eq!(streaming["stream_options"]["include_usage"], true);
+
+        let plain = hermes_provider_compatible::wire::build_request_body(&request, false);
+        assert!(plain["stream_options"].is_null());
+    }
 }

@@ -3,6 +3,7 @@ name = "hermes-provider-openai"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "OpenAI API adaptörü: sohbet tamamlama, streaming ve tool calling."
@@ -16,3 +17,8 @@ tracing = { workspace = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# Wire gövdesi testleri: profile default model'in istek gövdesine akışını
+# doğrulamak için (workspace tablosunda pinli).
+serde_json = { workspace = true }

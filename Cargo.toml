@@ -52,6 +52,7 @@ version = "0.1.0"
 license = "MIT OR Apache-2.0"
 rust-version = "1.85"
 authors = ["HERMES RUST contributors"]
+repository = "https://github.com/eminalikonukoglu/hermes-agent-rust"
 
 # ---------------------------------------------------------------------------
 # Harici temel bağımlılıklar — sürümler YALNIZCA burada sabitlenir.
@@ -60,13 +61,14 @@ authors = ["HERMES RUST contributors"]
 # ilgili modül tasarım dokümanı onaylandıktan sonra buraya eklenir.
 # ---------------------------------------------------------------------------
 [workspace.dependencies]
-# Dahili crate'ler
+# Dahili crate'ler — yalnızca member'larca referans verilenler burada tutulur.
+# Henüz kompozisyona bağlanmamışlar (acp, context, gateway, learning, memory,
+# mcp, multiagent, observability, plugins, providers, runtime, testing, voice)
+# bağlandıklarında geri eklenir.
 hermes-core = { path = "crates/hermes-core" }
-hermes-runtime = { path = "crates/hermes-runtime" }
 hermes-agent = { path = "crates/hermes-agent" }
 hermes-planner = { path = "crates/hermes-planner" }
 hermes-state = { path = "crates/hermes-state" }
-hermes-providers = { path = "crates/hermes-providers" }
 hermes-provider-openai = { path = "crates/hermes-provider-openai" }
 hermes-provider-anthropic = { path = "crates/hermes-provider-anthropic" }
 hermes-provider-google = { path = "crates/hermes-provider-google" }
@@ -79,28 +81,16 @@ hermes-tool-filesystem = { path = "crates/hermes-tool-filesystem" }
 hermes-tool-browser = { path = "crates/hermes-tool-browser" }
 hermes-tool-web = { path = "crates/hermes-tool-web" }
 hermes-tool-code = { path = "crates/hermes-tool-code" }
-hermes-memory = { path = "crates/hermes-memory" }
-hermes-context = { path = "crates/hermes-context" }
 hermes-skills = { path = "crates/hermes-skills" }
-hermes-learning = { path = "crates/hermes-learning" }
-hermes-mcp = { path = "crates/hermes-mcp" }
-hermes-multiagent = { path = "crates/hermes-multiagent" }
 hermes-scheduler = { path = "crates/hermes-scheduler" }
-hermes-gateway = { path = "crates/hermes-gateway" }
-hermes-plugins = { path = "crates/hermes-plugins" }
-hermes-api = { path = "crates/hermes-api" }
-hermes-acp = { path = "crates/hermes-acp" }
-hermes-voice = { path = "crates/hermes-voice" }
 hermes-security = { path = "crates/hermes-security" }
-hermes-observability = { path = "crates/hermes-observability" }
+hermes-api = { path = "crates/hermes-api" }
 hermes-storage = { path = "crates/hermes-storage" }
-hermes-testing = { path = "crates/hermes-testing" }
 
 # Temel harici bağımlılıklar (§18 kararlarıyla hizalı)
 anyhow = "1.0"
 async-trait = "0.1"
 axum = "0.8"
-bytes = "1"
 clap = { version = "4", features = ["derive"] }
 futures-core = "0.3"
 serde = { version = "1", features = ["derive"] }

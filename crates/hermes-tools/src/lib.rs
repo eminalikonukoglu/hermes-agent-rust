@@ -19,7 +19,9 @@ pub use executor::{
     ApprovalRequest, ApprovalSink, ApprovalVerdict, AutoApprove, DenyAll, ExecOutcome,
     LimitedOutput, execute_call, limit_output,
 };
-pub use policy::{ApprovalPolicy, ApprovedSet, Decision};
+pub use policy::{
+    ApprovalPolicy, ApprovedSet, ContentFinding, Decision, effective_risk, scan_content,
+};
 pub use registry::{RegistrationError, ToolRegistry};
 pub use validate::{ValidationError, validate_input};
 

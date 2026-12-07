@@ -1,20 +1,21 @@
 //! ACP sunucu tarafı: [`AcpAgentServer`] handler sözleşmesi, `session/update`
 //! güncelleme kancaı ([`AcpUpdateSink`]) ve JSONL servis döngüsü.
 //!
-//! ## hermes-agent bağlanma kancası (wiring planı)
+//! ## hermes-agent bağlantısı (gerçek wiring)
 //!
-//! v0 sunucu **handler tabanlıdır**: kim, `session/prompt` geldiğinde neyi
-//! üreteceğe [`AcpAgentServer`] ile karar verir. Gerçek ajan loop'unun
-//! bağlanması Phase sonrası wiring işidir ve kancası hazırdır:
+//! Gerçek ajan wiring'i [`crate::agent::HermesAcpAgent`] içinde yaşar:
+//! `session/prompt` → [`hermes_agent::run_simple_turn`] → event pompası
+//! ([`crate::bridge::turn_event_to_update`] → [`AcpUpdateSink`]). Bu modülün
+//! kendisi handler-agnostiktir; test ajanları (`ScriptedAgent` benzeri) de
+//! aynı sözleşmeyi uygular:
 //!
 //! 1. [`crate::bridge::turn_event_to_update`] `hermes_agent::TurnEvent`
 //!    akışını [`SessionUpdate`]'e çevirir (text/tool/done eşlemesi).
-//! 2. Ajan loop'unun `turn_event_channel` broadcast aboneliği bir pompa
-//!    görevinde tüketilir ve her event sink'e yazılır:
-//!    `receiver → turn_event_to_update → AcpUpdateSink::send`.
-//! 3. [`AcpAgentServer::prompt`] bu pompayı bekler ve turn bitince
-//!    `PromptResponse` döndürür (stopReason `TurnEvent::TurnCompleted` /
-//!    `TurnFailed` / `TurnCancelled` üçlemesinden gelir).
+//! 2. [`HermesAcpAgent::prompt`] turn'i senkron koşturur ve eventleri
+//!    sırayla sink'e yazar (pompa görevi streaming'a geçince async göreve
+//!    taşınır).
+//! 3. Terminal event stop-reason'u belirler (`TurnEvent::TurnCompleted` /
+//!    `TurnFailed` / `TurnCancelled` üçlemesi).
 //!
 //! `hermes-agent`'ın Phase-1 iskeleti streaming üretmediğinden (TextDelta
 //! prototipte boş), gerçek chunk akışı streaming parser geldiğinde canlanır;

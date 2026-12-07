@@ -3,6 +3,7 @@ name = "hermes-tool-web"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Web tool'ları: arama, fetch ve crawl; egress politikası hermes-security ile."
 
 [dependencies]

@@ -3,6 +3,7 @@ name = "hermes-context"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Context engine: dinamik derleme, sıkıştırma, token bütçesi ve prompt-cache dostu stabil prefix yönetimi."
 
 [dependencies]

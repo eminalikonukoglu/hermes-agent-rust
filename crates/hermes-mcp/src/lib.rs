@@ -16,6 +16,9 @@
 //! - [`adapter`]: [`McpToolAdapter`] — uzak aracı `hermes_core::Tool`
 //!   sözleşmesine saran köprü (varsayılan risk `Medium`, `read_only=false`;
 //!   politika notu modül dokümanında).
+//! - [`registry`]: [`RegistryHandler`] — `hermes-tools` [`ToolRegistry`]
+//!   kaydını MCP sunucu yüzeyine açan adapter (`tools/list` + `tools/call`;
+//!   adapter.rs'in ters yönü).
 //!
 //! Ortak hata tipi [`McpError`]'dır; trait sınırında anyhow kullanılır
 //! (ADR-0005).
@@ -31,6 +34,7 @@
 pub mod adapter;
 pub mod client;
 pub mod error;
+pub mod registry;
 pub mod rpc;
 pub mod server;
 pub mod transport;
@@ -39,6 +43,7 @@ pub mod types;
 pub use adapter::{DEFAULT_MCP_TOOL_TIMEOUT, McpToolAdapter};
 pub use client::McpClient;
 pub use error::McpError;
+pub use registry::RegistryHandler;
 pub use rpc::{Incoming, RpcError, RpcId, RpcNotification, RpcParseError, RpcRequest, RpcResponse};
 pub use server::{McpServer, McpServerHandler, RpcFault};
 pub use transport::{InProcessTransport, StdioTransport, Transport, in_process_pair};

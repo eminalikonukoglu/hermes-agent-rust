@@ -10,11 +10,11 @@ use std::sync::Arc;
 use hermes_core::{CompletionResponse, StopReason, ToolCall};
 use hermes_planner::StepKind;
 use hermes_runtime::{
-    CheckpointStore, FileCheckpointStore, MOCK_USAGE, MockModelProvider, MockTool, Runtime,
-    RuntimeConfig, RuntimeModelGateway, RuntimeToolRuntime, TurnEvent,
+    ApprovalMode, CheckpointStore, FileCheckpointStore, MOCK_USAGE, MockModelProvider, MockTool,
+    Runtime, RuntimeConfig, RuntimeModelGateway, RuntimeToolRuntime, TurnEvent,
 };
 use hermes_state::SessionSnapshot;
-use hermes_tools::ToolRegistry;
+use hermes_tools::{AutoApprove, DenyAll, ToolRegistry};
 use serde_json::json;
 
 /// Benzersiz geçici dizin üretir (test sonunda temizlenmez; temp klasörlüdür).
@@ -71,7 +71,11 @@ fn tool_round_runtime(root: &std::path::Path) -> Runtime {
         checkpoint_dir: Some(root.join("ckpt")),
         ..RuntimeConfig::default()
     };
-    Runtime::from_parts(config, gateway, RuntimeToolRuntime::new(Arc::new(registry)))
+    Runtime::from_parts(
+        config,
+        gateway,
+        RuntimeToolRuntime::new(Arc::new(registry), Arc::new(AutoApprove)),
+    )
 }
 
 #[tokio::test]
@@ -273,5 +277,82 @@ async fn resume_from_checkpoint_restores_transcript() {
         .iter()
         .any(|message| message.role == hermes_core::Role::User && message.text() == "ilk görev"));
     assert_eq!(snapshot.turn_count, 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Deny onay modu uçtan uca: High riskli tool çağrısı reddedilir, tool
+/// gövdesi çalışmaz, model hata sonucunu görür ve turn yine tamamlanır.
+#[tokio::test]
+async fn deny_approval_mode_rejects_high_risk_tool_end_to_end() {
+    let root = temp_root("deny-e2e");
+    let registry = ToolRegistry::new();
+    registry
+        .register(Arc::new(
+            MockTool::high_risk("riskli", "yüksek riskli işlem").with_output("ÇALIŞTI"),
+        ))
+        .unwrap();
+
+    let gateway = RuntimeModelGateway::from_provider(Arc::new(MockModelProvider::scripted(vec![
+        CompletionResponse {
+            usage: MOCK_USAGE,
+            ..CompletionResponse::from_tool_calls(vec![ToolCall::new("call-deny", "riskli", "{}")])
+        },
+        CompletionResponse {
+            content: "Ret bildirildi; görev kapandı.".to_owned(),
+            stop_reason: StopReason::Stop,
+            usage: MOCK_USAGE,
+            ..CompletionResponse::default()
+        },
+    ])));
+
+    let config = RuntimeConfig {
+        checkpoint_dir: Some(root.join("ckpt")),
+        approval_mode: ApprovalMode::Deny,
+        ..RuntimeConfig::default()
+    };
+    let runtime = Runtime::from_parts(
+        config,
+        gateway,
+        RuntimeToolRuntime::new(Arc::new(registry), Arc::new(DenyAll)),
+    );
+
+    let report = runtime
+        .run_turn("sess-deny", "riskli komutu çalıştır")
+        .await
+        .unwrap();
+
+    let finished_error = report
+        .events
+        .iter()
+        .any(|event| matches!(event, TurnEvent::ToolCallFinished { is_error: true, .. }));
+    assert!(
+        finished_error,
+        "reddedilen tool hata event'i üretmeli: {report:?}"
+    );
+    let succeeded = report.events.iter().any(|event| {
+        matches!(
+            event,
+            TurnEvent::ToolCallFinished {
+                is_error: false,
+                ..
+            }
+        )
+    });
+    assert!(!succeeded, "hiçbir tool hatasız tamamlanmamalı: {report:?}");
+    assert!(report.is_completed());
+
+    // Checkpoint transcriptinde ret metni taşınır (persist-before-execute).
+    let store = FileCheckpointStore::new(root.join("ckpt"));
+    let snapshot = store.load("sess-deny").await.unwrap().expect("snapshot");
+    let tool_row = snapshot
+        .messages
+        .iter()
+        .find(|message| message.role == hermes_core::Role::Tool)
+        .expect("tool-result satırı");
+    assert!(
+        tool_row.text().contains("onay reddedildi"),
+        "ret nedeni transcriptte: {}",
+        tool_row.text()
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

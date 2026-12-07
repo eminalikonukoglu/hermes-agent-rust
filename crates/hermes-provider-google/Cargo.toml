@@ -3,6 +3,7 @@ name = "hermes-provider-google"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "Google Gemini native generateContent / streamGenerateContent adaptörü."

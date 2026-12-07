@@ -3,6 +3,7 @@ name = "hermes-plugins"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "Plugin runtime: native-WASM-HTTP plugin tipleri, manifest, izinler ve lifecycle hook'ları."

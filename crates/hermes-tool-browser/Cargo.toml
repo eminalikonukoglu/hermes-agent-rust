@@ -3,6 +3,7 @@ name = "hermes-tool-browser"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "CDP tabanlı browser tool'ları: gezinme, tıklama, çıkarma, ekran görüntüsü ve kalıcı profiller."
 
 [dependencies]

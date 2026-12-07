@@ -12,6 +12,7 @@
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 
+use crate::ct::constant_time_eq;
 use crate::error::ApiError;
 use crate::server::AppState;
 
@@ -70,7 +71,11 @@ impl FromRequestParts<std::sync::Arc<AppState>> for ApiAuth {
             .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim);
         match supplied {
-            Some(token) if token == expected => Ok(Self),
+            // Sabit-zamanlı karşılaştırma: klasik `==` ilk farklı baytta
+            // kısa devre yapar ve eşleşen önek uzunluğunu zamanlamayla
+            // ele verir; token eşleşmesi bayt-taraması tamamlanınca
+            // çözülür (bkz. [`crate::ct`]).
+            Some(token) if constant_time_eq(token, expected) => Ok(Self),
             Some(_) => Err(ApiError::unauthorized("Incorrect API key provided.")),
             None => Err(ApiError::unauthorized(
                 "Missing bearer authentication in the Authorization header.",

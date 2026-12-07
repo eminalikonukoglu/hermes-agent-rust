@@ -1,0 +1,46 @@
+name: Supply Chain
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Haftalık (Pazartesi 03:00 UTC) — push olmasa bile mevcut lockfile
+    # üzerindeki yeni RustSec advisory'lerini yakalar.
+    - cron: '0 3 * * 1'
+  # Cron yolunu elle tetikleyip test edebilmek için.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    name: cargo deny check
+    runs-on: ubuntu-latest
+    # Başlangıçta bilgi amaçlı; baseline temizlenince zorunlu yapılacak
+    # (mevcut lockfile'ın uyarılar üretmesi muhtemel).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # cargo-deny'yi prebuilt binary olarak kurar (derleme maliyeti yok).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      # advisories + licenses + bans + sources tek komutta.
+      - run: cargo deny check
+
+  cargo-audit:
+    name: cargo audit (RustSec)
+    runs-on: ubuntu-latest
+    # Başlangıçta bilgi amaçlı; baseline temizlenince zorunlu yapılacak
+    # (mevcut lockfile'ın uyarılar üretmesi muhtemel).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      # Cargo.lock'a karşı cargo-audit çalıştırır (checked-in lockfile'ı ezmez).
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

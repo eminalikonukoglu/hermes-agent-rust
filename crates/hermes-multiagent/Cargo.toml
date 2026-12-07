@@ -3,6 +3,7 @@ name = "hermes-multiagent"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Multi-agent orkestrasyon: paralel delegasyon, bağımlılık grafiği, sonuç toplama ve çakışma çözümü."
 
 [dependencies]

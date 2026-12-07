@@ -15,6 +15,9 @@
 //!   prompt sırasında canlı güncellemeler [`AcpUpdateSink`] kancasıyla
 //!   akar. `hermes-agent` loop'una bağlanma kancası modül dokümanındadır
 //!   (gerçek wiring Phase sonrası; şimdilik handler tabanlı).
+//! - [`agent`]: [`HermesAcpAgent`] — gerçek wiring: `hermes-agent`'ın
+//!   portlarını (`ModelGateway`/`ToolRuntime`) kullanan [`AcpAgentServer`]
+//!   uygulaması; `run_simple_turn` üzerinden turn koşturur.
 //! - [`client`]: test istemcisi — pending id haritası ve güncelleme akışı.
 //! - [`bridge`]: [`hermes_agent::TurnEvent`] → [`types::SessionUpdate`]
 //!   çevirisi (wiring kancasının çeviri tablosu).
@@ -25,6 +28,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod agent;
 pub mod bridge;
 pub mod client;
 pub mod error;
@@ -33,6 +37,7 @@ pub mod server;
 pub mod transport;
 pub mod types;
 
+pub use agent::{DEFAULT_MAX_ITERATIONS, HermesAcpAgent};
 pub use bridge::turn_event_to_update;
 pub use client::{AcpClient, UpdateStream};
 pub use error::AcpError;

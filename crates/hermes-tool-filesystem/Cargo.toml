@@ -3,6 +3,7 @@ name = "hermes-tool-filesystem"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Dosya sistemi tool'ları: okuma, yazma, düzenleme ve arama; allowlist kökü ile sınırlı."
 
 [dependencies]

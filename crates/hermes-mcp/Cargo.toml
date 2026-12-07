@@ -3,6 +3,7 @@ name = "hermes-mcp"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description = "MCP istemci ve sunucu; MCP tool'larını çekirdek Tool trait'ine köprüler."
@@ -12,6 +13,9 @@ description = "MCP istemci ve sunucu; MCP tool'larını çekirdek Tool trait'ine
 anyhow = { workspace = true }
 async-trait = { workspace = true }
 hermes-core = { workspace = true }
+# Registry handler: kayıtlı tool'ları MCP tools/list + tools/call yüzeyine
+# açan adapter (registry.rs); ters yön adapter.rs'te (MCP → core Tool).
+hermes-tools = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -20,10 +24,6 @@ thiserror = { workspace = true }
 # grafiğine ek bağımlılık getirmez (yalnızca feature).
 tokio = { workspace = true, features = ["io-util", "process"] }
 tracing = { workspace = true }
-
-[dev-dependencies]
-# Adaptörün ToolRegistry ile entegrasyon testi için.
-hermes-tools = { workspace = true }
 
 [lints]
 workspace = true

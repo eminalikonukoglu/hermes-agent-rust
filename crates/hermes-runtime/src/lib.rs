@@ -13,8 +13,9 @@
 //! - [`tool_runtime`] — [`RuntimeToolRuntime`]: `hermes-tools` registry +
 //!   executor hattını [`ToolRuntime`] portuna delege eder.
 //! - [`context`] — [`SystemPromptContext`]: sabit system prompt prefix'i.
-//! - [`checkpoint`] — [`FileCheckpointStore`]: session snapshot'ını JSON dosya
-//!   olarak saklayan gerçek [`CheckpointStore`] adaptörü.
+//! - [`checkpoint`] — [`FileCheckpointStore`] / [`SqliteCheckpointStore`]:
+//!   session snapshot'ını JSON dosya veya SQLite `kv` satırı olarak saklayan
+//!   gerçek [`CheckpointStore`] adaptörleri; seçim `HERMES_DB` env'iyledir.
 //! - [`mock`] — offline demolar ve testler için [`MockModelProvider`] +
 //!   [`MockTool`].
 //! - [`serve`] — `hermes serve`: [`hermes_api`] router'ını mock ya da gerçek
@@ -35,13 +36,16 @@ pub mod runtime;
 pub mod serve;
 pub mod tool_runtime;
 
-pub use checkpoint::FileCheckpointStore;
-pub use config::RuntimeConfig;
+pub use checkpoint::{FileCheckpointStore, SqliteCheckpointStore, build_checkpoint_store};
+pub use config::{
+    ApprovalMode, ProviderSelection, RuntimeConfig, TOOL_SET_NAMES, ToolSet, parse_tool_sets,
+    resolve_approval_mode,
+};
 pub use context::{DEFAULT_SYSTEM_PROMPT, SystemPromptContext};
 pub use gateway::RuntimeModelGateway;
 pub use mock::{MOCK_USAGE, MockModelProvider, MockTool};
-pub use runtime::{Runtime, TurnReport};
-pub use tool_runtime::RuntimeToolRuntime;
+pub use runtime::{DEFAULT_CDP_PORT, Runtime, TurnReport, cdp_port_from_env, ensure_browser_cdp};
+pub use tool_runtime::{ConsoleAutoApprove, RuntimeToolRuntime};
 
 // Port sözleşmeleri ve agent loop'u tek bağlantı noktasından alınır.
 pub use hermes_agent::{

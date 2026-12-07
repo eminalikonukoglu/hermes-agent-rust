@@ -50,6 +50,29 @@ pub enum TurnEvent {
     },
     /// Turn iptal edildi (terminal).
     TurnCancelled,
+    /// Steer girdisi güvenli noktada turn'e eklendi (ADR 0007 §2).
+    ///
+    /// Ekleme her zaman tool round sınırında ya da model dönüş anında yapılır;
+    /// mid-stream kesme yoktur ve rol alternasyonu korunur.
+    SteerApplied {
+        /// Bu güvenli noktada transcript'e yazılan steer girdisi sayısı.
+        applied: u32,
+    },
+    /// Wrap-up eşiği aşıldı; tek seferlik kapanış duyurusu verildi
+    /// (parity: `_maybe_inject_run_budget_wrapup`, docs/05 §5.4).
+    BudgetWrapup {
+        /// Duyuru anındaki iteration sayısı.
+        iteration_count: u32,
+        /// Toplam iteration bütçesi.
+        max_iterations: u32,
+    },
+    /// Wrap-up sonrası yeni tool dalgası isteği ertelendi (ADR 0007 §1):
+    /// çağrılar çalıştırılmadı, `deferred_until` taşıyan tool-result
+    /// satırlarıyla model'e geri bildirim verildi.
+    ToolCallsDeferred {
+        /// Ertelenen çağrı sayısı.
+        count: u32,
+    },
 }
 
 /// Turn event yayınlayıcısı (broadcast; N abone, lag toleranslı).

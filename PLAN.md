@@ -975,8 +975,8 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 
 ## 22. İlk 7 gün planı
 
-> **Durum işaretleri (2026-12-04 güncel):** `[x]` = tamamlandı · boş = başlanmadı.
-> Tüm paralel işler (`phase0/11` + `phase1/12–20`) main'e merge edildi; workspace entegrasyonu tamamlandı — **336 test yeşil** (Ajan 21 turu).
+> **Durum işaretleri (2026-12-07 güncel):** `[x]` = tamamlandı · boş = başlanmadı.
+> Tüm paralel işler (`phase0/11` + `phase1/12–20`) main'e merge edildi; workspace entegrasyonu tamamlandı — **336 test yeşil** (Ajan 21 turu; bugün **1202 test**).
 
 ### Gün 1 — Hermes feature inventory ✅
 
@@ -1016,7 +1016,7 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 
 ### Gün 7 — İlk demo ❌
 
-- [ ] CLI çalıştır — başlanmadı (`hermes-runtime`/CLI hâlâ stub)
+- [x] CLI çalıştır — `hermes` binary'si canlı (`crates/hermes-runtime/Cargo.toml`'da `[[bin]] name = "hermes"`; `run`/`serve`/`models` alt komutları çalışıyor)
 - [ ] İlk agent task'ını tamamla — başlanmadı
 - [ ] İlk benchmark raporunu oluştur — başlanmadı
 
@@ -1068,7 +1068,7 @@ Phase 0-1 merge'leri tamamlandıktan sonra kalan 22 stub crate, 10 paralel workt
 | 9 | `phase2/30-api-cli` | hermes-api (OpenAI-uyumlu Axum) | ✅ Merge'li — workspace testi doğrulandı |
 | 10 | `phase2/31-learning-obs-bench` | hermes-learning, hermes-observability + ROADMAP/BENCHMARKS/CHANGELOG/CONTRIBUTING/SECURITY | ✅ Merge'li — 34 test yeşil, clippy/fmt temiz |
 
-**Kampanya sonucu (2026-12-05):** 10/10 branch merge'li · tam workspace **1076 test / 0 hata** · `clippy --workspace --all-targets -D warnings` temiz · `cargo fmt --all` uygulandı · main GitHub'a pushlandı.
+**Kampanya sonucu (2026-12-05; güncelleme 2026-12-07):** 10/10 branch merge'li · tam workspace **1202 test / 0 hata** · `clippy --workspace --all-targets -D warnings` temiz · `cargo fmt --all` uygulandı (2026-12-07'deki fmt ihlali düzeltildi — CI yeşil) · main GitHub'a pushlandı. **Phase 2 tamamlandı.**
 
 **Entegrasyon kuralları:**
 - Her branch yalnız kendi crate'lerine dokunur; root Cargo.toml'a dokunulmaz (crate-local pin konvansiyonu).

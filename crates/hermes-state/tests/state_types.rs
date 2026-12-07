@@ -123,3 +123,89 @@ fn stop_reason_serde_yuvarlama() -> Result<(), serde_json::Error> {
     }
     Ok(())
 }
+
+#[test]
+fn snapshot_coklu_roll_serde_yuvarlama() -> Result<(), serde_json::Error> {
+    // Tam turn halkası: user → assistant(tool_calls) → tool → assistant.
+    // Roundtrip, tool çağrılı snapshot'ların da bozulmadan döndüğünü
+    // kanıtlamalıdır.
+    let mut snapshot = SessionSnapshot::new("sess-99");
+    snapshot.append_message(Message::user("oku"));
+    snapshot.append_message(Message::assistant_tool_calls(vec![ToolCall::new(
+        "call_7",
+        "read_file",
+        r#"{"path":"README.md"}"#,
+    )]));
+    snapshot.append_message(Message::tool_result("call_7", "içerik"));
+    snapshot.advance_turn();
+    snapshot.append_message(Message::assistant_text("bitti"));
+    snapshot.advance_turn();
+
+    let encoded = serde_json::to_string(&snapshot)?;
+    let decoded: SessionSnapshot = serde_json::from_str(&encoded)?;
+    assert_eq!(decoded, snapshot);
+    assert_eq!(decoded.messages.len(), 4);
+    assert_eq!(decoded.turn_count, 2);
+    Ok(())
+}
+
+#[test]
+fn snapshot_json_alan_adlari_kalicilik_sekli_sabitler() -> Result<(), serde_json::Error> {
+    // Kalıcılık wire şekli: SQLite/JSON deposu bu alan adlarına göre yazacak;
+    // alan adı kayması sessiz veri kaybı olur. Şekli burada sabitliyoruz.
+    let mut snapshot = SessionSnapshot::new("sess-7");
+    snapshot.append_message(Message::user("merhaba"));
+    let encoded = serde_json::to_value(&snapshot)?;
+    assert_eq!(encoded["session_id"], "sess-7");
+    assert!(encoded["messages"].is_array());
+    assert_eq!(encoded["messages"][0]["role"], "user");
+    assert!(encoded["turn_count"].is_u64());
+    assert!(encoded["created_at"].is_u64());
+    assert!(encoded["updated_at"].is_u64());
+    let decoded: SessionSnapshot = serde_json::from_value(encoded)?;
+    assert_eq!(decoded, snapshot);
+    Ok(())
+}
+
+#[test]
+fn turn_record_tam_usage_serde_yuvarlama() -> Result<(), serde_json::Error> {
+    // Tüm usage alanları dolu kayıt: cache/reasoning family'leri roundtrip'te
+    // sıfırlanmamalı (token muhasebesi kaymasın).
+    let record = TurnRecord::new(
+        "sess-42:3",
+        Message::user("girdi"),
+        Message::assistant_text("yanıt"),
+        Usage {
+            input_tokens: 100,
+            output_tokens: 40,
+            reasoning_tokens: 10,
+            cache_read_tokens: 20,
+            cache_write_tokens: 5,
+        },
+    );
+
+    let encoded = serde_json::to_value(&record)?;
+    assert_eq!(encoded["turn_id"], "sess-42:3");
+    assert_eq!(encoded["usage"]["input_tokens"], 100);
+    assert_eq!(encoded["usage"]["reasoning_tokens"], 10);
+    assert_eq!(encoded["usage"]["cache_write_tokens"], 5);
+
+    let decoded: TurnRecord = serde_json::from_value(encoded)?;
+    assert_eq!(decoded, record);
+    assert_eq!(decoded.usage.total(), 140);
+    Ok(())
+}
+
+#[test]
+fn snapshot_bos_transcript_bilinmeyen_alan_toleransli() -> Result<(), serde_json::Error> {
+    // Boş snapshot roundtrip'i + ileriye dönük şema toleransı: depoya
+    // sonradan eklenen alanlarla yazılan snapshot'lar yüklenmeye devam
+    // etmelidir (serde varsayılan bilinmeyen alanı yok sayar).
+    let snapshot = SessionSnapshot::new("sess-bos");
+    let encoded = serde_json::to_string(&snapshot)?;
+    let enriched = format!("{},\"gelecek_alan\":true}}", encoded.trim_end_matches('}'));
+    let decoded: SessionSnapshot = serde_json::from_str(&enriched)?;
+    assert_eq!(decoded, snapshot);
+    assert!(decoded.messages.is_empty());
+    Ok(())
+}

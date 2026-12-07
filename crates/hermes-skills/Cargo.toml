@@ -3,6 +3,7 @@ name = "hermes-skills"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Skill kayıt, doğrulama ve versiyonlama; agentskills.io uyumlu format."
 
 [dependencies]

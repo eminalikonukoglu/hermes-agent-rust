@@ -3,6 +3,7 @@ name = "hermes-learning"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Learning loop: outcome değerlendirme, tekrarlanabilir desen tespiti ve onaylı skill taslağı üretimi."
 
 [dependencies]

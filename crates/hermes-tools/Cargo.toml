@@ -3,6 +3,7 @@ name = "hermes-tools"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Tool registry, scheduler ve executor; JSON Schema doğrulama, onay callback'leri ve korelasyon yönetimi."
 
 [dependencies]

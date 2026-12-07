@@ -1,0 +1,18 @@
+# Dependabot: bağımlılık manifestolarını ve kullandığımız GitHub Actions'ı
+# güncel tutar. Haftalık cadence + düşük PR limiti review yükünü sınırlar.
+
+version: 2
+updates:
+  # Rust bağımlılıkları — tek workspace manifestosu repo kökünde.
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # .github/ altındaki workflow'larda referans verilen action'lar.
+  - package-ecosystem: github-actions
+    directory: "/.github"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

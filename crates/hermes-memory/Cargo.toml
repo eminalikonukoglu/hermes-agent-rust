@@ -3,6 +3,7 @@ name = "hermes-memory"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Beş katmanlı memory engine (L1-L5): hibrit retrieval, decay, provenance ve onaylı güncelleme."
 
 [dependencies]

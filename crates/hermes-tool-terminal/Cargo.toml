@@ -3,6 +3,7 @@ name = "hermes-tool-terminal"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Terminal tool'u: shell-process backend'leri (native, docker, ssh), arka plan işler ve çıktı akışı."
 
 [dependencies]

@@ -3,6 +3,7 @@ name = "hermes-planner"
 version.workspace = true
 edition = "2024"
 license.workspace = true
+repository.workspace = true
 description = "Görev planlama ve ayrıştırma (task decomposition) motoru."
 
 [dependencies]

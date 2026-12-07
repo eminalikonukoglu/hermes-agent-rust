@@ -3,6 +3,7 @@
 **/*.rs.bk
 
 # Reference clone (upstream hermes-agent, not part of this repo)
+# Referans: orijinal Hermes kaynak kodu (salt-okunur, repoya dahil değil)
 /base-hermes/
 
 # IDE
@@ -13,11 +14,12 @@
 .DS_Store
 Thumbs.db
 
-# Referans: orijinal Hermes kaynak kodu (salt-okunur, repoya dahil değil)
-/base-hermes/
-
 # Paralel geliştirme worktree'leri
 /.worktrees/
 
 # Hermes çalışma zamanı yerel durumu (checkpoint/config çıktıları)
 /.hermes/
+crates/hermes-runtime/.hermes/
+crates/hermes-runtime/yol.db
+*.db-shm
+*.db-wal
