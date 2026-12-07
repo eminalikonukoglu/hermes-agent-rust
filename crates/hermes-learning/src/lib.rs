@@ -13,6 +13,9 @@
 //! - [`review`] — REVIEW FORK sözleşmesi ([`ReviewFork`]: izole girdi, tek
 //!   fork kuralı, veto/passes kaydı; [`ReviewAgent`] + deterministik
 //!   [`HeuristicReviewer`]).
+//! - [`curator`] — ömür döngüsü bakımı ([`Curator`]: active→stale→archived
+//!   geçiş matrisi, konsolidasyon planı, deprecated işaretleme; §7.1 yetki
+//!   matrisi guard'ları).
 //! - [`validation`] — VALIDATION dry-run ([`ValidationStage`]; Pass/Fail raporu).
 //! - [`approval`] — USER/POLICY APPROVAL ([`ApprovalGate`]; varsayılan
 //!   `RequireApproval`: onaysız taslak registry'ye girmez) + SKILL REGISTRY
@@ -28,6 +31,7 @@
 #![warn(missing_docs)]
 
 pub mod approval;
+pub mod curator;
 pub mod draft;
 pub mod error;
 pub mod evaluator;
@@ -39,6 +43,11 @@ pub mod validation;
 pub use approval::{
     ApprovalAction, ApprovalEvent, ApprovalGate, ApprovalPolicy, GateSubmission, InstalledSkill,
     PendingDraft, SkillRegistryWrite,
+};
+pub use curator::{
+    ConsolidationPair, Curator, CuratorAction, CuratorConfig, CuratorDecision, CuratorEvent,
+    CuratorRunReport, CuratorSink, CuratorStateStore, LifecycleState, MemoryCuratorState,
+    RegistryCuratorSink, SkillOrigin, SkillSnapshot,
 };
 pub use draft::{SkillDraft, SkillDraftGenerator, SkillTestCase, TestCaseKind};
 pub use error::LearnError;
