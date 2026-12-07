@@ -22,6 +22,12 @@ chrono-tz = { version = "=0.10.4", default-features = false, features = ["case-i
 
 [dev-dependencies]
 serde_json = { workspace = true }
+# Saat testleri `hermes-testing::clock` FakeClock ile deterministik yürür
+# (görev şartı). Path bağımlılığı: hermes-testing workspace.dependencies
+# tablosunda kayıtlı değil (kök Cargo.toml dokunulmaz); crate-local path
+# referansı Cargo workspace'i içinde kalır. Dev-bağımlılık zinciri
+# hermes-agent'ı da çeker; yalnız test grafiğinde durur.
+hermes-testing = { path = "../hermes-testing" }
 
 [lints]
 workspace = true

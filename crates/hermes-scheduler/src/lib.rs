@@ -14,6 +14,8 @@
 //! - [`claim`]: kaynak kiraları + kanonik sıralı all-or-nothing toplu talep
 //! - [`cancel`]: iptal kapsamları + token ağacı (parent → child cascade)
 //! - [`cron`]: cron ifade ayrıştırıcı + sonraki-çalışma hesabı (Phase 3)
+//! - [`jobs`]: cron iş deposu (at-most-once tick, catch-up) + tetik→TaskDAG
+//!   köprüsü + event-driven tetik kaydı (Phase 3)
 //!
 //! Üst katman (`hermes-multiagent`) bu tipleri swarm/admission hattında kullanır.
 
@@ -25,6 +27,7 @@ pub mod claim;
 pub mod clock;
 pub mod cron;
 pub mod dag;
+pub mod jobs;
 pub mod priority;
 pub mod queue;
 /// Zehirlenmiş kilit kurtarma: bu crate'in muteksleri poison-edici invariant
