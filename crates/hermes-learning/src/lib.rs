@@ -10,6 +10,9 @@
 //!   ([`OutcomeEvaluator`] trait'i; kural tabanlı varsayılan).
 //! - [`draft`] — SKILL DRAFT ([`SkillDraftGenerator`]; frontmatter alanları
 //!   `hermes-skills` manifest şemasıyla birebir).
+//! - [`review`] — REVIEW FORK sözleşmesi ([`ReviewFork`]: izole girdi, tek
+//!   fork kuralı, veto/passes kaydı; [`ReviewAgent`] + deterministik
+//!   [`HeuristicReviewer`]).
 //! - [`validation`] — VALIDATION dry-run ([`ValidationStage`]; Pass/Fail raporu).
 //! - [`approval`] — USER/POLICY APPROVAL ([`ApprovalGate`]; varsayılan
 //!   `RequireApproval`: onaysız taslak registry'ye girmez) + SKILL REGISTRY
@@ -17,8 +20,9 @@
 //! - [`improve`] — mevcut skill için patch önerisi ve geri alınabilir sürüm
 //!   geçişi ([`ImprovementLoop`]; registry versiyonlaması üzerinden).
 //!
-//! LLM'e dayalı aşamalar (review fork, sınıflandırma) bu crate'te değildir;
-//! docs/08 §5 tablosundaki "deterministik" sahiplik burada koda çevrilir.
+//! LLM'e dayalı aşamalar (review fork koşumu, sınıflandırma) bu crate'te
+//! değildir; docs/08 §5 tablosundaki "deterministik" sahiplik burada koda
+//! çevrilir.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -29,6 +33,7 @@ pub mod error;
 pub mod evaluator;
 pub mod improve;
 pub mod outcome;
+pub mod review;
 pub mod validation;
 
 pub use approval::{
@@ -40,4 +45,8 @@ pub use error::LearnError;
 pub use evaluator::{Evaluation, OutcomeEvaluator, ReusableVerdict, RuleBasedEvaluator, Signal};
 pub use improve::{ImprovementLoop, PatchProposal};
 pub use outcome::{OutcomeRecord, UserFeedback};
+pub use review::{
+    ForkRecord, ForkStatus, HeuristicReviewer, ReviewAgent, ReviewDecision, ReviewError,
+    ReviewFork, ReviewInput, ReviewRecord, ReviewVerdict,
+};
 pub use validation::{CheckResult, ValidationReport, ValidationStage, Verdict};
