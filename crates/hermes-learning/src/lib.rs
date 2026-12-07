@@ -22,10 +22,12 @@
 //!   yazma çağrısı ([`SkillRegistryWrite`] → `hermes-skills::ContentStore`).
 //! - [`improve`] — mevcut skill için patch önerisi ve geri alınabilir sürüm
 //!   geçişi ([`ImprovementLoop`]; registry versiyonlaması üzerinden).
+//! - [`lifecycle`] — onay/promosyon/rollback API'si ([`SkillLifecycle`];
+//!   review + validation + onay kapısını tek kapıda birleştirir, JSONL
+//!   denetim izi üretir; CLI bağlantısı entegratördedir).
 //!
-//! LLM'e dayalı aşamalar (review fork koşumu, sınıflandırma) bu crate'te
-//! değildir; docs/08 §5 tablosundaki "deterministik" sahiplik burada koda
-//! çevrilir.
+//! LLM'e dayalı aşamalar (review fork, sınıflandırma) bu crate'te değildir;
+//! docs/08 §5 tablosundaki "deterministik" sahiplik burada koda çevrilir.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -36,6 +38,7 @@ pub mod draft;
 pub mod error;
 pub mod evaluator;
 pub mod improve;
+pub mod lifecycle;
 pub mod outcome;
 pub mod review;
 pub mod validation;
@@ -53,6 +56,10 @@ pub use draft::{SkillDraft, SkillDraftGenerator, SkillTestCase, TestCaseKind};
 pub use error::LearnError;
 pub use evaluator::{Evaluation, OutcomeEvaluator, ReusableVerdict, RuleBasedEvaluator, Signal};
 pub use improve::{ImprovementLoop, PatchProposal};
+pub use lifecycle::{
+    ApprovalMode, LifecycleAction, LifecycleBuilder, LifecycleEvent, LifecyclePolicy,
+    LifecycleRegistry, PromotionOutcome, SkillLifecycle,
+};
 pub use outcome::{OutcomeRecord, UserFeedback};
 pub use review::{
     ForkRecord, ForkStatus, HeuristicReviewer, ReviewAgent, ReviewDecision, ReviewError,
