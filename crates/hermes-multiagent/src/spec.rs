@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use hermes_scheduler::claim::ResourceKey;
+
 /// Adım kimliği: tek plan içinde benzersiz (DAG düğüm id'siyle aynı uzayda).
 pub type StepId = String;
 
@@ -41,6 +43,12 @@ pub struct SubagentSpec {
     pub max_turns: u32,
     /// Provider rota ipucu; karar provider router'ın aittir, ipucu bağlayıcı değildir.
     pub provider_hint: Option<String>,
+    /// Adımın yazacağı/düzenleyeceği kaynaklar (dosya, DB kaydı, mantıksal
+    /// kaynak). Orkestratör kira defteri bağlıyken bu kaynaklara adım
+    /// başlamadan **exclusive kira** alır; reddedilen adım retry/backoff
+    /// döngüsünde bekler (docs/09 §8.3, PLAN §9 conflict resolution).
+    #[serde(default)]
+    pub resources: Vec<ResourceKey>,
 }
 
 impl SubagentSpec {
@@ -56,6 +64,7 @@ impl SubagentSpec {
             token_budget: DEFAULT_TOKEN_BUDGET,
             max_turns: DEFAULT_MAX_TURNS,
             provider_hint: None,
+            resources: Vec::new(),
         }
     }
 
@@ -94,6 +103,13 @@ impl SubagentSpec {
     #[must_use]
     pub fn with_provider_hint(mut self, hint: impl Into<String>) -> Self {
         self.provider_hint = Some(hint.into());
+        self
+    }
+
+    /// Adımın kiralaması gereken kaynakları ayarlar.
+    #[must_use]
+    pub fn with_resources(mut self, resources: impl IntoIterator<Item = ResourceKey>) -> Self {
+        self.resources = resources.into_iter().collect();
         self
     }
 }
@@ -197,6 +213,40 @@ mod tests {
         assert_eq!(spec.token_budget, 1_000);
         assert_eq!(spec.max_turns, 3);
         assert_eq!(spec.provider_hint.as_deref(), Some("openai"));
+    }
+
+    /// Kaynak beyanı builder'la kurulur ve serde turunu kayıpsız geçer
+    /// (kira entegrasyonu için spec alanı).
+    #[test]
+    fn spec_resources_roundtrip() {
+        let spec = SubagentSpec::new("a", "coding", "görev").with_resources([
+            ResourceKey::Path("src/lib.rs".to_owned()),
+            ResourceKey::Record {
+                table: "tasks".to_owned(),
+                id: "42".to_owned(),
+            },
+        ]);
+        assert_eq!(
+            spec.resources,
+            vec![
+                ResourceKey::Path("src/lib.rs".to_owned()),
+                ResourceKey::Record {
+                    table: "tasks".to_owned(),
+                    id: "42".to_owned(),
+                },
+            ]
+        );
+        let json = match serde_json::to_string(&spec) {
+            Ok(json) => json,
+            Err(err) => panic!("serileştirme başarısız: {err}"),
+        };
+        let back = match serde_json::from_str::<SubagentSpec>(&json) {
+            Ok(back) => back,
+            Err(err) => panic!("geri yükleme başarısız: {err}"),
+        };
+        assert_eq!(back, spec);
+        // defaults'ta kaynak beyanı yoktur (eski planlar uyumludur).
+        assert!(SubagentSpec::new("b", "r", "t").resources.is_empty());
     }
 
     /// Serde turu spec'i kayıpsız taşır (persistence sözleşmesi).

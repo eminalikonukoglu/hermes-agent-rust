@@ -20,9 +20,14 @@
 //!   delegation (`JoinSet` + `Semaphore`), retry/skip recovery, kontrol kumandası.
 //! - [`aggregate`]: [`aggregate::ResultAggregator`] — birleştirme + çelişki
 //!   tespiti (`ConflictNote`, çözüm kullanıcıya ertelenir).
+//! - [`conflict`]: [`conflict::VersionLedger`]/[`conflict::WriteGuard`] —
+//!   eşzamanlı yazma çatışmalarında optimistic locking (docs/09 §8.2, PLAN §9).
+//! - [`recovery`]: [`recovery::LeaseGuardian`] — heartbeat gözcüsü; 3 eksik
+//!   heartbeat (≈45 s) sonunda kira düşer ve kaynak `ready` kuyruğuna döner
+//!   (docs/09 §11, ADR 0007 §4).
 //!
-//! Kapsam dışı (sonraki aşamalar): swarm store/claim registry entegrasyonu,
-//! checkpoint/reassign v1, LLM-backed decomposition ve replan.
+//! Kapsam dışı (sonraki aşamalar): swarm store entegrasyonu, checkpoint/
+//! reassign v1, LLM-backed decomposition ve replan.
 //!
 //! Bağımlılık yönü: `hermes-scheduler` (TaskDAG/admission ilkelleri) ve
 //! `hermes-agent` (turn loop) kullanılır; hiçbir provider/tool crate'ine
@@ -34,8 +39,10 @@ pub mod adapter;
 pub mod aggregate;
 pub mod budget;
 pub mod bus;
+pub mod conflict;
 pub mod mock;
 pub mod orchestrator;
+pub mod recovery;
 pub mod runner;
 pub mod spec;
 
@@ -43,10 +50,15 @@ pub use adapter::HermesAgentRunner;
 pub use aggregate::{Aggregation, ConflictNote, MergeStrategy, ResultAggregator};
 pub use budget::{BudgetExhausted, BudgetHandle};
 pub use bus::{InterAgentBus, StepChannel, TaggedEvent};
+pub use conflict::{ConflictDetected, VersionLedger, WriteGuard};
 pub use mock::{Behavior, CallRecord, MockAgentRunner};
 pub use orchestrator::{
     ControlRemote, MAX_ORCHESTRATION_DEPTH, OrchestrationPolicy, OrchestrationReport, Orchestrator,
     OrchestratorError, RunControl, StepReport, StepStatus, SwarmStatus, control_pair,
+};
+pub use recovery::{
+    DEFAULT_HEARTBEAT_INTERVAL, DEFAULT_TOLERATED_MISSES, DroppedOwner, LeaseGuardian,
+    ReclaimReport, WatchdogPolicy,
 };
 pub use runner::{
     AgentRunner, CancelCommand, CancelReason, EarlyStop, ProgressEvent, StepContext, StepError,

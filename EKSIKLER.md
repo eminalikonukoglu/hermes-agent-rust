@@ -61,10 +61,10 @@
 
 **Sahip crate'ler:** `hermes-multiagent`, `hermes-api`, `hermes-acp`
 
-- [ ] `docs/09-multi-agent.md` §8/§11 + `docs/adr/0007` oku
-- [ ] `ClaimRegistry::renew` + heartbeat watchdog (3 eksik heartbeat ≈ 45 s → lease düşer, node `ready` kuyruğuna döner) testleriyle
-- [ ] Conflict resolution: aynı dosya/kayda eşzamanlı yazma → **optimistic locking** (PLAN §9 kuralı)
-- [ ] Per-agent token bütçesi enforcement + concurrency limit + max depth testleri
+- [x] `docs/09-multi-agent.md` §8/§11 + `docs/adr/0007` oku
+- [x] `ClaimRegistry::renew` + heartbeat watchdog (3 eksik heartbeat ≈ 45 s → lease düşer, node `ready` kuyruğuna döner) testleriyle
+- [x] Conflict resolution: aynı dosya/kayda eşzamanlı yazma → **optimistic locking** (PLAN §9 kuralı)
+- [x] Per-agent token bütçesi enforcement + concurrency limit + max depth testleri
 - [ ] `hermes-api`: `/v1/responses` (SSE streaming) endpoint + `tool_choice`/`usage` muhasebesi
 - [ ] `hermes-api`: API key → scope RBAC modeli (PLAN §14) + key başına rate limit
 - [ ] `hermes-acp`: `agent.rs`'i gerçek `hermes-agent` loop'una bağlama (session aç → prompt → stream → stop), bridge testleriyle
