@@ -13,6 +13,10 @@ thiserror = { workspace = true }
 # crate-local (workspace kökünde sabitlenmemiş): hermes-skills sürüm kayıtları
 # (`VersionRecord`) ve taslak frontmatter'ı semver `Version` taşır.
 semver = "1"
+# Denetim izi (lifecycle `LifecycleEvent`) JSONL ledger dökümü için;
+# workspace kökünde sabitlenmişlerdir.
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 # Windows/GNU zinciri pini: bkz. crates/hermes-skills/Cargo.toml notları.
