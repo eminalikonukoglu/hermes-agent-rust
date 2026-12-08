@@ -97,7 +97,7 @@ cargo test
 - [x] İlk benchmark raporu *(BENCHMARKS.md gerçek ölçümlerle dolduruldu — `hermes bench`, 2026-12-08)*
 - [x] Phase 2 — Memory engine, browser CDP, MCP client+server, provider routing/fallback *(merge'li)*
 - [x] Phase 3 — Gateway platform adaptörleri (Telegram/Discord/Slack/Matrix/WhatsApp + webhook/REST/WS), WASM host (wasmtime), learning loop tamamı, cron scheduler, multi-agent kira gözcüsü + optimistic locking, `/v1/responses` + RBAC, ACP cancel, voice STT/TTS *(5 iş akışlı kampanya, merge'li)*
-- [ ] Phase 4 — Production optimizasyonu: profiling, release benchmark yenilemesi, security audit, stress/fault injection, OTLP
+- [x] Phase 4 — Production optimizasyonu: release benchmark yenilemesi (1 saat longrun 6700 turn/0 hata, sızıntı yok), senaryo 6/7/10, base-hermes karşılaştırma protokolü, security audit (audit hash zinciri + secret redaction + kotalar), 10K kural stresi, storage fault injection + crash recovery, OTLP taşıyıcıları (protobuf pivotu), WASM async köprü + gerçek wasm32 plugin hattı, tools CAS + Discord Resume/Interactions + email adapter + idempotency *(5 iş akışlı kampanya, merge'li — `EKSIKLER-FAZ4.md`)*
 
 ## Lisans
 

@@ -30,7 +30,7 @@ fn model() -> String {
 
 #[tokio::test]
 async fn live_glm_turn_completes_with_nonempty_response() {
-    let Some(api_key) = std::env::var("HERMES_GLM_API_KEY")
+    let Some(_api_key) = std::env::var("HERMES_GLM_API_KEY")
         .ok()
         .map(|key| key.trim().to_owned())
         .filter(|key| !key.is_empty())
@@ -60,19 +60,16 @@ async fn live_glm_turn_completes_with_nonempty_response() {
         "turn tamamlanmadı: events={:?}",
         report.events
     );
-    assert!(
-        !report.final_response.trim().is_empty(),
-        "final yanıt boş"
-    );
+    assert!(!report.final_response.trim().is_empty(), "final yanıt boş");
 
-    if let Ok(expected) = std::env::var("HERMES_GLM_EXPECT_SUBSTRING") {
-        if !expected.trim().is_empty() {
-            let haystack = report.final_response.to_lowercase();
-            let needle = expected.trim().to_lowercase();
-            assert!(
-                haystack.contains(&needle),
-                "yanıt beklenen alt dizeyi içermiyor: {needle:?} / {haystack:?}"
-            );
-        }
+    if let Ok(expected) = std::env::var("HERMES_GLM_EXPECT_SUBSTRING")
+        && !expected.trim().is_empty()
+    {
+        let haystack = report.final_response.to_lowercase();
+        let needle = expected.trim().to_lowercase();
+        assert!(
+            haystack.contains(&needle),
+            "yanıt beklenen alt dizeyi içermiyor: {needle:?} / {haystack:?}"
+        );
     }
 }

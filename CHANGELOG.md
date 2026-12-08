@@ -5,6 +5,42 @@ projede SemVer kullanılır. Tüm kayıtlar PLAN.md fazlarına referanslıdır.
 
 ## [Unreleased]
 
+### Added — Phase 4 kampanyası (2026-12-08, 5 paralel iş akışı)
+
+- **Benchmark yenilemesi + karşılaştırma hattı** (`hermes-runtime`): release-profil
+  koşumları (klasik beşli + criterion; `queue_messages` ~1.5M mesaj/sn,
+  `echo_call` 1.98 µs), **senaryo 6** — 1 saat kesintisiz longrun (6700 turn /
+  0 hata / sızıntı sinyali yok), **senaryo 7** — provider timeout + fallback
+  zinciri (10/10 kurtarma; half-stream sözleşmesi), **senaryo 10** — iptal +
+  recovery profili (iptal p50 0.085 ms); `hermes-bench-compare/v1` JSON
+  protokolü + `hermes bench --compare` + `scripts/bench-compare.ps1`;
+  profiling reçetesi (`docs/16`). `BENCHMARKS.md` release verileriyle doldu.
+- **Security audit + stress** (`hermes-security`, `hermes-storage`): tamper-
+  evident **SHA-256 audit hash zinciri** (`SealedAuditLog`, fail-closed append),
+  **secret redaction** kara-listesi (3 sızıntı boşluğu kapatıldı), resource
+  kotaları (`QuotaKind::Tokens`), **10K kural policy stresi** (RSS stabil),
+  storage **fault injection** (disk-dolu, zehirlenmiş kilit, trigger-abort) +
+  **crash recovery** (abort semantiği, integrity_check) + 1000-session p50/p95/p99
+  profili (116 test).
+- **OTLP telemetri** (`hermes-observability`, feature `otlp`): iz + metrik
+  taşıyıcıları **doğrudan protobuf** pivotu (`opentelemetry-proto` + prost +
+  tek HTTP POST — `SpanExporter` codegen-ölümü aşildi), metric → Sum/Summary
+  (p50/p95/p99), FNV-1a head-sampling, batch exporter (DropNew/Block, flush/
+  shutdown), OTel-parite env sözleşmesi (84 test).
+- **WASM derinleştirme** (`hermes-plugins`): **async host köprüsü**
+  (`block_in_place` + oneshot, deadlock-güvenli), gerçek **Rust→wasm32 örnek
+  plugin hattı** (no_std, 7.8 KB artifact + build betiği), 11 hücreli compat
+  matrisi, `WasmLimits` birim yanlışı düzeltmesi, `Installer` kurulum
+  sözleşmesi, **fuel muhasebe kanalı** (`PluginMetricEvent` Fuel/Call) (138 test).
+- **Çapraz entegrasyon** (`hermes-tools`, `hermes-gateway`): paylaşılan dosya
+  yazmalarında **CAS** (`ClaimRegistry` kirası + `VersionLedger` + deadline'lı
+  otomatik yenileme, `ConflictDetected` → model-dostu hata), Discord **Resume**
+  (enjekte-edilebilir `WsConnector`, saturating backoff, ACK gözcüsü) +
+  **Interactions Ed25519** doğrulama (RFC 8032 golden'ları), **email adapter**
+  (SMTP giden + IMAP poll, `email` feature, loopback sahte sunucular),
+  **idempotency** (gelen dedupe ledger + giden makbuz önbelleği), REST reliable
+  kararı doc-only gerekçesi (249 test).
+
 ### Added — Phase 3 kampanyası (2026-12-07/08, 5 paralel iş akışı)
 
 - **Gateway platform adaptörleri** (`hermes-gateway`): `PlatformAdapter` trait +

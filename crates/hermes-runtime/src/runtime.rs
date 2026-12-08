@@ -26,8 +26,8 @@ use tokio_util::sync::CancellationToken;
 use crate::checkpoint::build_checkpoint_store;
 use crate::config::{RuntimeConfig, ToolSet};
 use crate::context::SystemPromptContext;
-use crate::gateway::StampingGateway;
 use crate::gateway::RuntimeModelGateway;
+use crate::gateway::StampingGateway;
 use crate::tool_runtime::RuntimeToolRuntime;
 
 /// Tek turn'in özeti: event akışı, plan, DAG dalgaları, final yanıt ve usage.
@@ -312,7 +312,11 @@ fn stamp_gateway(
         .definitions()
         .into_iter()
         .map(|definition| {
-            ToolSpec::new(definition.name, definition.description, definition.parameters)
+            ToolSpec::new(
+                definition.name,
+                definition.description,
+                definition.parameters,
+            )
         })
         .collect();
     StampingGateway::new(Arc::new(gateway), Some(config.model.clone()), specs)

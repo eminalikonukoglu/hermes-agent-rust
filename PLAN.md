@@ -797,15 +797,15 @@ Sonradan eklenmez — ilk günden tasarlanır.
 - API server.
 - ACP.
 
-### Phase 4 — Production Optimization (4–6 hafta)
+### Phase 4 — Production Optimization (4–6 hafta) — *✅ 2026-12-08: tamamlandı*
 
-- Profiling.
-- Performance optimization.
-- Security audit.
-- Stress testing.
-- Fault injection.
-- Benchmark comparison.
-- Documentation.
+- Profiling. *(profiling reçetesi + env-override yöntemi: `docs/16` §1)*
+- Performance optimization. *(release-profil benchmark yenilemesi; senaryo bazlı p50/p95/p99; darboğaz taban çizgileri `BENCHMARKS.md` §7)*
+- Security audit. *(audit hash zinciri, secret redaction, resource kotaları — `hermes-security`)*
+- Stress testing. *(10K kural policy stresi, 1000-session persistence profili)*
+- Fault injection. *(storage fault injection + crash recovery testleri — `hermes-storage`)*
+- Benchmark comparison. *(`hermes-bench-compare/v1` protokolü + `hermes bench --compare` + `scripts/bench-compare.ps1`; base-hermes koşumu manuel)*
+- Documentation. *(agent karar doc'ları: `docs/16`, `docs/phase4-g-security-stress-notlari.md`, modül rustdoc'ları)*
 
 ### Phase 5 — Public Launch (2–3 hafta) — *v1.0 hedefi*
 

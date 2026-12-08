@@ -84,12 +84,14 @@
 - [x] **Email adapter** (PLAN §11 "sonraki aşama" listesi): SMTP giden + IMAP poll giden-gelen iskeleti; fake SMTP sunucu ile offline test; feature `email` *(platform/email.rs: SmtpSender (EHLO/MAIL/RCPT/DATA/QUIT, dot-stuffing, Subject ilk satırdan + enjeksiyon temizliği, '@' client-side doğrulaması) + ImapPoller (UID SEARCH UNSEEN → UID FETCH literal → UID STORE \Seen döngüsü) + EmailAdapter (ReliableOutboundSender sarmalı + default_bucket "email" kovası); payload/email.rs MIME-lite parser (katlanmış başlık, From adres indirme); feature `email` default sette DEĞİL; loopback sahte SMTP/IMAP testleri; TLS/STARTTLS sonraki kampanya notu)*
 - [x] REST gideni `ReliableOutboundSender` sarma kararını gözden geçir (A'nın kutu-notu; gerekçeyle uygula veya doc'la) *(karar: DOC-ONLY, sarım uygulanmadı — rest.rs modül-doc 4 gerekçeye genişletildi: gönderim bellek-içi kutu yazmasıdır (retry'ın çözduğu arıza sınıfı yok), hız sınırı poll-tüketicisini açlıktan öldürür (kutu zaten MAX_REPLIES_PER_CHAT ile bounded), DeliveryTracker semantiği kısa-ömürlü HTTP isteğiyle uyuşmaz ("ya şu an ya hiç"), J6 idempotency birleşimi gereksiz; push-to-callback eklenirse yeniden değerlendirme kapısı açık)*
 - [x] Platform başına **ileti tekrar-koruma** (idempotency): aynı mesajın çift tesliminde dedupe anahtarı *(dedupe.rs: inbound_key sözleşmesi — platform id varsa `{channel}:{chat_id}:{id}`, yoksa FNV-1a 64 içerik parmak izi; MessageDeduper sınırlı ledger (kapasite+TTL, split-borrow güvenli); ChannelHub::with_dedupe opt-in builder — kontrol ERİŞİM POLİTİKASINDAN SONRA (yetkisiz trafiğin ledger eviction-DoS'u engellendi — taslak "politikadan önce"nin gerekçeli düzeltmesi); sessiz Ok(None); giden OutgoingMessage.idempotency_key + ReliableOutboundSender makbuz önbelleği (FIFO cap 4096): send_inner ön kapısı + flush_due retry'ı önbellekten kapama; 11 yeni test)*
-- [ ] Tüm yeni davranışlar için offline testler + golden'lar
+- [x] Tüm yeni davranışlar için offline testler + golden'lar *(fiilen tamamlandı: J 249 test — RFC 8032 §7.1 golden'ları, loopback sahte SMTP/IMAP sunucuları, dedupe/CAS matrisleri; entegratör işaretledi)*
 
 ---
 
-## Entegrasyon (entegratör yapar)
+## Entegrasyon (entegratör yapar) — TAMAMLANDI (2026-12-08)
 
-- Merge sırası: bitirme sırasına göre; her merge sonrası ilgili crate'lerin testleri main'de doğrulanır.
-- Kapanışta: tam workspace test + clippy -D warnings + fmt + `cargo check --features wasm/otlp` spot-check'leri + Cargo.lock birleştirme + PLAN/ROADMAP/README/CHANGELOG güncellemesi + push.
-- CI'ya nightly bench eklenmesi: agent önerisi entegratör notu olarak toplanır, `.github/` değişikliği entegratörün.
+- Merge sırası: **G** (`e1289ed`) → **H** (`103b8dc`) → **I** (`577f87b`) → **J** (`8bd1b50`) → **F** (`3d74dae`) — bitirme sırasına göre.
+- Bölüm doğrulamaları (main'de): hermes-security+storage ✔ 116 · hermes-observability ✔ 38 (default) · hermes-plugins ✔ 48 (default) · hermes-gateway+tools ✔ 249 · hermes-runtime ✔ 102.
+- Kapanışta: tam workspace test + clippy -D warnings + fmt + feature spot-check'leri (otlp/wasm/email) + Cargo.lock birleştirme + PLAN/ROADMAP/README/CHANGELOG güncellemesi + push.
+- Kampanya dersi (kalıcı kurallara eklendi): (1) uzun cargo komutları `*> dosya.log; $LASTEXITCODE` ile DOSYAYA yönlendirilir — interaktif pipe'lı komut, oturum turu kapandığında okuyucu ölür ve stdout buffer'ı sonsuza dek dolar (3 tam donmanın kök nedeni); (2) ağır derlemelerde tek-derleyici penceresi; (3) özel CARGO_HOME + sabır disiplini (15 dk bekleme, kill yok) aynen geçerli.
+- CI önerileri (agentlardan): nightly bench (policy-stress + scenario-4 profilleri), release-LTO wasm link kanıtı 3 ortamda, `CARGO_INCREMENTAL=0` feature'lı derlemelerde.

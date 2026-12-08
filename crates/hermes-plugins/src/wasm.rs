@@ -131,6 +131,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Bir WASM sayfasının bayt boyutu (64 KiB — spesifikasyon sabiti).
+#[cfg(feature = "wasm")]
 const WASM_PAGE_BYTES: u64 = 65_536;
 
 /// WASM plugin yürütme limitleri. Üç mekanizma bağımsızdır ve hepsi

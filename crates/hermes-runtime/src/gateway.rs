@@ -121,10 +121,10 @@ impl StampingGateway {
 
     /// İsteği damgalar: boş alanları config/registry değerleriyle doldurur.
     fn stamp(&self, mut request: CompletionRequest) -> CompletionRequest {
-        if request.model.is_empty() {
-            if let Some(model) = self.model.clone() {
-                request.model = model;
-            }
+        if request.model.is_empty()
+            && let Some(model) = self.model.clone()
+        {
+            request.model = model;
         }
         if request.tools.is_empty() && !self.tool_specs.is_empty() {
             request.tools = (*self.tool_specs).clone();
@@ -152,7 +152,6 @@ impl std::fmt::Debug for StampingGateway {
             .finish()
     }
 }
-
 
 #[async_trait]
 impl ModelGateway for RuntimeModelGateway {
