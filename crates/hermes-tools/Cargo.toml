@@ -17,6 +17,15 @@ tokio = { workspace = true, features = ["fs", "io-util"] }
 tracing = { workspace = true }
 # `regex` workspace tablosunda yok; sürüm burada sabitlenir (root Cargo.toml'a dokunulmaz).
 regex = "1"
+# Paylaşılan yazma CAS'ı (Phase 4/J; ADR 0007 §4 + docs/09 §8): kira
+# `ClaimRegistry`, sürüm CAS'ı `hermes-multiagent::conflict::VersionLedger`
+# üzerinden yürür — her ikisi de path-dep (workspace tablosu değişikliği
+# entegratörde). Döngü yok: hermes-multiagent → hermes-agent hattı
+# hermes-tools'a bağlanmaz (bağımlılık yönü aşağı).
+hermes-scheduler = { path = "../hermes-scheduler" }
+hermes-multiagent = { path = "../hermes-multiagent" }
+# LeaseKeeper'ın iptal sinyali (CancellationToken) — ADR 0002 iptal sözleşmesi.
+tokio-util = { workspace = true }
 
 [dev-dependencies]
 # Testlerde CancellationToken için.

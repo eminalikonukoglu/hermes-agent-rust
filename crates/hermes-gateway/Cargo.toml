@@ -13,10 +13,16 @@ default = ["telegram", "discord", "slack", "matrix", "whatsapp"]
 # Platform adapter'ları feature-gated; payload parser'lar ve göndericiler
 # çekirdekte kalır (normalizasyon sözleşmesi feature'sız test edilebilir).
 telegram = []
-discord = []
+# Discord: interactions Ed25519 doğrulaması (RFC 8032) için dalek gerekli;
+# crate-local pin (workspace tablosuna dokunulmaz).
+discord = ["dep:ed25519-dalek"]
 slack = []
 matrix = []
 whatsapp = []
+# E-posta: SMTP giden + IMAP poll iskeleti (PLAN §11 "sonraki aşama").
+# Varsayılan sete DAHİL DEĞİL — wire istemcileri tokio TCP üstüne elle
+# yazılır, TLS/STARTTLS sonraki kampanya.
+email = []
 
 [dependencies]
 hermes-core = { workspace = true }
@@ -41,6 +47,10 @@ serde_json = { workspace = true }
 # RFC 2104 adımları sha2 üzerinden elle uygulanır (crate-local bağımlılık
 # yüzeyini küçük tutmak için; RFC 4231 vektörleriyle doğrulanmıştır).
 sha2 = "0.10"
+# Discord interactions Ed25519 doğrulaması (RFC 8032; yalnız doğrulama —
+# imzalama anahtarı üretime girmez). `discord` feature'ına bağlı; crate-local
+# pin (workspace tablosuna dokunulmaz).
+ed25519-dalek = { version = "2", optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["net", "io-util"] }
 # Inbound pompa iptali (CancellationToken) — ADR 0002 iptal sözleşmesi.

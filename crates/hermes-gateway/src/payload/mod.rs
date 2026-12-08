@@ -9,6 +9,7 @@
 //! olarak taşınır; doğrudan CDN adresi varsa gerçek URL korunur.
 
 pub mod discord;
+pub mod email;
 pub mod generic;
 pub mod matrix;
 pub mod slack;

@@ -27,10 +27,13 @@
 #![warn(missing_docs)]
 
 pub mod adapter;
+pub mod dedupe;
 pub mod delivery;
 pub mod error;
 pub mod identity;
 pub mod inbound;
+#[cfg(feature = "discord")]
+pub mod interactions;
 pub mod message;
 pub mod payload;
 pub mod platform;
@@ -48,6 +51,7 @@ pub use adapter::{
     ChannelAdapter, DeliveryOutcome, InboundSource, OutboundCommand, PushInboundSource,
     SimpleChannelAdapter, outbound_pump, poll_pump,
 };
+pub use dedupe::{MessageDeduper, fnv1a64, inbound_key};
 pub use delivery::{
     DeliveryId, DeliveryRecord, DeliveryStatus, DeliveryTracker, RetryOutcome, RetryPolicy,
     backoff_ms,
@@ -60,9 +64,13 @@ pub use inbound::{
     FnWebhookReceiver, GenericWebhook, HandlerFn, TelegramWebhook, WebhookDispatcher,
     WebhookReceiver, WebhookRequest, WebhookResponse, handler_fn,
 };
+#[cfg(feature = "discord")]
+pub use interactions::{DEFAULT_MAX_SKEW, DiscordInteractions, InteractionError};
 pub use message::{Attachment, GatewayMessage, IncomingMessage, OutgoingMessage};
 #[cfg(feature = "discord")]
 pub use platform::discord::{DiscordAdapter, DiscordBotSender, DiscordConfig, DiscordGateway};
+#[cfg(feature = "email")]
+pub use platform::email::{EmailAdapter, EmailConfig, ImapConfig, ImapPoller};
 #[cfg(feature = "matrix")]
 pub use platform::matrix::{
     MatrixAdapter, MatrixConfig, MatrixSender, MatrixSync, encode_path_segment,

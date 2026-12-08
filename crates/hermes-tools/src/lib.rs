@@ -1,5 +1,6 @@
 //! Tool motorunun soyutlama katmanı: kayıt defteri, şema-lite doğrulama,
-//! onay politikası, sıralı executor, redaction ve audit altyapısı.
+//! onay politikası, sıralı executor, redaction ve audit altyapısı; Phase 4/J
+//! ile paylaşılan kaynak yazımları için kira + CAS katmanı ([`cas`]).
 //!
 //! Tasarım dayanağı: `docs/05-tool-engine.md` (Gün 6 kapsamı — sequential
 //! dispatch). DAG tabanlı scheduler Phase 2 kapsamındadır; bu crate yalnızca
@@ -8,6 +9,7 @@
 use std::time::Duration;
 
 pub mod audit;
+pub mod cas;
 pub mod executor;
 pub mod policy;
 pub mod redaction;
@@ -15,6 +17,11 @@ pub mod registry;
 pub mod validate;
 
 pub use audit::{AuditEvent, AuditSink, JsonlAuditSink, MemoryAuditSink};
+pub use cas::{
+    CasExecOutcome, CasOptions, DEFAULT_HEARTBEAT, DEFAULT_LEASE_TTL, LeaseKeeper, LeaseReport,
+    RenewReport, SharedLease, SharedWriteError, SharedWriteGate, conflict_tool_message,
+    execute_call_claimed, path_resource_keys,
+};
 pub use executor::{
     ApprovalRequest, ApprovalSink, ApprovalVerdict, AutoApprove, DenyAll, ExecOutcome,
     LimitedOutput, execute_call, limit_output,

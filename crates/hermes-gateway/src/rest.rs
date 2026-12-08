@@ -13,9 +13,32 @@
 //! yanıtlar için çağıran kendi korelasyonunu (`chat_id`) taşır.
 //!
 //! Not: REST gideni [`crate::reliable::ReliableOutboundSender`] ile
-//! **sarılmaz** — "gönderim" platform çağrısı değil bellek-içi kutu yazmasıdır;
-//! hız sınırı/retry sözleşmesi platform transportlarına özeldir (bilinçli
-//! karar; hız sınırı burada poll-tüketicisini açlıktan öldürürdü).
+//! **sarılmaz** — bilinçli karar (Phase 4/J5 gözden geçirmesi; karar
+//! değişmedi, gerekçe genişletildi):
+//!
+//! 1. **Gönderim = bellek-içi kutu yazması.** `ReliableOutboundSender`'ın
+//!    çözdüğü arızalar (ağ hatası, 429, sunucu 5xx) REST gideninde yoktur:
+//!    kutu yazması ya başarır ya da yazma hatasıyla anında yüzeylenir.
+//!    Retry politikasının anlamı biter — tekrar denemek aynı kilitli
+//!    mutex'i yeniden denemektir.
+//! 2. **Hız sınırı poll-tüketicisini açlıktan öldürür.** Kova REST'in
+//!    kendisini sınırlamaz; aynı kanal adını paylaşan poll-döngülerini ve
+//!    yüksek frekanslı istemcileri kilitlerdi. Yanıt kutusu
+//!    `MAX_REPLIES_PER_CHAT` ile kendi bounded büyümesini zaten uygular
+//!    (ADR 0002).
+//! 3. **DeliveryTracker semantiği oturum-tabanlı değildir.** REST çağrısı
+//!    kısa-ömürlü HTTP isteğidir; "sonra tekrar dene" hedefi (pending
+//!    kayıt + `flush_due`) HTTP yanıtını bekleyen istemci için anlamsızdır
+//!    — isteğe yanıt ya şu an ya hiç.
+//! 4. **İdempotency (Phase 4/J6) ile birleşim gereksiz.** Makbuz
+//!    önbelleği aynı mantıksal gönderimin çift platform-yazmasını
+//!    önler; REST'te çift kutu-yazması korelasyonun istemci sorumluluğu
+//!    (`chat_id`) altındadır ve kutu zaten kanal başına sınırlıdır.
+//!
+//! Eğer ileride REST gidenine webhook-vari "push-to-callback" davranışı
+//! eklenirse (satır-arası karar: o zaman uç gerçekten ağ çağrısı olur), bu
+//! sarım yeniden değerlendirilmelidir — kapı `RestChannel`'ın giden
+//! göndericisi değiştiğinde açık kalır.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
