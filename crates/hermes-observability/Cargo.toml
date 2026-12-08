@@ -9,9 +9,77 @@ description = "Tracing, metrik ve OpenTelemetry entegrasyonu."
 [dependencies]
 tracing = { workspace = true }
 serde_json = { workspace = true }
-# crate-local (workspace kökünde sabitlenmedi): yalnız fmt + env-filter
-# yeterlidir; OTLP/OSRP taşıyıcıları Phase 4'te opsiyonel feature'la gelir.
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+# Hata tipleri (workspace tablosunda zaten var; yeni bağımlılık değil).
+thiserror = { workspace = true }
+# Crate-local (workspace kökünde sabitlenmedi): yalnız fmt + env-filter +
+# registry (Layer/LookupSpan) yeterlidir; OTLP taşıyıcıları opsiyonel
+# feature'la gelir.
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+    "fmt",
+    "env-filter",
+    "registry",
+] }
+
+# ---------------------------------------------------------------------------
+# OTLP taşıyıcıları — feature "otlp" (default KAPALI; ağır bağımlılık ağacı).
+# Sürüm uyum kararı notu ve gerekçeler: src/otlp.rs modül belgesindeki
+# "Sürüm uyum karar notu" bölümü. Hepsi crate-local `=` pin'dir (kök
+# Cargo.toml DOKUNULMAZ).
+# ---------------------------------------------------------------------------
+opentelemetry = { version = "=0.33.1", default-features = false, features = [
+    "trace",
+], optional = true }
+opentelemetry_sdk = { version = "=0.33.1", default-features = false, features = [
+    "trace",
+], optional = true }
+# HTTP + protobuf gövde + reqwest SENKRON istemci: SDK'nın kendi varsayılan
+# batch processor'ı da bu kombinasyonu önerir; gRPC/tonic (tokio reaktörü
+# gerektirir) bilinçli olarak seçilmedi.
+opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = [
+    "http-proto",
+    "reqwest-blocking-client",
+    "trace",
+], optional = true }
+# Metrik tarafı: SDK metrics veri modelinin alanları pub(crate) olduğundan
+# dışarıdan ResourceMetrics inşa edilemiyor; OTLP protobuf tipleriyle
+# doğrudan çalışıyoruz (aynı karar notu). "gen-tonic-messages" yalnız prost
+# mesaj tiplerini üretir; tonic transport çekmez.
+opentelemetry-proto = { version = "=0.33.1", default-features = false, features = [
+    "gen-tonic-messages",
+    "metrics",
+], optional = true }
+# proto mesajlarının encode_to_vec'i için doğrudan bağımlılık; 0.14 ailesi
+# opentelemetry-proto 0.33.1 ile aynı prost ağacını paylaşır.
+prost = { version = "0.14", default-features = false, features = [
+    "derive",
+    "std",
+], optional = true }
+# Metrik POST'u için senkron HTTP istemci (trace tarafı opentelemetry-otlp'nin
+# kendi reqwest-blocking-client'ını kullanır; 0.13 ailesi otlp 0.33.1 ile
+# uyumlu). TLS kasıtlı olarak kapalı: varsayılan senaryo yerel collector
+# (http://) hedefler; https gerektiğinde bu pin'e rustls feature'ı eklenir.
+reqwest = { version = "0.13", default-features = false, features = [
+    "blocking",
+], optional = true }
+# SDK exporter arayüzleri async'tir (impl Future); senkron batch işçi
+# thread'i futures_executor::block_on ile bekler. opentelemetry-otlp'nin
+# kendi testleri de "no-tokio" yolunda aynı kalıbı kullanır.
+futures-executor = { version = "0.3", default-features = false, optional = true }
+
+[features]
+default = []
+# OTLP taşırıcıları: feature açıkken gerçek OTLP/HTTP-protobuf göndericiler,
+# kapalıyken yalnız çekirdek taşıma modeli (mock/blackhole/batch) derlenir —
+# Phase 3 stub sözleşmesi korunur.
+otlp = [
+    "dep:opentelemetry",
+    "dep:opentelemetry_sdk",
+    "dep:opentelemetry-otlp",
+    "dep:opentelemetry-proto",
+    "dep:prost",
+    "dep:reqwest",
+    "dep:futures-executor",
+]
 
 [lints]
 workspace = true

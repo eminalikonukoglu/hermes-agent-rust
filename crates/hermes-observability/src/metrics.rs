@@ -248,6 +248,34 @@ impl Registry {
         static GLOBAL: OnceLock<Registry> = OnceLock::new();
         GLOBAL.get_or_init(Registry::new)
     }
+
+    /// Dışa aktarıcılar (OTLP vb.) için metrik kayıtlarını deterministik
+    /// sırayla döner: önce sayaçlar, sonra histogramlar; her ikisi de
+    /// alfabetik (registry `BTreeMap` düzeni).
+    ///
+    /// Anlamsal not: `count`/`sum` tüm ömrü, percentile'lar ring
+    /// penceresini yansıtır — [`crate::otlp`] eşleme kararında açıkça
+    /// belgelendiği üzere Summary'e kümülatif alanlarla taşınır.
+    #[must_use]
+    pub fn export_records(&self) -> Vec<crate::otlp::MetricRecord> {
+        let mut records = Vec::new();
+        let counters = self.counters.lock().unwrap_or_else(|p| p.into_inner());
+        for (name, counter) in counters.iter() {
+            records.push(crate::otlp::MetricRecord::Counter {
+                name: name.clone(),
+                value: counter.get(),
+            });
+        }
+        drop(counters);
+        let histograms = self.histograms.lock().unwrap_or_else(|p| p.into_inner());
+        for (name, histogram) in histograms.iter() {
+            records.push(crate::otlp::MetricRecord::Histogram {
+                name: name.clone(),
+                percentiles: histogram.percentiles(),
+            });
+        }
+        records
+    }
 }
 
 /// Global registry'den isimli sayaç ([`Registry::counter`] kısayolu).
@@ -393,5 +421,40 @@ mod tests {
         hist.record(4.0);
         let snap = crate::snapshot();
         assert_eq!(snap["histograms"]["global.test_ms"]["p50_ms"], json!(4.0));
+    }
+
+    #[test]
+    fn export_records_deterministik_sirayla_donur() {
+        let registry = Registry::new();
+        registry.counter("zeta.toplam").record(7);
+        registry.counter("alfa.toplam").record(3);
+        let hist = registry.histogram("m.latency_ms");
+        hist.record(10.0);
+        hist.record(30.0);
+        hist.record(20.0);
+
+        let records = registry.export_records();
+        // Önce sayaçlar (alfabetik), sonra histogramlar.
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0].name(), "alfa.toplam");
+        assert_eq!(records[1].name(), "zeta.toplam");
+        assert_eq!(records[2].name(), "m.latency_ms");
+        match &records[1] {
+            crate::otlp::MetricRecord::Counter { value, .. } => assert_eq!(*value, 7),
+            other => panic!("Counter bekleniyordu: {other:?}"),
+        }
+        match &records[2] {
+            crate::otlp::MetricRecord::Histogram { percentiles, .. } => {
+                assert_eq!(percentiles.count, 3);
+                assert_eq!(percentiles.p50, Some(20.0));
+                assert_eq!(percentiles.p95, Some(30.0));
+                assert_eq!(percentiles.p99, Some(30.0));
+            }
+            other => panic!("Histogram bekleniyordu: {other:?}"),
+        }
+        // JSON snapshot davranışı korunur (geriye uyum).
+        let snap = registry.snapshot();
+        assert_eq!(snap["counters"]["alfa.toplam"], json!(3));
+        assert_eq!(snap["histograms"]["m.latency_ms"]["count"], json!(3));
     }
 }

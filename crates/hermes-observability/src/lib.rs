@@ -1,14 +1,19 @@
-//! HERMES RUST gözlemlenebilirlik: isimli metrikler, tracing kurulumu ve
-//! JSON anlık görüntü.
+//! HERMES RUST gözlemlenebilirlik: isimli metrikler, tracing kurulumu,
+//! JSON anlık görüntü ve OTLP telemetri taşıyıcıları.
 //!
 //! Modül haritası (PLAN.md §14 "Güvenlik + observability ilk sürümün
 //! parçasıdır", §13 "p50/p95/p99 raporla"):
 //!
 //! - [`metrics`] — dep'siz isimli sayaç/histogram fasadı, `OnceLock` global
-//!   registry ve `serde_json` snapshot (dashboard/tarayıcı hedefi).
+//!   registry, `serde_json` snapshot (dashboard/tarayıcı hedefi) ve dışa
+//!   aktarıcılar için [`metrics::Registry::export_records`].
+//! - [`otlp`] — telemetri taşıyıcıları: çekirdek taşıma modeli (kayıt
+//!   tipleri, env yapılandırması, örnekleme, batch kuyruğu, tracing
+//!   katmanı, mock sink'ler) her zaman derlenir; gerçek OTLP
+//!   gerçeklemesi `otlp` feature'ı arkasındadır (bkz. modül belgesindeki
+//!   sürüm uyum karar notu).
 //! - [`init_tracing`] — `tracing-subscriber` kurulumu (fmt + env-filter;
-//!   crate-local bağımlılık). Crate adı [`otlp`] ise Phase 4'te OpenTelemetry
-//!   OTLP dışa aktarımını ekler; bugün yalnız sözleşme belgesidir.
+//!   crate-local bağımlılık).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
