@@ -3,8 +3,9 @@
 > **Kaynak:** [PLAN.md](PLAN.md) §13 (performans optimizasyon laboratuvarı).
 > **İlke:** "Python'dan X kat hızlı" tarzı benchmark'sız iddia **yoktur**.
 > Yalnızca bu protokolle üretilmiş, tekrar üretilebilir sonuçlar yayınlanır
-> (PLAN §21.5). Bu dosya sonuç **taşımaz**; sonuçlar Phase 4'te ölçülüp
-> aşağıdaki TBD tablolarına doldurulur.
+> (PLAN §21.5). İlk ölçüm kümesi Phase 3 "E" iş akışında üretildi (§5); ham
+> veri `crates/hermes-runtime/benches/data/` altında sürümlenir (repo kökü
+> `benchmarks/` dizini Phase 4'te açılacaktır; veri o zaman taşınır).
 
 ## 1. Ölçüm ilkeleri
 
@@ -13,14 +14,20 @@
 2. **Yüzdelikler zorunlu:** her latency metni p50/p95/p99 raporlar; yalnız
    ortalama yayınlanmaz. Referans yöntem: nearest-rank sıralama.
 3. **Ham veri repo'da:** koşu parametreleri (donanım, sürüm, tarih, seed) ve
-   ham ölçüm dosyaları `benchmarks/` altında sürümlenir (dizin Phase 4'te
-   açılacaktır).
+   ham ölçüm dosyaları sürümlenir. Phase 3'te konum:
+   `crates/hermes-runtime/benches/data/` (`phase3-e-bench-report.json` — ham
+   örnekler dâhil — ve `phase3-e-bench-report.md`).
 4. **Tekrar üretilebilirlik:** bir senaryo, rastgelelik serbest bırakılmadıkça
    aynı ortamda aynı dağılımı üretmelidir; rastgelelik varsa seed kaydedilir.
+   Phase 3 senaryoları deterministiktir (rastgelelik yok, seed gerekmez).
 5. **Soğuma/karınca yumurtası kuralları:** her koşu öncesi sabit warm-up,
    koşular arasında sabit dinlenme; sürecin kendi telemetrisi
    (`hermes-observability`) süreci en az aykırı değer etkileyecek biçimde
    hafif tutulur.
+6. **Tablo disiplini:** tablodaki hiçbir hücre, sürümlenmiş koşu çıktısıyla
+   eşleşmeden yayınlanmaz; raporu üreten kod
+   (`hermes_runtime::bench::BenchReport`) tabloyu ham örneklerden üretir
+   (elle yazılan sayı yayınlanmaz).
 
 ## 2. Ölçülecek metrikler (PLAN §13 tablosunun birebir karşılığı)
 
@@ -52,11 +59,6 @@
 9. Browser ve terminal karma yük testi.
 10. Cancellation ve recovery testi.
 
-Her senaryo için tanım dosyası (girdi kümesi, koşu komutu, ölçüm penceresi,
-çıkış şeması) Phase 4'te `benchmarks/` dizinine yazılır ve CI'dan koşulabilir
-olur; otomasyon hedefi PLAN §16'daki "Automated benchmarks" GitHub Actions
-maddesidir.
-
 ## 4. Araç seti
 
 - **Criterion** — mikro benchmark (dispatch/parse/marshalling).
@@ -67,26 +69,66 @@ maddesidir.
 - **In-process metrikler:** `hermes-observability::metrics` — isimli sayaçlar ve
   ring-buffer histogram fasadı; `snapshot()` JSON çıktısı dashboard kaynakları
   ve senaryo betikleri için p50/p95/p99 üretir.
+- **`hermes bench` CLI** — Phase 3'te eklendi: protokolü (ham örnek toplama →
+  nearest-rank yüzdelikler → JSON + markdown rapor) tek komutta çalıştırır
+  (`--json <yol>`, `--markdown <yol>`, `--brief` CI ölçeği).
 
-## 5. Sonuç tablosu iskeleti (TBD)
+## 5. Sonuçlar — Phase 3 "E" ilk küme (PLAN §13 senaryo 1–5)
 
-Karşılaştırmalar HERMES RUST ↔ referans Hermes Python kurulumu arasında,
-§1 koşulları altında yapılır. Değerler ölçülmeden **doldurulmaz**:
+**Koşu ortamı:** Windows / x86_64 · 28 mantıksal çekirdek · Rust 1.100.1
+(`stable-x86_64-pc-windows-gnu`) · **profil: debug** (ölçüm masrafı
+ minimumda; Phase 4 release koşusu ile yenilenecek) · koşu zamanı
+2026-12-08T00:19:20Z · tek makine, offline (mock provider/tool, bellek-içi
+SQLite, gerçek ağ yok).
+
+**Komut:** `hermes bench` (`cargo run -p hermes-runtime --bin hermes -- bench`)
+— standard parametreler: 100 tool call, 10 agent × 100 çağrı, 10 × 1.000
+mesaj, 200 recall sorgusu (200 tohum), 50 DAG döngüsü (110 düğüm/döngü).
+
+| Senaryo | Operasyon | Örnek | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| tool_dispatch (§13-1) | tek tool çağrısı, tam executor hattı (ms/op) | 100 | 0.010 | 0.010 | 0.058 |
+| queue_tool_calls (§13-2) | paylaşımlı tool kuyruğu, 10 paralel agent (ms/op) | 1000 | 0.018 | 0.029 | 0.083 |
+| queue_messages (§13-5) | 1.000 küçük JSON mesaj pompası (ms/batch) | 10 | 2.711 | 3.876 | 3.876 |
+| memory_recall (§13-8 tohumu) | hibrit retrieval, bellek-içi SQLite (ms/op) | 200 | 1.014 | 2.381 | 3.188 |
+| dag_orchestration (§13-3 tohumu) | 110 düğümlük DAG döngüsü (ms/cycle) | 50 | 0.513 | 0.745 | 0.903 |
+
+**Toplu akış throughput'u (aynı koşudan):**
+
+| Senaryo | Throughput |
+| --- | --- |
+| queue_tool_calls | ~305.000 tool call/s |
+| queue_messages | ~347.000 mesaj/s |
+
+**Criterion mikro-bench (aynı makine/oturum; sample_size 10, warm-up 300 ms,
+measurement 1 s; median değerler):**
+
+| Bench | time (medyan) |
+| --- | --- |
+| tool_dispatch/echo_call | 11.85 µs/call |
+| queue_tool_calls/agent_batch_100 | 1.002 ms/100 çağrı |
+| queue_messages/pump_1000 | 3.466 ms/1000 mesaj |
+| memory_recall/hybrid_retrieve | 1.802 ms/query |
+| dag_orchestration/wave_cycle_100_plus_chain_10 | 661.6 µs/cycle |
+
+Criterion, CLI protokolünden bağımsız bir dağılım örnekleme yapar; iki tablo
+aynı operasyonları ölçtüğü için aynı mertebeyi gösterir (fark: örnekleme
+penceresi ve tekilleştirme). Yayın protokolü CLI tablosudur; criterion
+regresyon takibi içindir.
+
+**Kapsam notu:** Senaryo 4 (1.000 session persistence) ve 6–10 (long-running,
+fallback, karma yük, cancellation) Phase 4'te `benchmarks/` diziniyle gelir.
+Karşılaştırma tablosu (HERMES RUST ↔ Python Hermes) Python tarafı ölçümü
+gelene kadar **doldurulmaz** — aşağıdaki iskelet bilinçli olarak boştur:
 
 | Metrik | Yön | HERMES RUST | Referans | Fark |
 | --- | --- | --- | --- | --- |
-| Idle RAM | düşük iyi | TBD | TBD | TBD |
-| Tool dispatch (p50) | düşük iyi | TBD | TBD | TBD |
-| Tool dispatch (p95) | düşük iyi | TBD | TBD | TBD |
-| Tool dispatch (p99) | düşük iyi | TBD | TBD | TBD |
-| Throughput (tasks/sec) | yüksek iyi | TBD | TBD | TBD |
-| Cold start (ms) | düşük iyi | TBD | TBD | TBD |
-| Error rate (%) | düşük iyi | TBD | TBD | TBD |
-| 1h stabilite (latency drift) | düşük iyi | TBD | TBD | TBD |
-
-Kural: tablodaki hiçbir hücre, `benchmarks/` altındaki koşu çıktısıyla
-eşleşmeden yayınlanmaz; rapor üreten betik, tabloyu ham veriden üretmek
-zorundadır (elle yazılan sayı yayınlanmaz).
+| Idle RAM | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
+| Tool dispatch (p50) | düşük iyi | §5 tablosu | ölçülmedi | ölçülmedi |
+| Throughput (tasks/sec) | yüksek iyi | §5 tablosu | ölçülmedi | ölçülmedi |
+| Cold start (ms) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
+| Error rate (%) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
+| 1h stabilite (latency drift) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
 
 ## 6. Optimizasyon sırası (ölçüm sonrası, PLAN §13)
 

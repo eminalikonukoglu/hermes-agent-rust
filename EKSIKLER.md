@@ -74,15 +74,15 @@
 
 **Sahip crate'ler:** `hermes-voice`, `hermes-runtime` (bench + CLI), `benches` (crate içi)
 
-- [ ] `docs/10-adapters.md` voice bölümünü oku; mevcut `stt.rs`/`tts.rs`/`pipeline.rs` sözleşmelerini incele
-- [ ] STT backend trait'i netleştir; **Whisper-uyumlu HTTP backend** (feature `stt-http`, crate-local pin) + mock varsayılan kalır
-- [ ] TTS: gerçek backend trait'i + PCM/WAV çıktı doğrulama (`wav.rs`); mock default
-- [ ] Streaming pipeline: chunked audio giriş/çıkış, kesinti/iptal davranışı
-- [ ] **Criterion bench'leri** `hermes-runtime/benches/` altında (kök Cargo.toml dokunmadan, crate-local `[dev-dependencies]`): tool dispatch, queue throughput, memory recall, DAG orchestration — PLAN §13 senaryo 1–5 ilk küme
-- [ ] Ölçüm protokolü: p50/p95/p99 + çalışma ortamı notu (aynı makine/toolchain); ortalama tek başına yayınlanmaz
-- [ ] `BENCHMARKS.md`'yi gerçek ölçümlerle doldur (TBD'ler kalksın; iddia yok, sayı var)
-- [ ] `hermes` CLI: `bench` alt komutu (JSON + markdown rapor üretir)
-- [ ] PLAN §22 Gün 7 kapanışı: "İlk benchmark raporu" maddesini kapat; "İlk agent task" için kanıt referansı (CLI e2e testi) ekle
+- [x] `docs/10-adapters.md` voice bölümünü oku; mevcut `stt.rs`/`tts.rs`/`pipeline.rs` sözleşmelerini incele *(dosyada voice bölümü yoktu; §3 ortak adaptör kalıbı + docs/01 §3.15 sözleşmeleri esas alındı)*
+- [x] STT backend trait'i netleştir; **Whisper-uyumlu HTTP backend** (feature `stt-http`, crate-local pin) + mock varsayılan kalır *(http_stt.rs: OpenAI `/v1/audio/transcriptions` multipart; 9 wiremock testi; akış = feed biriktir, finish'te tek POST — Phase 4 SSE hook'u belgeli)*
+- [x] TTS: gerçek backend trait'i + PCM/WAV çıktı doğrulama (`wav.rs`); mock default *(http_tts.rs: `/v1/audio/speech` JSON→wav|pcm; validate.rs: validate_frame/validate_wav_bytes/roundtrip + ValidatedTts dekoratörü; 17 test)*
+- [x] Streaming pipeline: chunked audio giriş/çıkış, kesinti/iptal davranışı *(pipeline.rs `run_streaming` (Arc<Self>): mpsc giriş, parçalı TTS çıkışı, CancellationToken biased seçim, tüketici erken çıkışı nazik kesinti; 8 akış testi)*
+- [x] **Criterion bench'leri** `hermes-runtime/benches/` altında (kök Cargo.toml dokunmadan, crate-local `[dev-dependencies]`): tool dispatch, queue throughput, memory recall, DAG orchestration — PLAN §13 senaryo 1–5 ilk küme *(4 [[bench]] hedefi + src/bench.rs ortak ops; criterion 0.5 dev-dep)*
+- [x] Ölçüm protokolü: p50/p95/p99 + çalışma ortamı notu (aynı makine/toolchain); ortalama tek başına yayınlanmaz *(nearest-rank, hermes-observability histogram fasadıyla aynı yöntem; BenchMeta ortam/profil/tarih taşır)*
+- [x] `BENCHMARKS.md`'yi gerçek ölçümlerle doldur (TBD'ler kalksın; iddia yok, sayı var) *(§5: gerçek p50/p95/p99 + throughput; ham veri `crates/hermes-runtime/benches/data/phase3-e-bench-report.json`; Python referansı "ölçülmedi")*
+- [x] `hermes` CLI: `bench` alt komutu (JSON + markdown rapor üretir) *(--json/--markdown dosya yolları + --brief CI ölçeği; 3 e2e test: tests/cli.rs)*
+- [x] PLAN §22 Gün 7 kapanışı: "İlk benchmark raporu" maddesini kapat; "İlk agent task" için kanıt referansı (CLI e2e testi) ekle *(kanıt: `hermes bench` alt komutu + tests/cli.rs e2e koşuları + benches/data/ raporu; PLAN.md güncellemesi entegratöre not — bu iş akışında PLAN.md dokunulamaz)*
 
 ---
 
