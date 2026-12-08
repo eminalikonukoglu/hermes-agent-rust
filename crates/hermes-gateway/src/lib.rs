@@ -31,6 +31,8 @@ pub mod delivery;
 pub mod error;
 pub mod identity;
 pub mod inbound;
+#[cfg(feature = "discord")]
+pub mod interactions;
 pub mod message;
 pub mod payload;
 pub mod platform;
@@ -60,6 +62,8 @@ pub use inbound::{
     FnWebhookReceiver, GenericWebhook, HandlerFn, TelegramWebhook, WebhookDispatcher,
     WebhookReceiver, WebhookRequest, WebhookResponse, handler_fn,
 };
+#[cfg(feature = "discord")]
+pub use interactions::{DEFAULT_MAX_SKEW, DiscordInteractions, InteractionError};
 pub use message::{Attachment, GatewayMessage, IncomingMessage, OutgoingMessage};
 #[cfg(feature = "discord")]
 pub use platform::discord::{DiscordAdapter, DiscordBotSender, DiscordConfig, DiscordGateway};
