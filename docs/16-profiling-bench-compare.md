@@ -306,3 +306,56 @@ biçiminde kullanılır.
 > testlerinde doğrulanır (wiremock dev-bağımlılık; gerçek ağ YOK). Ölçüm
 > senaryosu arızaları süreç-içi deterministik enjeksiyonla üretir (zaman
 > hassasiyeti + tekrar üretilebilirlik).
+
+## 5. Release koşum penceresi protokolü (koşum sırası + yük/meta disiplini)
+
+Dağıtık üretimde aynı makinede birden çok agent derleme çalıştırabilmektedir;
+ölçüm güvenilirliği için koşumlar pencere disiplinine tabidir.
+
+**Koşum sırası (Phase 4 "F" kapanış penceresi):**
+
+1. Klasik beşli (CLI, release binary; `--compare-json` ile protokol tarafı),
+2. Senaryo 7 (`--fault`),
+3. Senaryo 10 (`--cancel`),
+4. Criterion dörtlüsü (`cargo bench -p hermes-runtime`; bench profili
+   opt-level 3),
+5. Senaryo 6 pilotu (`--longrun --seconds 300..600`) → tam koşum
+   (`--seconds 3600 --interval-ms 500`) **EN SON**, makinenin en sessiz
+   penceresinde (longrun, ölçüm penceresinin en uzun ve en kirli koşumudur;
+   oturum kapanması riskine karşı artifact yazımı dışındaki tüm işler
+   biterken yapılır).
+
+**Komut disiplini (kök neden: pipe blokajı):** uzun cargo komutları
+asla `2>&1 | Select-String/Out-String` boru hattına bağlanmaz — oturum turu
+kapanınca okuyucu ölür, buffer dolar, cargo sonsuza dek bloke olur (Phase 4
+boyunca gözlenen "~60 dk'da -1" deseninin kök nedeni). Zorunlu biçim:
+
+```powershell
+cargo build --release -p hermes-runtime --bin hermes *> rel-build.log
+$LASTEXITCODE   # sonra log dosyasından okunur
+```
+
+**Yük gözlemi:** her koşumun başında (ve longrun sırasında sığlarda)
+`Get-Process cargo,rustc` süreç sayısı örneklenir; koşum notuna
+"yük: N süreç" olarak yazılır. N > 0 ise koşum "yük: yüksek" etiketi taşır
+ve BENCHMARKS.md tablosunun yanında dürüstçe belirtilir.
+
+**Koşum binary'si profili:** `[profile.release]` şeması
+(`opt-level=3`, `lto="thin"`, `strip="debuginfo"`) korunur; yalnız
+`codegen-units=1 → 16` env override (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS`)
+makine düzeyi yürütme duvarı (~60 dk) nedeniyle uygulanır. Criterion
+koşularında aynı gerekçeyle `CARGO_PROFILE_BENCH_CODEGEN_UNITS=16`
+kullanılır. Tek-CGU release yenilemesi + `[profile.profiling]` özel profili
+entegratör kararına not edilmiştir (§1.1).
+
+**Meta alanları (sürümlenebilir JSON):** her koşum çıktısı `meta` bloğu
+taşır: `generated_at_epoch_ms`, `generated_at_utc` (ISO-8601 UTC),
+`os`, `arch`, `profile` (`debug_assertions`'dan — release ikilide `release`),
+`parallelism` (mantıksal çekirdek), `protocol` (ölçüm yöntemi etiketi).
+Süreç sayısı şemaya eklenMEZ (şema sürümünü kilitlemez); BENCHMARKS.md
+koşum notlarında düz metin olarak taşınır.
+
+**Çıktı konvansiyonu:** `crates/hermes-runtime/benches/data/phase4-f-*.json`
+(+ `.md` özetleri; klasik beşli/fault/cancel/longrun için ayrıca
+`*.compare.json` protokol tarafı). Criterion özetleri koşum stdout'undan
+okunup BENCHMARKS.md'e medyan değerleriyle işlenir.
