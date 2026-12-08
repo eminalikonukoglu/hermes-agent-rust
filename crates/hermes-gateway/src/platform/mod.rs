@@ -379,12 +379,16 @@ pub fn default_bucket(channel: &str) -> TokenBucket {
         "slack" => TokenBucket::new(1, 60.0),
         "matrix" => TokenBucket::new(5, 300.0),
         "whatsapp" => TokenBucket::new(20, 240.0),
+        // E-posta: insan-tempolu kanal; konservatif kova (10 patlama/60 dk).
+        "email" => TokenBucket::new(10, 60.0),
         _ => TokenBucket::new(50, 600.0),
     }
 }
 
 #[cfg(feature = "discord")]
 pub mod discord;
+#[cfg(feature = "email")]
+pub mod email;
 #[cfg(feature = "matrix")]
 pub mod matrix;
 #[cfg(feature = "slack")]

@@ -19,6 +19,10 @@ discord = ["dep:ed25519-dalek"]
 slack = []
 matrix = []
 whatsapp = []
+# E-posta: SMTP giden + IMAP poll iskeleti (PLAN §11 "sonraki aşama").
+# Varsayılan sete DAHİL DEĞİL — wire istemcileri tokio TCP üstüne elle
+# yazılır, TLS/STARTTLS sonraki kampanya.
+email = []
 
 [dependencies]
 hermes-core = { workspace = true }

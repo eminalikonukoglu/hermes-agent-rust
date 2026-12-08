@@ -67,6 +67,8 @@ pub use interactions::{DEFAULT_MAX_SKEW, DiscordInteractions, InteractionError};
 pub use message::{Attachment, GatewayMessage, IncomingMessage, OutgoingMessage};
 #[cfg(feature = "discord")]
 pub use platform::discord::{DiscordAdapter, DiscordBotSender, DiscordConfig, DiscordGateway};
+#[cfg(feature = "email")]
+pub use platform::email::{EmailAdapter, EmailConfig, ImapConfig, ImapPoller};
 #[cfg(feature = "matrix")]
 pub use platform::matrix::{
     MatrixAdapter, MatrixConfig, MatrixSender, MatrixSync, encode_path_segment,
