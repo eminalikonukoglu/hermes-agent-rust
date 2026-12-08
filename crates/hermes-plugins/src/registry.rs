@@ -7,6 +7,47 @@
 //! - [`scan_registry_dir`] / [`install_manifest`] — dosya tabanlı registry
 //!   dizini (`<ad>.toml` dosyaları) ile keşif ve kurulum; CLI'nin
 //!   `plugin list` / `plugin install` komutları bu çıktıları tüketir.
+//!
+//! ## `hermes plugin install` — crate-side sözleşme (faz 4 I)
+//!
+//! CLI'nin `hermes plugin install <kaynak>` komutunun VERİ AKIŞI bu
+//! crate'te [`Installer`] olarak tanımlanır; CLI ince kabuktur. Akış:
+//!
+//! 1. **Kaynak çözümleme** ([`InstallSource`]):
+//!    - [`InstallSource::Toml`] — ham manifest metni (dosya/stdin).
+//!    - [`InstallSource::Remote`] — registry URL; manifest JSON
+//!      [`RemoteTransport`] üzerinden çekilir (gerçek CLI'de
+//!      [`crate::remote::ReqwestTransport`]; testlerde sahte transport
+//!      — ağ yok).
+//! 2. **Doğrulama** — şema + alan doğrulaması ([`PluginManifest::validate`]):
+//!    - `name`: 1-64 karakter, `[A-Za-z0-9_-]` ([`crate::manifest::valid_name`]);
+//!    - `version`: semver `X.Y.Z[-ön][+yapı]`, önde anlamsız sıfır yok;
+//!    - `api_version`: yalnız `"1"` ana sürümü (`"1"`, `"1.9"` kabul);
+//!    - `tools.enabled`: geçerli adlar + tekil (yinelenen ret);
+//!    - `permissions`: yalnız `network`/`filesystem`, bool (serde
+//!      `deny_unknown_fields` bilinmeyen alanı şimdiden ret eder);
+//!    - sonuç: GEÇERSİZ manifest diske YAZILMAZ (fail-closed).
+//! 3. **Yer tutma denetimi** — `<registry>/<ad>.toml` mevcutsa ve
+//!    `overwrite=false` → [`RegistryError::AlreadyInstalled`].
+//!    Ad → dosya adı eşlemesi güvenlidir: `valid_name`'in
+//!    `[A-Za-z0-9_-]{1,64}` kısıtı yol geçişini (traversal) imkânsız kılar.
+//! 4. **Yazım** — kaynak TOML birebir yazılır; uzak JSON manifesti
+//!    [`PluginManifest::to_toml_string`] ile kanonik TOML'a çevrilir.
+//! 5. **Doğrulama taraması** — yazım sonrası [`scan_registry_dir`];
+//!    dosya taramada görünmüyorsa [`RegistryError::Verification`].
+//! 6. **Uyarılar** — yüksek yetki beyanı (network/filesystem)
+//!    [`InstallOutcome::warnings`]'a OPERASYONEL not olarak düşer:
+//!    kurulum zamanı politika kararı DEĞİLDİR; çalışma zamanı kapıları
+//!    (manifest beyanı + [`crate::plugin::gated_tool_call`]) yine geçerlidir.
+//!
+//! **Kapsam notu:** wasm/http artifact indirme bilinçli olarak kapsam
+//! dışıdır — manifest şemasında artifact referansı yoktur; şemaya
+//! eklendiğinde `Installer`'a `artifact_fetch` adımı eklenir (CLI
+//! entegratörü indirme yerini belirler).
+//!
+//! **Uzlaşma notu:** [`install_manifest`] ilkel (primitive) kalır —
+//! [`Installer`] onu adım 3-4 için kullanır; CLI'nin tek girdi noktası
+//! [`Installer::install`] olmalıdır.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -17,6 +58,7 @@ use tokio::fs;
 use crate::manifest::PluginManifest;
 use crate::manifest_error::ManifestError;
 use crate::plugin::Plugin;
+use crate::remote::RemoteTransport;
 
 /// Kayıt defteri hataları.
 #[derive(Debug, thiserror::Error)]
@@ -33,6 +75,12 @@ pub enum RegistryError {
     /// Manifest ayrıştırma/doğrulama hatası.
     #[error("manifest hatası: {0}")]
     Manifest(#[from] ManifestError),
+    /// Kurulum sonrası doğrulama taraması bekleneni bulamadı.
+    #[error("kurulum doğrulanamadı: {0}")]
+    Verification(String),
+    /// Uzak manifest taşıma hatası (`InstallSource::Remote`).
+    #[error("uzak kurulum hatası: {0}")]
+    Remote(#[from] crate::remote::RemoteError),
     /// G/Ç hatası.
     #[error("G/Ç hatası: {0}")]
     Io(#[from] std::io::Error),
@@ -209,6 +257,109 @@ pub async fn install_manifest(
     Ok(target)
 }
 
+/// `hermes plugin install` veri akışının kaynakları (crate-side sözleşme,
+/// bkz. modül doc'u).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallSource {
+    /// Ham manifest TOML metni (dosya/stdin/pano).
+    Toml(String),
+    /// Registry URL — manifest JSON [`RemoteTransport`] ile çekilir.
+    Remote(String),
+}
+
+/// Kurulum sonucu: doğrulanmış manifest + yazılan dosya + uyarılar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallOutcome {
+    /// Doğrulanmış manifest (yazılanın ayrıştırılmış hâli).
+    pub manifest: PluginManifest,
+    /// Registry dizinine yazılan `<ad>.toml`.
+    pub manifest_path: PathBuf,
+    /// Operasyonel uyarılar (yüksek yetki beyanı vb. — ret değildir).
+    pub warnings: Vec<String>,
+}
+
+/// `hermes plugin install` akışı: kaynak → doğrulama → yer tutma →
+/// yazım → taramayla doğrulama → [`InstallOutcome`].
+///
+/// Transport jeneriktir: gerçek CLI [`crate::remote::ReqwestTransport`],
+/// testler sahte transport kullanır (ağ yok). CLI ince kabuktur;
+/// kararlar bu akıştadır (bkz. modül doc'u).
+pub struct Installer<T: RemoteTransport> {
+    transport: T,
+    registry_dir: PathBuf,
+}
+
+impl<T: RemoteTransport> Installer<T> {
+    /// Transport + registry diziniyle kurar.
+    #[must_use]
+    pub fn new(transport: T, registry_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            transport,
+            registry_dir: registry_dir.into(),
+        }
+    }
+
+    /// Tek kurulum akışı (modül doc'undaki 6 adım).
+    ///
+    /// # Errors
+    /// [`RegistryError::Manifest`] (geçersiz manifest — YAZMA OLMAZ),
+    /// [`RegistryError::Remote`] (uzak çekilemedi),
+    /// [`RegistryError::AlreadyInstalled`], [`RegistryError::Verification`],
+    /// G/Ç arızaları.
+    pub async fn install(
+        &self,
+        source: InstallSource,
+        overwrite: bool,
+    ) -> Result<InstallOutcome, RegistryError> {
+        // 1-2) Kaynak çözümleme + doğrulama (yazım YOK).
+        let (manifest, toml_text) = match source {
+            InstallSource::Toml(text) => {
+                let manifest = PluginManifest::from_toml_str(&text)?;
+                (manifest, text)
+            }
+            InstallSource::Remote(url) => {
+                let value = self.transport.get_json(&url).await?;
+                let manifest = PluginManifest::from_json(&value)?;
+                let text = manifest.to_toml_string()?;
+                (manifest, text)
+            }
+        };
+
+        // 6) Yüksek yetki beyanı → operasyonel uyarı (ret DEĞİL; çalışma
+        //    zamanı kapıları yine geçerlidir).
+        let mut warnings = Vec::new();
+        if manifest.permissions.network || manifest.permissions.filesystem {
+            warnings.push(format!(
+                "'{}' yüksek yetki beyan ediyor (network={}, filesystem={}); \
+                 gömücü politika motorunda karşılığı tanımlanmalıdır",
+                manifest.plugin.name, manifest.permissions.network, manifest.permissions.filesystem
+            ));
+        }
+
+        // 3-4) Yer tutma denetimi + yazım (ad → dosya adı traversal-güvenli).
+        let manifest_path = install_manifest(&toml_text, &self.registry_dir, overwrite).await?;
+
+        // 5) Taramayla doğrula: yazılan dosya keşif listesinde olmalı.
+        let scan = scan_registry_dir(&self.registry_dir).await?;
+        if !scan
+            .plugins
+            .iter()
+            .any(|discovered| discovered.path == manifest_path)
+        {
+            return Err(RegistryError::Verification(format!(
+                "yazılan manifest taramada görünmüyor: {}",
+                manifest_path.display()
+            )));
+        }
+
+        Ok(InstallOutcome {
+            manifest,
+            manifest_path,
+            warnings,
+        })
+    }
+}
+
 /// Kayıt defterinden plugin kaldırma (CLI `uninstall` veri akışı).
 ///
 /// # Errors
@@ -236,6 +387,7 @@ mod tests {
     use super::*;
     use crate::plugin::{PluginContext, SecurityHints};
     use crate::plugin_error::PluginError;
+    use crate::remote::RemoteTransport;
     use crate::test_support::{TempDir, must};
 
     struct StubPlugin {
@@ -408,6 +560,202 @@ mod tests {
         let registry = NativePluginRegistry::new();
         let err = require_installed(&registry, "yok").await.unwrap_err();
         assert!(matches!(err, RegistryError::NotFound(name) if name == "yok"));
+    }
+
+    // ── `hermes plugin install` crate-side sözleşmesi (faz 4 I) ─────────
+
+    /// Sahte transport: sabit manifest JSON döner; POST beklenmedik sayılır.
+    struct FakeTransport {
+        manifest_json: serde_json::Value,
+    }
+
+    #[async_trait]
+    impl RemoteTransport for FakeTransport {
+        async fn get_json(&self, _url: &str) -> Result<Value, crate::remote::RemoteError> {
+            Ok(self.manifest_json.clone())
+        }
+
+        async fn post_json(
+            &self,
+            _url: &str,
+            _body: &Value,
+        ) -> Result<Value, crate::remote::RemoteError> {
+            Err(crate::remote::RemoteError::Transport(
+                "kurulum akışında POST beklenmedik".to_owned(),
+            ))
+        }
+    }
+
+    fn manifest_json(name: &str, version: &str) -> Value {
+        serde_json::json!({
+            "plugin": {
+                "name": name,
+                "version": version,
+                "api_version": "1",
+                "description": "uzak örneği"
+            },
+            "permissions": { "network": true, "filesystem": false },
+            "tools": { "enabled": ["search_repositories"] }
+        })
+    }
+
+    #[tokio::test]
+    async fn installer_toml_source_writes_verifies_and_warns() {
+        let dir = TempDir::new();
+        let registry_dir = dir.path().join("plugins");
+        let installer = Installer::new(
+            FakeTransport {
+                manifest_json: manifest_json("hicide", "0"),
+            },
+            &registry_dir,
+        );
+
+        let toml_text = "[plugin]\nname = \"uzak-tools\"\nversion = \"1.0.0\"\n\
+             api_version = \"1\"\n[permissions]\nnetwork = true\nfilesystem = false\n\
+             [tools]\nenabled = [\"search_repositories\"]\n";
+        let outcome = installer
+            .install(InstallSource::Toml(toml_text.to_owned()), false)
+            .await
+            .unwrap();
+        assert_eq!(outcome.manifest.plugin.name, "uzak-tools");
+        assert_eq!(outcome.manifest_path, registry_dir.join("uzak-tools.toml"));
+        assert!(
+            outcome
+                .warnings
+                .iter()
+                .any(|w| w.contains("yüksek yetki") && w.contains("network=true")),
+            "uyarılar: {warnings:?}",
+            warnings = outcome.warnings
+        );
+        // Tarama akışı yazılanı görüyor (verification adımı olumlu).
+        let scan = must(scan_registry_dir(&registry_dir).await);
+        assert_eq!(scan.plugins.len(), 1);
+        assert_eq!(scan.plugins[0].manifest.plugin.name, "uzak-tools");
+    }
+
+    #[tokio::test]
+    async fn installer_remote_source_fetches_and_installs() {
+        let dir = TempDir::new();
+        let installer = Installer::new(
+            FakeTransport {
+                manifest_json: manifest_json("github-tools", "1.2.3"),
+            },
+            dir.path().join("plugins"),
+        );
+        let outcome = installer
+            .install(
+                InstallSource::Remote("https://registry.example/github-tools.json".to_owned()),
+                false,
+            )
+            .await
+            .unwrap();
+        assert_eq!(outcome.manifest.plugin.version, "1.2.3");
+        // Uzak JSON kanonik TOML'a çevrilip yazıldı.
+        let written = std::fs::read_to_string(&outcome.manifest_path).unwrap();
+        assert!(written.contains("[plugin]"));
+        assert!(written.contains("api_version = \"1\""));
+        assert!(
+            outcome.warnings.iter().any(|w| w.contains("github-tools")),
+            "ağ izinli manifest uyarı üretmeli: {warnings:?}",
+            warnings = outcome.warnings
+        );
+    }
+
+    #[tokio::test]
+    async fn installer_rejects_invalid_manifest_before_write() {
+        let dir = TempDir::new();
+        let registry_dir = dir.path().join("plugins");
+        let installer = Installer::new(
+            FakeTransport {
+                manifest_json: manifest_json("hicide", "0"),
+            },
+            &registry_dir,
+        );
+        // Geçersiz semver → yazım ÖNCESİ ret.
+        let err = installer
+            .install(
+                InstallSource::Toml(
+                    "[plugin]\nname = \"bozuk\"\nversion = \"hayir\"\napi_version = \"1\"\n"
+                        .to_owned(),
+                ),
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(err, RegistryError::Manifest(_)), "gelen: {err:?}");
+        // Fail-closed: dizin bile oluşturulmamış olmalı (hiçbir şey yazılmadı).
+        assert!(
+            !registry_dir.exists(),
+            "geçersiz manifest için dizin oluşmamalıydı"
+        );
+    }
+
+    #[tokio::test]
+    async fn installer_refuses_existing_and_overwrites_when_asked() {
+        let dir = TempDir::new();
+        let registry_dir = dir.path().join("plugins");
+        let installer = Installer::new(
+            FakeTransport {
+                manifest_json: manifest_json("hicide", "0"),
+            },
+            &registry_dir,
+        );
+        let toml_text = |version: &str| {
+            format!("[plugin]\nname = \"kit\"\nversion = \"{version}\"\napi_version = \"1\"\n")
+        };
+        installer
+            .install(InstallSource::Toml(toml_text("1.0.0")), false)
+            .await
+            .unwrap();
+        // overwrite=false → AlreadyInstalled.
+        let err = installer
+            .install(InstallSource::Toml(toml_text("2.0.0")), false)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, RegistryError::AlreadyInstalled(ref name) if name == "kit"),
+            "gelen: {err:?}"
+        );
+        // overwrite=true → güncellenir.
+        let outcome = installer
+            .install(InstallSource::Toml(toml_text("2.0.0")), true)
+            .await
+            .unwrap();
+        assert_eq!(outcome.manifest.plugin.version, "2.0.0");
+    }
+
+    #[tokio::test]
+    async fn installer_remote_transport_error_maps_to_registry_error() {
+        struct BrokenTransport;
+        #[async_trait]
+        impl RemoteTransport for BrokenTransport {
+            async fn get_json(&self, _url: &str) -> Result<Value, crate::remote::RemoteError> {
+                Err(crate::remote::RemoteError::Http(503))
+            }
+            async fn post_json(
+                &self,
+                _url: &str,
+                _body: &Value,
+            ) -> Result<Value, crate::remote::RemoteError> {
+                Err(crate::remote::RemoteError::Http(503))
+            }
+        }
+        let dir = TempDir::new();
+        let installer = Installer::new(BrokenTransport, dir.path().join("plugins"));
+        let err = installer
+            .install(
+                InstallSource::Remote("https://registry.example/x.json".to_owned()),
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                RegistryError::Remote(crate::remote::RemoteError::Http(503))
+            ),
+            "gelen: {err:?}"
+        );
     }
 
     #[tokio::test]

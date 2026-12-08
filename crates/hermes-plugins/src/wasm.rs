@@ -71,7 +71,9 @@
 //! [`WasmLimits`] üç bağımsız sınır taşır; her biri ayrı hata türüne
 //! ölçeklenir (hiçbiri sessiz kırpılmaz):
 //!
-//! - `fuel` (instruction bütçesi) → [`WasmError::FuelExhausted`]
+//! - `fuel` (instruction bütçesi) → [`WasmError::FuelExhausted`];
+//!   çağrı sonunda kullanım [`crate::plugin::PluginMetricEvent::Fuel`]
+//!   ile muhasebe edilir (hata yolunda dahi)
 //! - `timeout` (duvar saati, epoch kesintisiyle) → [`WasmError::Timeout`]
 //! - `max_memory_bytes` (lineer bellek limanı) → [`WasmError::MemoryLimit`]
 //! - ABI ihlalleri → [`WasmError::Protocol`]; trap'ler → [`WasmError::Trap`]
@@ -97,12 +99,17 @@
 //!   yarıda kesildi. Bu bir **ortam olayıdır, araç zinciri arızası değil**;
 //!   debug + release-check + tüm test koşumları (dev profili, tam link)
 //!   yeşildir.
-//! - **Entegratör kararı:** CI'da `cargo test --release -p hermes-plugins
-//!   --features wasm --no-run` koşulmalı (tam LTO link kanıtı). GNU
-//!   zincirinde LTO linki sorun çıkarırsa kök profile kararında
-//!   (root Cargo.toml — bu crate dokunamaz) `lto = "thin"` → `false`
-//!   ya da `codegen-units` gevşetmesi değerlendirilir; crate-yerel
-//!   profile override edilemez.
+//! - **Entegratör kararı (CI):** tam LTO link kanıtı CI'da, release-LTO
+//!   derlemesinin **en az ÜÇ ORTAMDA** doğrulanmasıyla alınmalıdır —
+//!   `cargo test --release -p hermes-plugins --features wasm --no-run`:
+//!   (1) `x86_64-pc-windows-gnu` (bu kampanyanın zinciri — GNU/MinGW
+//!   linker), (2) `x86_64-pc-windows-msvc` (link.exe yolu), (3) bir
+//!   unix hedefi (`x86_64-unknown-linux-gnu`). Üçünde de link başarılı
+//!   ise LTO profili (`lto = "thin"` + `codegen-units = 1`) wasm
+//!   crate'i için kanıtlanmış sayılır; herhangi birinde GNU/MSVC
+//!   linker arızası çıkarsa karar (bu doc bölümü) güncellenir ve
+//!   profile gevşetmesi ROOT-Cargo.toml düzeyinde tartışılır (crate
+//!   profile override edemez).
 //!
 //! ## Bilinen sınırlar (faz 4 güncel durumu)
 //!
@@ -317,6 +324,7 @@ mod imp {
     use crate::manifest::PluginManifest;
     use crate::plugin::Plugin;
     use crate::plugin::PluginContext;
+    use crate::plugin::PluginMetricEvent;
     use crate::plugin_error::PluginError;
     use crate::remote::url_host;
     use crate::wasm::{FsAccessOp, HostBridge, WASM_PAGE_BYTES, WasmError, WasmLimits};
@@ -975,10 +983,33 @@ mod imp {
                 .map_err(|err| WasmError::Protocol(format!("fuel kurulamadı: {err}")))?;
             guard.set_epoch_deadline(epoch_ticks(limits.timeout));
 
-            // 4) Yürüt.
-            let packed =
-                self.runtime
-                    .call_guarded(&mut guard, &self.runtime.call_fn, (ptr, req_len))?;
+            // 4-5) Yürüt + yanıtı çöz. Bütçe silahlandığı andan itibaren
+            // muhasebe HER çıkış yolunda zorunludur (hata yolu dahil —
+            // bkz. `plugin.rs` "Fuel/token muhasebesi" sözleşmesi): gövde
+            // ayrı bir adımda koşulur, `Fuel` olayı çıkışta yayımlanır.
+            let outcome = self.execute(&mut guard, ptr, req_len, limits);
+            let remaining = guard.get_fuel().unwrap_or(0);
+            ctx.emit_metric(PluginMetricEvent::Fuel {
+                plugin: ctx.plugin_name.clone(),
+                tool: name.to_owned(),
+                armed: limits.fuel,
+                remaining,
+            });
+            outcome
+        }
+
+        /// Silahlanmış bütçeyle yürütme + yanıt çözme (`invoke` adım 4-5;
+        /// fuel muhasebesi bu yöntemin DIŞINDA, tüm çıkış yollarını kapsar).
+        fn execute(
+            &self,
+            guard: &mut std::sync::MutexGuard<'_, Store<GuestState>>,
+            ptr: i32,
+            req_len: i32,
+            limits: WasmLimits,
+        ) -> Result<hermes_core::ToolOutput, PluginError> {
+            let packed = self
+                .runtime
+                .call_guarded(guard, &self.runtime.call_fn, (ptr, req_len))?;
             if guard.data().limiter.hit {
                 return Err(WasmError::MemoryLimit.into());
             }
@@ -992,7 +1023,7 @@ mod imp {
                 }
                 .into());
             }
-            let bytes = read_guest(&self.runtime.memory, &*guard, rptr, rlen)
+            let bytes = read_guest(&self.runtime.memory, &**guard, rptr, rlen)
                 .ok_or_else(|| WasmError::Protocol("yanıt bellekten okunamadı".to_owned()))?;
             let envelope: GuestEnvelope = serde_json::from_slice(&bytes).map_err(|err| {
                 WasmError::Protocol(format!("yanıt zarfı beklenen biçimde değil: {err}"))
@@ -1299,7 +1330,7 @@ mod tests {
 
         use super::super::{WASM_PAGE_BYTES, fixtures};
         use crate::manifest::PluginManifest;
-        use crate::plugin::{Plugin, PluginContext, gated_tool_call};
+        use crate::plugin::{Plugin, PluginContext, PluginMetricEvent, gated_tool_call};
         use crate::plugin_error::PluginError;
         use crate::wasm::{
             FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin, WasmPluginHost,
@@ -1455,6 +1486,107 @@ mod tests {
 
             let out = gated_tool_call(&plugin, &ctx, "baska", json!({})).await;
             assert!(matches!(out, ToolOutput::Denied(_)), "gelen: {out:?}");
+        }
+
+        // ── Fuel muhasebesi (faz 4 I — PluginMetricEvent sözleşmesi) ─────
+
+        #[tokio::test]
+        async fn fuel_metric_is_emitted_after_successful_call() {
+            let m = manifest("hello-wasm", &["echo"], false, false);
+            let plugin = load(&fixtures::hello(), &m);
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let out = plugin
+                .call_tool("echo", json!({"selam": "dunya"}), &ctx)
+                .await
+                .unwrap();
+            assert!(out.is_success(), "gelen: {out:?}");
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel {
+                        plugin,
+                        tool,
+                        armed,
+                        remaining,
+                    },
+                ] => {
+                    assert_eq!(plugin, "wasm-test");
+                    assert_eq!(tool, "echo");
+                    assert_eq!(*armed, WasmLimits::default().fuel);
+                    assert!(
+                        *remaining > 0 && *remaining <= *armed,
+                        "kalan fuel aralık dışı: {remaining} / {armed}"
+                    );
+                }
+                other => panic!("tek Fuel bekleniyordu, geldi: {other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn fuel_metric_is_emitted_even_on_error_paths() {
+            // Fuel tükenmesi: hata yolu dahi Fuel yayımlamalı (kalan = 0).
+            let m = manifest("loop-plugin", &["echo"], false, false);
+            let limits = WasmLimits {
+                fuel: 1_000_000,
+                timeout: Duration::from_secs(30),
+                ..WasmLimits::default()
+            };
+            let plugin = WasmPluginHost::with_limits(limits)
+                .load(&fixtures::infinite_loop(), &m)
+                .unwrap();
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let err = plugin.call_tool("echo", json!({}), &ctx).await.unwrap_err();
+            assert!(
+                matches!(err, PluginError::Wasm(WasmError::FuelExhausted)),
+                "gelen: {err:?}"
+            );
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel {
+                        armed,
+                        remaining,
+                        tool,
+                        ..
+                    },
+                ] => {
+                    assert_eq!(*armed, 1_000_000);
+                    assert_eq!(*remaining, 0, "tükenen bütçe kalanı 0 olmalı");
+                    assert_eq!(tool, "echo");
+                }
+                other => panic!("tek Fuel bekleniyordu, geldi: {other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn gated_wasm_call_emits_fuel_then_call_in_order() {
+            // Uçtan uca sözleşme: Fuel daima Call'dan ÖNCE (bkz. plugin.rs
+            // olay sırası sözleşmesi); kapılı native/WASM akış tek kayıt.
+            let m = manifest("hello-wasm", &["echo"], false, false);
+            let plugin = load(&fixtures::hello(), &m);
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let out = gated_tool_call(&plugin, &ctx, "echo", json!({"a": 1})).await;
+            assert!(out.is_success(), "gelen: {out:?}");
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel { .. },
+                    PluginMetricEvent::Call { ok, tool, .. },
+                ] => {
+                    assert!(ok);
+                    assert_eq!(tool, "echo");
+                }
+                other => panic!("[Fuel, Call] bekleniyordu, geldi: {other:?}"),
+            }
         }
 
         // ── İzin eşlemesi: deny-by-default ──────────────────────────────
