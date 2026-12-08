@@ -1,11 +1,35 @@
 //! Oran tabanlı span örnekleme.
 //!
-//! Karar, span kimliğine FNV-1a hash'i uygulanıp sabit bir modülde
-//! kıyaslanarak üretilir: **deterministik** (aynı kimlik hep aynı kararı
-//! alır — testler ve yeniden koşumlar için) ve **kilit gerektirmez**.
+//! ## Karar semantiği
 //!
-//! Kapsam notu: süreç-içi determinizmdir; çapraz-servis tutarlılığı için
-//! W3C trace-context propagasyonu gerekir (Phase 5 kapsamı).
+//! Karar, span kimliğine FNV-1a hash'i uygulanıp sabit bir uzayda
+//! (milyonda birlik çözünürlük, `u64` karşılaştırma — float yok)
+//! kıyaslanarak üretilir:
+//!
+//! - **Deterministik:** aynı span kimliği, aynı örnekleme oranıyla her
+//!   zaman aynı kararı alır. Bunun iki faydası vardır: (1) testler ve
+//!   yeniden koşumlar tekrarlanabilir; (2) süreç içinde aynı span'ın
+//!   farklı katman çağrılarında farklı kararlar alması imkânsızlaşır
+//!   (başlıksız örneklemeye özgü klasik yarış gider).
+//! - **Kilit gerektirmez:** karar saf fonksiyondur; sıcak yolda
+//!   paylaşılmış durum yoktur.
+//! - **Oran sınırları:** `0.0` → hiçbiri, `1.0` → tamamı; aradaki
+//!   değerler `[0.0, 1.0]`'e kırpılır. `NaN`/sonsuz oranlar 0.0'a
+//!   düşer (hiç örneklemeyen güvenli taraf — veri patlaması yok).
+//! - **Başlıksız (head) örnekleme:** karar span AÇILIRKEN verilir
+//!   ([`crate::otlp::layer::TraceLayer::on_new_span`]); örneklenmeyen
+//!   span için hiç durum tutulmaz, alan toplama maliyeti sıfırdır.
+//!   Düşüş sonradan telafi edilemez (tail-sampling değil) — bu,
+//!   gözlemlenebilirlik bütçesi ile sıcak yol maliyeti arasındaki
+//!   bilinçli takastır (PLAN §13 raporlama sözleşmesi örneklenen
+//!   alt küme üzerinedir).
+//!
+//! ## Kapsam notu
+//!
+//! Determinizm **süreç-içidir**: iki ayrı süreç aynı span kimliğine
+//! farklı karar verebilir. Çapraz-servis tutarlı head-sampling için
+//! örnek kararının üst span'dan W3C `traceparent` başlığıyla
+//! yayılması gerekir — Phase 5 kapsamı (propagasyon katmanı yok).
 
 /// Örnekleme kararı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

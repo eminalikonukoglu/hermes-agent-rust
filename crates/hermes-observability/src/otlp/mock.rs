@@ -100,7 +100,7 @@ impl MockSink {
             return false;
         }
         let call = self.state.export_calls.fetch_add(1, Ordering::Relaxed) + 1;
-        call % n == 0
+        call.is_multiple_of(n)
     }
 }
 

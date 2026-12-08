@@ -106,10 +106,10 @@ impl OtlpConfig {
                 "OTEL_RESOURCE_ATTRIBUTES" => {
                     let attrs = parse_resource_attributes(value.as_ref());
                     // Spec önceliği: OTEL_SERVICE_NAME kazanır (aşağıda).
-                    if config.service_name == DEFAULT_SERVICE_NAME {
-                        if let Some((_, v)) = attrs.iter().find(|(k, _)| k == "service.name") {
-                            config.service_name = v.clone();
-                        }
+                    if config.service_name == DEFAULT_SERVICE_NAME
+                        && let Some((_, v)) = attrs.iter().find(|(k, _)| k == "service.name")
+                    {
+                        config.service_name = v.clone();
                     }
                     config.resource_attributes = attrs;
                 }

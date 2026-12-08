@@ -26,57 +26,58 @@
 //!
 //! **Gerçek OTLP taşırıcıları** (`#[cfg(feature = "otlp")]`, [`otel`]):
 //!
-//! - [`OtlpSpanSink`]: `SpanRecord → opentelemetry_sdk::trace::SpanData`
-//!   dönüşümü + `opentelemetry_otlp::SpanExporter` (OTLP/HTTP, protobuf).
-//! - [`OtlpMetricSink`]: `MetricRecord → OTLP protobuf`
-//!   (`opentelemetry-proto` tipleri) + senkron HTTP POST.
+//! - [`OtlpSpanSink`]: `SpanRecord → ExportTraceServiceRequest`
+//!   (doğrudan protobuf) + senkron HTTP POST.
+//! - [`OtlpMetricSink`]: `MetricRecord → ExportMetricsServiceRequest`
+//!   (doğrudan protobuf) + senkron HTTP POST.
+//!   Her ikisi `opentelemetry-proto` + `prost` + `reqwest` (blocking)
+//!   üçlüsüyle çalışır; async runtime ve global provider YOK.
 //!
 //! # Sürüm uyum karar notu
 //!
-//! `opentelemetry` ailesi **0.33.1** (Ekim 2026 itibarıyla güncel; hem
-//! `opentelemetry` hem `opentelemetry-otlp` hem `opentelemetry-proto`
-//! aynı günde aynı sürümle yayınlanır ve birbirine `^0.33.1` bağlanır)
-//! crate-local `=` pin ile sabitlenmiştir. Kararlar:
+//! OTel Rust ailesi **0.33.1** (Ekim 2026 itibarıyla güncel; sürümler
+//! birlikte yayınlanır ve birbirine `^0.33.1` bağlanır) crate-local `=`
+//! pin ile sabitlenmiştir. Kararlar:
 //!
 //! 1. **`=` pin:** OTel Rust ailesi minor sürümlerde kırıcı değişiklik
 //!    yapar (0.27 → 0.28 metrics yeniden tasarımı gibi). Workspace köküne
 //!    dokunmadan sürüm dağılmasını önlemenin tek yolu crate-local eşitlik
-//!    pin'idir. `opentelemetry-otlp` zaten `opentelemetry`/`opentelemetry_sdk`/
-//!    `opentelemetry-proto`'ya `^0.33.1` ister; `=` pin üçlüsünün
-//!    birlikte kilitlenmesini garantiler.
+//!    pin'idir.
 //! 2. **Taşıma: OTLP/HTTP + protobuf + reqwest blocking istemci.**
-//!    gRPC/tonic yolu tokio reaktörü gerektirir; bizim batch işçi
-//!    thread'imiz düz `std::thread` olduğundan ve "global provider
-//!    kurma" kısıtımız olduğundan, SDK'nın kendi dokümanının
-//!    "senkron batch processor → reqwest-blocking-client" önerisini
-//!    birebir uyguluyoruz. otel'in retry modülü de tokio yokken
-//!    `std::thread::sleep`e düşer ve kendi testlerinde
-//!    `futures_executor::block_on` ile düz thread'de çalıştırır —
-//!    yani bu kombinasyon üst-supported yoldur.
-//! 3. **İz tarafı `opentelemetry_otlp::SpanExporter` üzerinden:** SDK'nın
-//!    `SpanData` yapısının alanları public'tir; `SpanRecord → SpanData`
-//!    çevrimi yapıp exporter'ı doğrudan (global `SdkTracerProvider`
-//!    KURMADAN) çağırırız. Böylece OTLP protobuf kodlaması, retry
-//!    politikası ve timeout mantığı resmî gerçeklemeye kalır.
-//! 4. **Metrik tarafı `opentelemetry-proto` üzerinden doğrudan protobuf:**
-//!    SDK metrics veri modeli (`ResourceMetrics`, `Metric`, …) 0.33.1'de
-//!    yalnız `pub(crate)` alanlarla tanımlıdır ve kütüphane dışından
-//!    inşa edilemez; `SdkMeterProvider`+`ManualReader` dolambaçlı yolu ise
-//!    kendi toplama durumunu ikinci kez tutmak demektir. Bu yüzden
-//!    `ExportMetricsServiceRequest` protobuf mesajlarını doğrudan kurup
-//!    `prost` ile kodlayıp tek bir HTTP POST ile gönderiyoruz. Tel formatı
-//!    yine resmî OTLP/protobuf'dır; testlerde encode→decode turu ile
-//!    offline doğrulanır. 0.33.1 üretilmiş tip yerleşimi (derlemeyle
-//!    doğrulandı): servis zarfı `tonic::collector::metrics::v1`
-//!    modülünde, veri tipleri `tonic::metrics::v1` altında
-//!    (`NumberDataPoint.value` bir `number_data_point::Value::AsDouble`
-//!    oneof'u; summary quantile tipinin adı `summary_data_point::
-//!    ValueAtQuantile`; `common::v1::KeyValue` ek `key_strindex` alanı
-//!    taşır — bu yüzden başlatıcılar `..Default::default()` kullanır).
-//! 5. **`futures-executor` 0.3:** SDK exporter arayüzü `impl Future`
-//!    döndürür; işçi thread'de beklemek için minimal bloklayıcı
-//!    executor. (tokio rt eklemek istemedik: yalnız beklemek için
-//!    gereksiz ağırlık.)
+//!    gRPC/tonic yolu tokio reaktörü gerektirir; batch işçi thread'imiz
+//!    düz `std::thread` olduğundan ve "global provider kurma" kısıtımız
+//!    olduğundan async yolu bilinçli olarak seçmiyoruz. Collector'a
+//!    giden tel formatı her iki sinyalde de resmî OTLP/protobuf'dur
+//!    (`Content-Type: application/x-protobuf`).
+//! 3. **Her iki sinyal de `opentelemetry-proto` tipleriyle DOĞRUDAN
+//!    protobuf kurulur.** İz tarafında önce resmî
+//!    `opentelemetry_otlp::SpanExporter` + `futures_executor::block_on`
+//!    gerçeklemesi denenmiştir; yalnız bu crate `otlp` feature'ı ile
+//!    kodgen aşamasında (4 ayrı koşuda, `cargo check` geçerken) derleyici
+//!    süreci sessizce ölmüştür. En güçlü şüpheli, `SpanExporter::export`
+//!    future grafiğinin (hyper/tower yığını) crate içi monomorfize
+//!    edilmesinin kodgen maliyetidir. Sonuç: SDK/otlp/futures-executor
+//!    bağımlılıkları tamamen kaldırıldı; iz taşıyıcısı da metrik
+//!    taşıyıcısı gibi tek POST + protobuf'dur. Retry/backoff SDK'dan
+//!    gelmediği için şu an tek istek + 10 sn timeout vardır; kalıcı
+//!    retry politikası Phase 5/integratör işi olarak belgelenir.
+//!    Ortam-dışı gerekçe de vardır: iki sinyalin tek mimarisi
+//!    (doğrudan protobuf) bakım yüzeyini küçültür ve async'ten
+//!    bağımsızdır.
+//! 4. **Metrik tarafı neden SDK yoluyla değil:** SDK metrics veri
+//!    modeli (`ResourceMetrics`, `Metric`, …) 0.33.1'de yalnız
+//!    `pub(crate)` alanlarla tanımlıdır ve kütüphane dışından inşa
+//!    edilemez; `SdkMeterProvider`+`ManualReader` dolambaçlı yolu ise
+//!    kendi toplama durumunu ikinci kez tutmak demektir.
+//! 5. **0.33.1 üretilmiş tip yerleşimi** (derlemeyle doğrulandı):
+//!    servis zarfları `tonic::collector::{trace,metrics}::v1`
+//!    modüllerinde; veri tipleri `tonic::{trace,metrics}::v1`
+//!    altında. Dikkat çekici farklar: metrik veri noktası
+//!    `NumberDataPoint` (eski `SumDataPoint` değil), değeri
+//!    `number_data_point::Value::AsDouble` oneof'u; summary quantile
+//!    tipinin adı `summary_data_point::ValueAtQuantile`;
+//!    `common::v1::KeyValue` ek `key_strindex` alanı taşır — bu
+//!    yüzden başlatıcılar `..Default::default()` kullanır.
 //!
 //! # percentile ↔ OTLP eşleme kararı
 //!

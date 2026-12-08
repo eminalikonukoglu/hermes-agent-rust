@@ -1,58 +1,133 @@
 //! Gerçek OTLP taşırıcıları (`feature = "otlp"`).
 //!
-//! # İz tarafı — resmî exporter üzerinden
+//! # Mimari: her iki sinyal de doğrudan protobuf + senkron HTTP
 //!
-//! [`OtlpSpanSink`], [`SpanRecord`] kayıtlarını
-//! `opentelemetry_sdk::trace::SpanData`'ya çevirip
-//! `opentelemetry_otlp::SpanExporter`'ı **global `SdkTracerProvider`
-//! kurmadan** doğrudan çağırır. Protobuf kodlaması + retry + timeout
-//! resmî gerçeklemeye kalır (modül belgesindeki sürüm uyum karar notu).
-//! `Resource` (service.name) exporter'a kurulum anında [`SpanExporter::set_resource`]
-//! ile yazılır — sağlayıcı olmadığımız için bu adım zorunludur.
+//! Hem [`OtlpSpanSink`] hem [`OtlpMetricSink`] aynı deseni izler:
+//! kayıtlar → `opentelemetry-proto` 0.33.1 tonic/prost tipleriyle OTLP
+//! protobuf mesajı → `prost` kodlama → tek `reqwest::blocking` POST
+//! (`application/x-protobuf`). **Global `SdkTracerProvider`/
+//! `SdkMeterProvider` kurulmaz** (arka plan thread'leri test
+//! izolasyonunu bozar; bkz. kampanya kısıtı) ve **async runtime
+//! kullanılmaz** (batch işçi thread'i düz `std::thread`).
 //!
-//! # Metrik tarafı — doğrudan protobuf
+//! # İz tarafı tasarım kararı — neden resmî `opentelemetry-otlp`
+//! `SpanExporter`'ı DEĞİL, doğrudan protobuf?
+//!
+//! İlk gerçekleme `opentelemetry_otlp::SpanExporter` + `block_on`
+//! kombinasyonuydu (sürüm uyum notunun eski 3. maddesi). Dört ayrı
+//! koşuda, yalnız bu crate `otlp` feature'ı ile kodgen aşamasında
+//! derleyici süreci sessizce öldü (`-1`); `cargo check --features otlp`
+//! ise her zaman geçiyordu. En güçlü şüpheli, `SpanExporter::export`
+//! future grafiğinin (hyper/tower yığını) crate içi monomorfize
+//! edilmesinin kodgen'de yarattığı şişkinlikti. Karar:
+//!
+//! 1. İz taşıyıcısı da metrik taşıyıcısı gibi **doğrudan OTLP
+//!    protobuf** kurar (`ExportTraceServiceRequest`). Tel formatı
+//!    yine resmî OTLP/HTTP'dir; collector uyumluluğu aynıdır.
+//! 2. `opentelemetry-otlp`, `opentelemetry_sdk`, `opentelemetry`
+//!    ve `futures-executor` bağımlılıkları **tamamen kalktı** —
+//!    feature ağacı `opentelemetry-proto` + `prost` + `reqwest`'e
+//!    indi (derleme süresi/karmaşıklık dramatik biçimde azalır).
+//! 3. Retry/backoff ve timeouts SDK'nın gerçeklemesindeydi; artık
+//!    tek istek + [`HTTP_TIMEOUT`] sınırı vardır. Hata
+//!    [`crate::otlp::batch::BatchExporter`] tarafından sayaçlanıp
+//!    yutulur (fail-safe); kalıcı retry politikası Phase 5/integratör
+//!    işidir (karar notu: collector tarafında idempotentlik kabulü).
+//!
+//! # Span → OTLP eşleme şeması
+//!
+//! | [`SpanRecord`] alanı | OTLP alanı | Not |
+//! | --- | --- | --- |
+//! | `trace_id: u128` | `span.trace_id` | 16 bayt big-endian |
+//! | `span_id: u64` | `span.span_id` | 8 bayt big-endian |
+//! | `parent_span_id: Option<u64>` | `span.parent_span_id` | kök → boş (spec) |
+//! | `name` | `span.name` | birebir |
+//! | `start_unix_nano`/`end_unix_nano` | `start/end_time_unix_nano` | birebir |
+//! | `attributes` (+`target`,`level`) | `span.attributes` | hepsi `StringValue` |
+//! | `error: Some(msg)` | `status.code=Error, message=msg` | `None` → status alanı yok (Unset) |
+//! | (sabit) | `span.kind` | `SpanKind::Internal` (süreç-içi işler) |
+//! | (sabit) | `span.flags` | W3C sampled bit `0x01` (örneklenen tek span export edilir) |
+//! | (yok) | `events`, `links`, `trace_state` | Phase 5 kapsamı; boş taşınır |
+//!
+//! Kayıp/varsayım alanları bilinçlidir: `tracing` katmanı şu an
+//! event/link üretmiyor; span'lar Internal kabul ediliyor (PLAN §13
+//! senaryoları tool dispatch / agent loop — hepsi iç iş).
+//!
+//! # Metrik tarafı
 //!
 //! SDK metrics veri modeli dışarıdan inşa edilemediğinden
-//! (`pub(crate)` alanlar) [`OtlpMetricSink`], `ExportMetricsServiceRequest`
-//! protobuf mesajını `opentelemetry-proto` tipleriyle kurar, `prost` ile
-//! kodlar ve senkron `reqwest::blocking` istemcisiyle
-//! `application/x-protobuf` gövdesi olarak POST eder. Testler encode →
-//! decode turuyla çeviriyi offline doğrular; gerçek endpoint testi yoktur.
+//! (`pub(crate)` alanlar) protobuf doğrudan kurulur: sayaç →
+//! kümülatif monotonik **Sum**, histogram → **Summary** (count/sum
+//! kümülatif, quantile'lar ring penceresi). Ayrıntı:
+//! `src/otlp.rs` "percentile ↔ OTLP eşleme kararı".
 //!
-//! percentile eşlemesi: histogram → OTLP **Summary** (count/sum kümülatif,
-//! quantile'lar pencere), sayaç → kümülatif monotonik **Sum** (bkz.
-//! `src/otlp.rs` "percentile ↔ OTLP eşleme kararı").
+//! # Test stratejisi
 //!
-//! # Bloklayan executor
-//!
-//! SDK exporter arayüzü `impl Future` döndürür; işçi thread'inde
-//! `futures_executor::block_on` ile beklenir. HTTP+blocking-client
-//! kombinasyonunda ağ çağrısı senkrondur; opentelemetry-otlp'nin retry
-//! modülü de tokio yokken `std::thread::sleep`e düşer (gRPC/tonic yolu
-//! bilinçli olarak seçilmedi).
+//! Gerçek endpoint testi YOKTUR. Tüm çevirimler encode→decode turuyla
+//! (prost) offline doğrulanır; HTTP katmanı yalnız yapılandırma
+//! düzeyinde (endpoint yok → pasif hata) test edilir.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use opentelemetry_sdk::trace::SpanExporter as _;
 use prost::Message;
 
 use crate::metrics::Percentiles;
 use crate::otlp::config::OtlpConfig;
-use crate::otlp::record::{MetricRecord, SpanRecord, unix_nano_now};
+use crate::otlp::record::{MetricRecord, SpanRecord};
 use crate::otlp::sink::{MetricSink, SinkError, SpanSink};
 
 /// Export istemcisinin tek isteğe toleransı (collector default paritesi).
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Ortak HTTP POST: protobuf gövdesini hedefe gönderir, 2xx dışını hata yapar.
+fn post_protobuf(
+    client: &reqwest::blocking::Client,
+    url: &str,
+    body: Vec<u8>,
+) -> Result<(), SinkError> {
+    let response = client
+        .post(url)
+        .header("content-type", "application/x-protobuf")
+        .header("user-agent", "hermes-otlp")
+        .body(body)
+        .send()
+        .map_err(|err| SinkError::Transport(err.to_string()))?;
+    let status = response.status();
+    if !status.is_success() {
+        // Hata gövdesini kısıtlı oku (collector hata metni tanı için).
+        let snippet = response
+            .text()
+            .unwrap_or_default()
+            .chars()
+            .take(200)
+            .collect::<String>();
+        return Err(SinkError::Transport(format!(
+            "OTLP POST {status}: {snippet}"
+        )));
+    }
+    Ok(())
+}
+
+/// Paylaşılan HTTP istemcisi: [`HTTP_TIMEOUT`] ile senkron client kurar.
+fn blocking_client() -> Result<reqwest::blocking::Client, SinkError> {
+    reqwest::blocking::Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        .build()
+        .map_err(|err| SinkError::Transport(err.to_string()))
+}
+
 // ---------------------------------------------------------------------------
-// İz tarafı: SpanRecord → SpanData → opentelemetry-otlp
+// İz tarafı: SpanRecord → ExportTraceServiceRequest → HTTP POST
 // ---------------------------------------------------------------------------
 
-/// OTLP/HTTP iz taşıyıcısı: [`SpanRecord`] → protobuf span.
+/// OTLP/HTTP iz taşıyıcısı: [`SpanRecord`] → protobuf → POST.
 #[derive(Debug)]
 pub struct OtlpSpanSink {
-    exporter: opentelemetry_otlp::SpanExporter,
+    client: reqwest::blocking::Client,
+    url: String,
+    service_name: String,
+    resource_attributes: Vec<(String, String)>,
 }
 
 impl OtlpSpanSink {
@@ -60,38 +135,19 @@ impl OtlpSpanSink {
     /// (taşıyıcı pasif sözleşmesi).
     ///
     /// # Hatalar
-    /// Endpoint yok ya da exporter inşa edilemedi.
+    /// Endpoint yok ya da HTTP istemcisi kurulamadı.
     pub fn from_config(config: &OtlpConfig) -> Result<Self, SinkError> {
-        let endpoint = config.traces_endpoint.clone().ok_or_else(|| {
+        let url = config.traces_endpoint.clone().ok_or_else(|| {
             SinkError::Transport(
                 "OTLP iz endpoint'i yapılandırılmamış (OTEL_EXPORTER_OTLP_ENDPOINT)".to_owned(),
             )
         })?;
-        use opentelemetry_otlp::WithExportConfig;
-        let mut exporter = opentelemetry_otlp::SpanExporter::builder()
-            .with_http()
-            .with_endpoint(endpoint)
-            .build()
-            .map_err(|err| SinkError::Transport(err.to_string()))?;
-        // Global provider yok: resource'ı doğrudan exporter'a yaz
-        // (SDK trait metodu — tam nitelikli çağrı, isim çakışmasını önler).
-        let mut attributes: Vec<opentelemetry::KeyValue> =
-            Vec::with_capacity(config.resource_attributes.len() + 1);
-        attributes.push(opentelemetry::KeyValue::new(
-            "service.name",
-            config.service_name.clone(),
-        ));
-        attributes.extend(
-            config
-                .resource_attributes
-                .iter()
-                .map(|(k, v)| opentelemetry::KeyValue::new(k.clone(), v.clone())),
-        );
-        let resource = opentelemetry_sdk::Resource::builder()
-            .with_attributes(attributes)
-            .build();
-        opentelemetry_sdk::trace::SpanExporter::set_resource(&mut exporter, &resource);
-        Ok(Self { exporter })
+        Ok(Self {
+            client: blocking_client()?,
+            url,
+            service_name: config.service_name.clone(),
+            resource_attributes: config.resource_attributes.clone(),
+        })
     }
 }
 
@@ -100,66 +156,111 @@ impl SpanSink for OtlpSpanSink {
         if spans.is_empty() {
             return Ok(());
         }
-        let batch: Vec<opentelemetry_sdk::trace::SpanData> =
-            spans.iter().map(span_record_to_span_data).collect();
-        // HTTP + blocking-client: ağ çağrısı bu poll'da senkron tamamlanır;
-        // futures_executor park'lı block_on beklemeyi doğru yönetir.
-        futures_executor::block_on(self.exporter.export(batch))
-            .map_err(|err| SinkError::Transport(err.to_string()))
+        let request = build_trace_request(&self.service_name, &self.resource_attributes, spans);
+        post_protobuf(&self.client, &self.url, request.encode_to_vec())
     }
 }
 
-/// [`SpanRecord`] → SDK [`opentelemetry_sdk::trace::SpanData`] çevirisi.
+/// [`SpanRecord`] batch'ini OTLP `ExportTraceServiceRequest`'e çevirir.
 ///
-/// Kimlikler bayt-sıralı (big-endian) taşınır; örneklendiği için SAMPLED
-/// bayrağı set edilir; span kind Internal'dır (süreç-içi işler).
+/// Servis zarfı 0.33.1'de `tonic::collector::trace::v1` modülündedir;
+/// span tipleri `tonic::trace::v1` altındadır (bkz. modül belgesindeki
+/// eşleme şeması tablosu).
 #[must_use]
-pub fn span_record_to_span_data(record: &SpanRecord) -> opentelemetry_sdk::trace::SpanData {
-    use opentelemetry::TraceId;
-    use opentelemetry::trace::{SpanContext, SpanId, SpanKind, Status, TraceFlags, TraceState};
+pub fn build_trace_request(
+    service_name: &str,
+    resource_attributes: &[(String, String)],
+    spans: &[SpanRecord],
+) -> opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest {
+    use opentelemetry_proto::tonic::common::v1 as proto_common;
+    use opentelemetry_proto::tonic::trace::v1 as proto_trace;
 
-    let attributes: Vec<opentelemetry::KeyValue> = record
+    let mut attributes = Vec::with_capacity(resource_attributes.len() + 1);
+    attributes.push(proto_common::KeyValue {
+        key: "service.name".to_owned(),
+        value: Some(str_value(service_name)),
+        ..proto_common::KeyValue::default()
+    });
+    attributes.extend(
+        resource_attributes
+            .iter()
+            .map(|(key, value)| proto_common::KeyValue {
+                key: key.clone(),
+                value: Some(str_value(value)),
+                ..proto_common::KeyValue::default()
+            }),
+    );
+
+    let proto_spans: Vec<proto_trace::Span> = spans.iter().map(span_record_to_proto).collect();
+
+    opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest {
+        resource_spans: vec![proto_trace::ResourceSpans {
+            resource: Some(opentelemetry_proto::tonic::resource::v1::Resource {
+                attributes,
+                ..opentelemetry_proto::tonic::resource::v1::Resource::default()
+            }),
+            scope_spans: vec![proto_trace::ScopeSpans {
+                scope: Some(proto_common::InstrumentationScope {
+                    name: "hermes".to_owned(),
+                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    ..proto_common::InstrumentationScope::default()
+                }),
+                spans: proto_spans,
+                schema_url: String::new(),
+            }],
+            schema_url: String::new(),
+        }],
+    }
+}
+
+/// Tek bir [`SpanRecord`] → OTLP [`opentelemetry_proto::tonic::trace::v1::Span`].
+///
+/// Eşleme şeması için modül belgesindeki tabloya bakınız.
+#[must_use]
+pub fn span_record_to_proto(record: &SpanRecord) -> opentelemetry_proto::tonic::trace::v1::Span {
+    use opentelemetry_proto::tonic::common::v1 as proto_common;
+    use opentelemetry_proto::tonic::trace::v1 as proto_trace;
+
+    let attributes: Vec<proto_common::KeyValue> = record
         .attributes
         .iter()
-        .map(|(key, value)| opentelemetry::KeyValue::new(key.clone(), value.clone()))
+        .map(|(key, value)| proto_common::KeyValue {
+            key: key.clone(),
+            value: Some(str_value(value)),
+            ..proto_common::KeyValue::default()
+        })
         .collect();
+    // Sınıf-üstü öznitelik limiti kayıt üretiminde (layer) uygulanır; burada
+    // yalnız taşınır.
 
-    opentelemetry_sdk::trace::SpanData {
-        span_context: SpanContext::new(
-            TraceId::from_bytes(record.trace_id.to_be_bytes()),
-            SpanId::from_bytes(record.span_id.to_be_bytes()),
-            TraceFlags::SAMPLED,
-            false,
-            TraceState::NONE,
-        ),
-        parent_span_id: SpanId::from_bytes(
-            record
-                .parent_span_id
-                .map(|id| id.to_be_bytes())
-                .unwrap_or([0; 8]),
-        ),
-        parent_span_is_remote: false,
-        span_kind: SpanKind::Internal,
-        name: std::borrow::Cow::Owned(record.name.clone()),
-        start_time: unix_nano_to_system_time(record.start_unix_nano),
-        end_time: unix_nano_to_system_time(record.end_unix_nano),
+    opentelemetry_proto::tonic::trace::v1::Span {
+        trace_id: record.trace_id.to_be_bytes().to_vec(),
+        span_id: record.span_id.to_be_bytes().to_vec(),
+        trace_state: String::new(),
+        // Spec: kök span'da parent_span_id BOŞ olmalı (sıfır değil, boş).
+        parent_span_id: record
+            .parent_span_id
+            .map(|id| id.to_be_bytes().to_vec())
+            .unwrap_or_default(),
+        // Yalnız örneklenen span'lar kuyruğa girer: W3C sampled bit.
+        flags: 0x01,
+        name: record.name.clone(),
+        // Süreç-içi işler: tool dispatch, agent loop → Internal.
+        kind: proto_trace::span::SpanKind::Internal as i32,
+        start_time_unix_nano: record.start_unix_nano,
+        end_time_unix_nano: record.end_unix_nano,
         attributes,
         dropped_attributes_count: 0,
-        events: opentelemetry_sdk::trace::SpanEvents::default(),
-        links: opentelemetry_sdk::trace::SpanLinks::default(),
-        status: match &record.error {
-            Some(message) => Status::error(message.clone()),
-            None => Status::Unset,
-        },
-        instrumentation_scope: opentelemetry::InstrumentationScope::builder("hermes")
-            .with_version(env!("CARGO_PKG_VERSION"))
-            .build(),
+        events: Vec::new(),
+        dropped_events_count: 0,
+        links: Vec::new(),
+        dropped_links_count: 0,
+        // Hata yok → status alanı taşınmaz (Unset ima edilir).
+        status: record.error.clone().map(|message| proto_trace::Status {
+            message,
+            code: proto_trace::status::StatusCode::Error as i32,
+        }),
     }
-}
-
-/// Unix nanosaniye → [`std::time::SystemTime`].
-fn unix_nano_to_system_time(nano: u64) -> std::time::SystemTime {
-    std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_nanos(nano)
 }
 
 // ---------------------------------------------------------------------------
@@ -186,12 +287,8 @@ impl OtlpMetricSink {
                 "OTLP metrik endpoint'i yapılandırılmamış (OTEL_EXPORTER_OTLP_ENDPOINT)".to_owned(),
             )
         })?;
-        let client = reqwest::blocking::Client::builder()
-            .timeout(HTTP_TIMEOUT)
-            .build()
-            .map_err(|err| SinkError::Transport(err.to_string()))?;
         Ok(Self {
-            client,
+            client: blocking_client()?,
             url,
             service_name: config.service_name.clone(),
             resource_attributes: config.resource_attributes.clone(),
@@ -204,51 +301,28 @@ impl MetricSink for OtlpMetricSink {
         if metrics.is_empty() {
             return Ok(());
         }
-        let request = build_metrics_request_at(
-            &self.service_name,
-            &self.resource_attributes,
-            metrics,
-            unix_nano_now(),
-        );
-        let body = request.encode_to_vec();
-        let response = self
-            .client
-            .post(&self.url)
-            .header("content-type", "application/x-protobuf")
-            .header("user-agent", "hermes-otlp")
-            .body(body)
-            .send()
-            .map_err(|err| SinkError::Transport(err.to_string()))?;
-        let status = response.status();
-        if !status.is_success() {
-            // Hata gövdesini kısıtlı oku (collector hata metni tanı için).
-            let snippet = response
-                .text()
-                .unwrap_or_default()
-                .chars()
-                .take(200)
-                .collect::<String>();
-            return Err(SinkError::Transport(format!(
-                "OTLP metrik POST {status}: {snippet}"
-            )));
-        }
-        Ok(())
+        let request = build_metrics_request(&self.service_name, &self.resource_attributes, metrics);
+        post_protobuf(&self.client, &self.url, request.encode_to_vec())
     }
 }
 
 /// [`MetricRecord`] batch'ini OTLP `ExportMetricsServiceRequest`'e çevirir.
 ///
-/// Testler için zaman parametreli sürüm; üretim çağrısı
-/// [`unix_nano_now`] ile sarmalar ([`build_metrics_request`]).
 /// Servis zarfı 0.33.1'de `tonic::collector::metrics::v1` modülündedir;
-/// veri tipleri `tonic::metrics::v1` altındadır.
+/// veri tipleri `tonic::metrics::v1` altındadır. Zaman damgası yapım
+/// anında alınır (deterministik test için [`build_metrics_request_at`]).
 #[must_use]
 pub fn build_metrics_request(
     service_name: &str,
     resource_attributes: &[(String, String)],
     records: &[MetricRecord],
 ) -> opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest {
-    build_metrics_request_at(service_name, resource_attributes, records, unix_nano_now())
+    build_metrics_request_at(
+        service_name,
+        resource_attributes,
+        records,
+        crate::otlp::record::unix_nano_now(),
+    )
 }
 
 /// Zaman sabitlenmiş çevirim (deterministik test imkanı).
@@ -387,7 +461,6 @@ fn str_value(value: &str) -> opentelemetry_proto::tonic::common::v1::AnyValue {
         value: Some(
             opentelemetry_proto::tonic::common::v1::any_value::Value::StringValue(value.to_owned()),
         ),
-        ..opentelemetry_proto::tonic::common::v1::AnyValue::default()
     }
 }
 
@@ -413,9 +486,9 @@ mod tests {
     fn sample_span() -> SpanRecord {
         SpanRecord {
             name: "tool.dispatch".to_owned(),
-            span_id: 0x1122334455667788,
-            parent_span_id: Some(0x0102030405060708),
-            trace_id: 0xAABBCCDD_EEFF0011_22334455_66778899,
+            span_id: 0x1122_3344_5566_7788,
+            parent_span_id: Some(0x0102_0304_0506_0708),
+            trace_id: 0xAABB_CCDD_EEFF_0011_2233_4455_6677_8899,
             start_unix_nano: 1_000_000_000,
             end_unix_nano: 4_000_000_000,
             attributes: vec![
@@ -427,50 +500,111 @@ mod tests {
     }
 
     #[test]
-    fn span_data_cevirisi_alanlari_tasarir() {
-        let data = span_record_to_span_data(&sample_span());
-        assert_eq!(data.name, "tool.dispatch");
-        assert!(data.span_context.is_valid());
-        assert!(data.span_context.is_sampled());
+    fn span_cevirisi_sema_tablosuna_ugun() {
+        let span = span_record_to_proto(&sample_span());
+        // Kimlikler big-endian bayt dizisi.
+        assert_eq!(span.trace_id, sample_span().trace_id.to_be_bytes().to_vec());
+        assert_eq!(span.span_id, sample_span().span_id.to_be_bytes().to_vec());
         assert_eq!(
-            data.span_context.trace_id().to_bytes(),
-            sample_span().trace_id.to_be_bytes()
+            span.parent_span_id,
+            sample_span()
+                .parent_span_id
+                .expect("üst var")
+                .to_be_bytes()
+                .to_vec()
         );
+        // Örneklenen span: W3C sampled biti.
+        assert_eq!(span.flags & 0x01, 0x01);
+        assert_eq!(span.name, "tool.dispatch");
         assert_eq!(
-            data.span_context.span_id().to_bytes(),
-            sample_span().span_id.to_be_bytes()
+            span.kind,
+            opentelemetry_proto::tonic::trace::v1::span::SpanKind::Internal as i32
         );
+        assert_eq!(span.start_time_unix_nano, 1_000_000_000);
+        assert_eq!(span.end_time_unix_nano, 4_000_000_000);
+        assert_eq!(span.attributes.len(), 2);
+        assert_eq!(span.attributes[0].key, "tool");
         assert_eq!(
-            data.parent_span_id.to_bytes(),
-            sample_span().parent_span_id.expect("üst var").to_be_bytes()
+            span.attributes[0]
+                .value
+                .as_ref()
+                .and_then(|v| v.value.as_ref()),
+            Some(
+                &opentelemetry_proto::tonic::common::v1::any_value::Value::StringValue(
+                    "filesystem".to_owned()
+                )
+            )
         );
-        assert!(!data.parent_span_is_remote);
-        assert_eq!(data.span_kind, opentelemetry::trace::SpanKind::Internal);
-        assert_eq!(data.status, opentelemetry::trace::Status::Unset);
-        assert_eq!(data.attributes.len(), 2);
-        assert_eq!(data.attributes[0].key.as_str(), "tool");
-        assert_eq!(data.attributes[0].value.as_str(), "filesystem");
-        // Süre: end - start = 3 sn.
-        assert_eq!(
-            data.end_time
-                .duration_since(data.start_time)
-                .expect("zaman ileri"),
-            std::time::Duration::from_secs(3)
-        );
-        assert_eq!(data.instrumentation_scope.name(), "hermes");
+        // Hatasız span: status alanı TAŞINMAZ (Unset ima).
+        assert!(span.status.is_none());
+        assert!(span.events.is_empty());
+        assert!(span.links.is_empty());
+        assert!(span.trace_state.is_empty());
     }
 
     #[test]
-    fn span_data_hata_durumu_tasinir() {
+    fn kok_span_parent_alani_bos_tasinir() {
+        let mut record = sample_span();
+        record.parent_span_id = None;
+        let span = span_record_to_proto(&record);
+        assert!(
+            span.parent_span_id.is_empty(),
+            "spec: kök span'da parent_span_id boş olmalı"
+        );
+    }
+
+    #[test]
+    fn hata_durumu_status_error_olarak_tasinir() {
         let mut record = sample_span();
         record.error = Some("dosya bulunamadı".to_owned());
-        let data = span_record_to_span_data(&record);
-        match data.status {
-            opentelemetry::trace::Status::Error { description } => {
-                assert_eq!(&*description, "dosya bulunamadı");
-            }
-            other => panic!("hata durumu bekleniyordu: {other:?}"),
-        }
+        let span = span_record_to_proto(&record);
+        let status = span.status.expect("hata span'ında status var");
+        assert_eq!(
+            status.code,
+            opentelemetry_proto::tonic::trace::v1::status::StatusCode::Error as i32
+        );
+        assert_eq!(status.message, "dosya bulunamadı");
+    }
+
+    #[test]
+    fn iz_istegi_protol_tur_kirilir() {
+        let mut child = sample_span();
+        child.name = "agent.loop".to_owned();
+        child.error = Some("zaman aşımı".to_owned());
+
+        let request = build_trace_request(
+            "hermes-agent",
+            &[("region".to_owned(), "tr".to_owned())],
+            &[sample_span(), child],
+        );
+        let bytes = request.encode_to_vec();
+        assert!(!bytes.is_empty());
+
+        let decoded =
+            opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest::decode(
+                &bytes[..],
+            )
+            .expect("protobuf çözümü");
+        assert_eq!(decoded.resource_spans.len(), 1);
+        let rs = &decoded.resource_spans[0];
+        let resource = rs.resource.as_ref().expect("resource var");
+        assert!(resource.attributes.iter().any(|kv| kv.key == "service.name"
+            && kv.value.as_ref().and_then(|v| v.value.as_ref())
+                == Some(
+                    &opentelemetry_proto::tonic::common::v1::any_value::Value::StringValue(
+                        "hermes-agent".to_owned()
+                    )
+                )));
+
+        let ss = &rs.scope_spans[0];
+        let scope = ss.scope.as_ref().expect("scope var");
+        assert_eq!(scope.name, "hermes");
+        assert_eq!(ss.spans.len(), 2);
+        // İz kimliği kökte ve çocukta aynı (miras).
+        assert_eq!(ss.spans[0].trace_id, ss.spans[1].trace_id);
+        // Hatalı çocuk: Error status taşındı.
+        let status = ss.spans[1].status.as_ref().expect("çocuk status");
+        assert_eq!(status.message, "zaman aşımı");
     }
 
     #[test]
@@ -591,8 +725,8 @@ mod tests {
     }
 
     #[test]
-    fn exporter_kurulur_ve_kaynak_yazilir() {
-        // Endpoint var: exporter inşa eder (bağlantı KURMAZ, lazy'dir).
+    fn istemciler_yapilandirilir_baglanti_kurmaz() {
+        // Endpoint var: istemci inşa edilir (bağlantı KURMAZ, lazy'dir).
         let config = OtlpConfig::parse(
             [("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")]
                 .iter()
@@ -600,5 +734,19 @@ mod tests {
         );
         assert!(OtlpSpanSink::from_config(&config).is_ok());
         assert!(OtlpMetricSink::from_config(&config).is_ok());
+    }
+
+    #[test]
+    fn bos_batch_export_etmeden_ok_doner() {
+        // HTTP çağrısı YAPILMAZ: boş batch no-op'tur (sözleşme).
+        let config = OtlpConfig::parse(
+            [("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")]
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned())),
+        );
+        let span_sink = OtlpSpanSink::from_config(&config).expect("kurulum");
+        let metric_sink = OtlpMetricSink::from_config(&config).expect("kurulum");
+        assert!(span_sink.export_spans(&[]).is_ok());
+        assert!(metric_sink.export_metrics(&[]).is_ok());
     }
 }
