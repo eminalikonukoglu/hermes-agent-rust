@@ -110,6 +110,13 @@ impl RuntimeToolRuntime {
     pub fn tool_names(&self) -> Vec<String> {
         self.registry.names()
     }
+
+    /// Kayıtlı tool tanımları (isme göre sıralı, deterministik yüzey);
+    /// [`crate::gateway::StampingGateway`] tool şemalarını buradan alır.
+    #[must_use]
+    pub fn definitions(&self) -> Vec<hermes_core::ToolDefinition> {
+        self.registry.definitions()
+    }
 }
 
 impl std::fmt::Debug for RuntimeToolRuntime {

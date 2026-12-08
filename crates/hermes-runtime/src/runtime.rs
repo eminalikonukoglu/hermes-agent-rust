@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use hermes_agent::{BudgetLedger, CheckpointStore, ContextProvider, TurnEvent, run_simple_turn};
-use hermes_core::{Message, Role, Usage};
+use hermes_core::{Message, Role, ToolSpec, Usage};
 use hermes_planner::{HeuristicPlanner, Plan, Planner, plan_to_dag};
 use hermes_state::SessionSnapshot;
 use tokio_util::sync::CancellationToken;
@@ -26,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 use crate::checkpoint::build_checkpoint_store;
 use crate::config::{RuntimeConfig, ToolSet};
 use crate::context::SystemPromptContext;
+use crate::gateway::StampingGateway;
 use crate::gateway::RuntimeModelGateway;
 use crate::tool_runtime::RuntimeToolRuntime;
 
@@ -70,7 +71,11 @@ impl TurnReport {
 #[derive(Clone)]
 pub struct Runtime {
     config: Arc<RuntimeConfig>,
+    /// Sorgu yüzeyi (`provider_id`/`capabilities`; CLI raporu bunu kullanır).
     gateway: Arc<RuntimeModelGateway>,
+    /// Loop'a giden görüş: config modeli + tool şemaları boş alanlara
+    /// damgalanır ([`StampingGateway`]; gerekçe gateway.rs belgesinde).
+    stamped: Arc<dyn hermes_agent::ModelGateway>,
     tool_runtime: Arc<RuntimeToolRuntime>,
     context: SystemPromptContext,
     checkpoints: Option<Arc<dyn CheckpointStore>>,
@@ -138,9 +143,13 @@ impl Runtime {
             }
         };
 
+        // Damgasız sorgu yüzeyi + loop'a damgalı görüş: gateway hem
+        // sorguda hem stamping içinde yaşar (RuntimeModelGateway: Clone).
+        let query_gateway = gateway.clone();
         Self {
-            config: Arc::new(config),
-            gateway: Arc::new(gateway),
+            config: Arc::new(config.clone()),
+            gateway: Arc::new(query_gateway),
+            stamped: Arc::new(stamp_gateway(gateway, &config, &tool_runtime)),
             tool_runtime: Arc::new(tool_runtime),
             context,
             checkpoints,
@@ -209,7 +218,7 @@ impl Runtime {
         let cancel = CancellationToken::new();
 
         // 4) Loop.
-        let gateway: Arc<dyn hermes_agent::ModelGateway> = self.gateway.clone();
+        let gateway: Arc<dyn hermes_agent::ModelGateway> = self.stamped.clone();
         let tool_runtime: Arc<dyn hermes_agent::ToolRuntime> = self.tool_runtime.clone();
         let events =
             run_simple_turn(gateway, tool_runtime, &mut messages, &mut budget, cancel).await?;
@@ -247,6 +256,25 @@ impl Runtime {
             checkpoint_error,
         })
     }
+}
+
+/// Kompozisyon damgası: config'teki model adı ve tool registry'sindeki
+/// şemalar, istekte boş kalan alanlara [`StampingGateway`] ile eklenir
+/// (loop sözleşmesi değişmeden canlı provider turunda tool çağrısı devreye
+/// girer; gerekçe gateway.rs belgesinde).
+fn stamp_gateway(
+    gateway: RuntimeModelGateway,
+    config: &RuntimeConfig,
+    tool_runtime: &RuntimeToolRuntime,
+) -> StampingGateway {
+    let specs = tool_runtime
+        .definitions()
+        .into_iter()
+        .map(|definition| {
+            ToolSpec::new(definition.name, definition.description, definition.parameters)
+        })
+        .collect();
+    StampingGateway::new(Arc::new(gateway), Some(config.model.clone()), specs)
 }
 
 /// Config'e göre gateway kurar.

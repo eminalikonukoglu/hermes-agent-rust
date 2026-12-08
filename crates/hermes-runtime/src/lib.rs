@@ -45,7 +45,7 @@ pub use config::{
     resolve_approval_mode,
 };
 pub use context::{DEFAULT_SYSTEM_PROMPT, SystemPromptContext};
-pub use gateway::RuntimeModelGateway;
+pub use gateway::{RuntimeModelGateway, StampingGateway};
 pub use mock::{MOCK_USAGE, MockModelProvider, MockTool};
 pub use runtime::{DEFAULT_CDP_PORT, Runtime, TurnReport, cdp_port_from_env, ensure_browser_cdp};
 pub use tool_runtime::{ConsoleAutoApprove, RuntimeToolRuntime};

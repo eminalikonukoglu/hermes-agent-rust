@@ -1,0 +1,33 @@
+# HERMES RUST — örnek çalışma zamanı yapılandırması
+#
+# Bu örnek, hermesi canlı bir OpenAI-uyumlu uca (GLM/"genel" model) bağlar.
+# Kullanım:
+#   1) Kopyala:  Copy-Item hermes.toml.example hermes.toml
+#   2) Anahtar:  .\scripts\run-glm.ps1 run "görev"   (token köprüsü + çalıştırma)
+#      veya manuel:  $env:HERMES_GLM_API_KEY = "<anahtar>"
+#                    cargo run -p hermes-runtime --bin hermes -- run "görev"
+#
+# NOT: `api_key_env` anahtarın DEĞİL, anahtarı tutan env değişkeninin adıdır;
+# gizli değerler repoya girmez. Not: `hermes serve` varsayılan portu 4096'dır;
+# yerel ivmeX sunucusu bu portu kullanıyorsa `--bind 127.0.0.1:4097` ile
+# çakışmadan açın.
+
+# Hedef model kimliği (upstream'de kayıtlı model adı).
+model = "genel"
+
+# OpenAI-uyumlu API kökü; transport bunun sonuna /chat/completions ekler.
+base_url = "https://api.yapayzekamerkezi.tr/genel/v1"
+
+# Anahtarın okunacağı env değişkeni.
+api_key_env = "HERMES_GLM_API_KEY"
+
+# Tek turn'de en fazla kaç model çağrısı yapılır.
+max_iterations = 8
+
+# Tool motoru: dosya sistemi + terminal setleri workspace kökünde çalışır.
+tools_enabled = true
+workspace_root = "."
+tools = "filesystem,terminal"
+
+# [provider]
+# kind = "openai"  # bilinen profil kullanmak istersen; generic yol için bölümü boş bırak

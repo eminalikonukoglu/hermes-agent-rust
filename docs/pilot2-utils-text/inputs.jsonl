@@ -1,0 +1,66 @@
+{"fn": "strip_ansi", "args": [""]}
+{"fn": "strip_ansi", "args": ["hello"]}
+{"fn": "strip_ansi", "args": ["\u001b"]}
+{"fn": "strip_ansi", "args": ["\u001bZtail"]}
+{"fn": "strip_ansi", "args": ["\u001b[31mred\u001b[0m"]}
+{"fn": "strip_ansi", "args": ["\u001b[?25hcursor"]}
+{"fn": "strip_ansi", "args": ["\u001b[1;2;3 qspaced"]}
+{"fn": "strip_ansi", "args": ["\u001b[>4;2mprivate"]}
+{"fn": "strip_ansi", "args": ["\u001b[31unterminated-csi"]}
+{"fn": "strip_ansi", "args": ["\u001b]0;title\u0007bel-done"]}
+{"fn": "strip_ansi", "args": ["\u001b]0;title\u001b\\st-done"]}
+{"fn": "strip_ansi", "args": ["\u001b]0;no-terminator"]}
+{"fn": "strip_ansi", "args": ["\u001bP1$qdcs"]}
+{"fn": "strip_ansi", "args": ["\u001bXsos-body\u001b\\end"]}
+{"fn": "strip_ansi", "args": ["\u001b^pm-body\u001b\\end"]}
+{"fn": "strip_ansi", "args": ["\u001b_apc-body\u001b\\end"]}
+{"fn": "strip_ansi", "args": ["\u001b#8nf-dec"]}
+{"fn": "strip_ansi", "args": ["\u001b in-between \u001bKx"]}
+{"fn": "strip_ansi", "args": ["\u009b31m8bit-csi"]}
+{"fn": "strip_ansi", "args": ["\u009d0;t\u0007osc-bel8"]}
+{"fn": "strip_ansi", "args": ["\u009d0;t\u009cost-st8"]}
+{"fn": "strip_ansi", "args": ["\u009aother-c1"]}
+{"fn": "strip_ansi", "args": ["\u0085c1-2"]}
+{"fn": "strip_ansi", "args": ["\u001b[2J\u001b[Hhello \u001b[1mworld\u001b[0m!"]}
+{"fn": "strip_ansi", "args": ["emoji 👍🏽 stays"]}
+{"fn": "sanitize_display_text", "args": [""]}
+{"fn": "sanitize_display_text", "args": ["plain text"]}
+{"fn": "sanitize_display_text", "args": ["\u001b[31mred\u001b[0m and clean"]}
+{"fn": "sanitize_display_text", "args": ["a\u0000b\u0007c\u000bd"]}
+{"fn": "sanitize_display_text", "args": ["line1\r\nline2\rline3"]}
+{"fn": "sanitize_display_text", "args": ["tab\tkept\nlf kept\rcr gone"]}
+{"fn": "sanitize_display_text", "args": ["del\u007fgone\u0085gone\u009fgone"]}
+{"fn": "sanitize_display_text", "args": ["\u001b]0;evil\u0007\u0000hidden"]}
+{"fn": "sanitize_display_text", "args": ["\u000e\u000f\u001fctrl-range"]}
+{"fn": "sanitize_display_text", "args": ["\u0009\u000a only these stay"]}
+{"fn": "sanitize_display_text", "args": ["\u001b[38;5;196mcolor\u001b[39m\u0007"]}
+{"fn": "strip_unicode_tags", "args": [""]}
+{"fn": "strip_unicode_tags", "args": ["plain"]}
+{"fn": "strip_unicode_tags", "args": ["\uDB40\uDC01tag-only"]}
+{"fn": "strip_unicode_tags", "args": ["\uDB40\uDC69\uDB40\uDC67\uDB40\uDC6Esmuggle"]}
+{"fn": "strip_unicode_tags", "args": ["\uD83C\uDF34\uDB40\uDC67\uDB40\uDC62\uDB40\uDC7Fflag-kept"]}
+{"fn": "strip_unicode_tags", "args": ["\uD83C\uDF34\uDB40\uDC67\uDB40\uDC7Fflag-short-kept"]}
+{"fn": "strip_unicode_tags", "args": ["\uD83C\uDF34\uDB40\uDC00broken-flag"]}
+{"fn": "strip_unicode_tags", "args": ["\uDB40\uDC41\uDB40\uDC42cancel-missing"]}
+{"fn": "strip_unicode_tags", "args": ["\uDB40\uDC7Fcancel-alone"]}
+{"fn": "strip_unicode_tags", "args": ["before \uD83C\uDF34\uDB40\uDC67\uDB40\uDC62\uDB40\uDC7F after"]}
+{"fn": "strip_unicode_tags", "args": ["mixed \uDB40\uDC00and \u2066bidi\u2069"]}
+{"fn": "strip_tool_metadata_text", "args": ["\u202Aevil\u202Cnormal"]}
+{"fn": "strip_tool_metadata_text", "args": ["\u2066isolate\u2069end"]}
+{"fn": "strip_tool_metadata_text", "args": ["\u202Bltr-force\u202A\u202C"]}
+{"fn": "strip_tool_metadata_text", "args": ["\uDB40\uDC00tag+\u202Ebidi"]}
+{"fn": "strip_tool_metadata_text", "args": ["\uD83C\uDF34\uDB40\uDC67\uDB40\uDC62\uDB40\uDC7Fflag \u202Bbidi-gone"]}
+{"fn": "strip_tool_metadata_text", "args": ["zwj \u200D stays \u202Dstrip"]}
+{"fn": "strip_unicode_tags_deep", "args": ["just a string"]}
+{"fn": "strip_unicode_tags_deep", "args": ["\uDB40\uDC00tagged"]}
+{"fn": "strip_unicode_tags_deep", "args": [42]}
+{"fn": "strip_unicode_tags_deep", "args": [true]}
+{"fn": "strip_unicode_tags_deep", "args": [null]}
+{"fn": "strip_unicode_tags_deep", "args": [1.5]}
+{"fn": "strip_unicode_tags_deep", "args": [[]]}
+{"fn": "strip_unicode_tags_deep", "args": [{}]}
+{"fn": "strip_unicode_tags_deep", "args": [["a\uDB40\uDC00", ["b\uDB40\uDC01", ["c\uDB40\uDC02"]]]]}
+{"fn": "strip_unicode_tags_deep", "args": [{"a": "x\uDB40\uDC00", "b": ["y\uDB40\uDC01", {"c": "z\uDB40\uDC7F"}]}]}
+{"fn": "strip_unicode_tags_deep", "args": [{"bad\uDB40\uDC00key": "value", "ok": [1, "two\uDB40\uDC41", null]}]}
+{"fn": "strip_unicode_tags_deep", "args": [{"nested": {"deep": [{"tags\uDB40\uDC69\uDB40\uDC67": "\uD83C\uDF34\uDB40\uDC67\uDB40\uDC62\uDB40\uDC7F"}]}}]}
+{"fn": "strip_unicode_tags_deep", "args": [{"flag": "\uD83C\uDF34\uDB40\uDC67\uDB40\uDC62\uDB40\uDC7F", "bare": "\uDB40\uDC7F"}]}
