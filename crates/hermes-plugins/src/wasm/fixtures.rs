@@ -301,3 +301,88 @@ pub fn component_preamble() -> Vec<u8> {
         0x00, 0x61, 0x73, 0x6D, 0x0D, 0x00, 0x01, 0x00, 0x01, 0x04, 0x00,
     ]
 }
+
+// ── Compat matrisi için ek fixture'lar (faz 4 I) ────────────────────────────
+
+/// Çok büyük yanıt uzunluğu BEYAN eden misafir (uzunluk alanı yalan
+/// söyler): host, sınır aşımını belleğe HİÇ GİTMEDEN reddetmelidir.
+pub const HUGE_CLAIM: i32 = 134_217_728; // 128 MiB
+
+/// `call_tool` yanıt uzunluğunu [`HUGE_CLAIM`] olarak bildirir →
+/// çağrı yolu [`crate::wasm::WasmError::OutputTooLarge`].
+pub fn huge_tool_output() -> Vec<u8> {
+    compile(&format!(
+        r#"(module
+{preamble}
+  (func (export "call_tool") (param $p i32) (param $l i32) (result i64)
+    (call $pack (i32.const 4096) (i32.const {claim})))
+  (data (i32.const 4096) "{ok_env}")
+)
+"#,
+        preamble = abi_preamble(TOOLS_JSON),
+        claim = HUGE_CLAIM,
+        ok_env = wat_escape(pad_to_region(OK_ENVELOPE).as_bytes()),
+    ))
+}
+
+/// `tools()` liste uzunluğunu [`HUGE_CLAIM`] olarak bildirir → yükleme
+/// yolu [`crate::wasm::WasmError::OutputTooLarge`].
+pub fn huge_tools_list() -> Vec<u8> {
+    compile(&format!(
+        r#"(module
+  (memory (export "memory") 1)
+  (global $heap (mut i32) (i32.const 8192))
+  (func $alloc (export "alloc") (param $len i32) (result i32)
+    (local $ptr i32)
+    (local.set $ptr (global.get $heap))
+    (global.set $heap (i32.add (global.get $heap)
+      (i32.or (local.get $len) (i32.const 3))))
+    (local.get $ptr))
+  (func $pack (param $ptr i32) (param $len i32) (result i64)
+    (i64.or
+      (i64.shl (i64.extend_i32_u (local.get $ptr)) (i64.const 32))
+      (i64.extend_i32_u (local.get $len))))
+  (func (export "tools") (result i64)
+    (call $pack (i32.const 2048) (i32.const {claim})))
+  (func (export "call_tool") (param $p i32) (param $l i32) (result i64)
+    (call $pack (i32.const 4096) (i32.const {region})))
+  (data (i32.const 2048) "{tools}")
+  (data (i32.const 4096) "{ok_env}")
+)
+"#,
+        claim = HUGE_CLAIM,
+        region = REGION,
+        tools = wat_escape(pad_to_region(TOOLS_JSON).as_bytes()),
+        ok_env = wat_escape(pad_to_region(OK_ENVELOPE).as_bytes()),
+    ))
+}
+
+/// `tools()` sonsuz döngüde döner: yükteki envanter çağrısının fuel
+/// bütçesiyle durdurulması gerekir (load-path fuel koruması).
+pub fn tools_spin() -> Vec<u8> {
+    compile(&format!(
+        r#"(module
+  (memory (export "memory") 1)
+  (global $heap (mut i32) (i32.const 8192))
+  (func $alloc (export "alloc") (param $len i32) (result i32)
+    (local $ptr i32)
+    (local.set $ptr (global.get $heap))
+    (global.set $heap (i32.add (global.get $heap)
+      (i32.or (local.get $len) (i32.const 3))))
+    (local.get $ptr))
+  (func $pack (param $ptr i32) (param $len i32) (result i64)
+    (i64.or
+      (i64.shl (i64.extend_i32_u (local.get $ptr)) (i64.const 32))
+      (i64.extend_i32_u (local.get $len))))
+  (func (export "tools") (result i64)
+    (loop $spin (br $spin))
+    (call $pack (i32.const 0) (i32.const 0)))
+  (func (export "call_tool") (param $p i32) (param $l i32) (result i64)
+    (call $pack (i32.const 4096) (i32.const {region})))
+  (data (i32.const 4096) "{ok_env}")
+)
+"#,
+        region = REGION,
+        ok_env = wat_escape(pad_to_region(OK_ENVELOPE).as_bytes()),
+    ))
+}

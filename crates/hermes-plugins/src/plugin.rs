@@ -12,6 +12,47 @@
 //! Sonuç daima [`ToolOutput`] döner: politik ret
 //! [`ToolOutput::Denied`], kota/altyapı arızası
 //! [`ToolOutput::Err`] — model sonuç gövdesine gider, akış düşmez.
+//!
+//! ## Fuel/token muhasebesi sözleşmesi (faz 4 I — PayloadDecision)
+//!
+//! PLAN §12 "fuel/token accounting": plugin çağrılarının yakıt
+//! tüketiminin tool budget tarafına raporlanması. İki tasarım
+//! değerlendirildi:
+//!
+//! 1. **Yanıt gövdesine metadata (REDDEDİLDİ):** `ToolOutput::Ok`
+//!    içine `{"_meta":{"fuel_used":…}}` gömmek, model-görür veri
+//!    sözleşmesini her tüketicide kırar, tool şemalarını kirletir ve
+//!    operasyonel veriyi model bağlamına sızdırır. Yanıt zarfı
+//!    (`{"ok":…,"value":…}`) PLAN §12 uzak plugin protokolüyle
+//!    uyumludur; bu uyum bozulamaz.
+//! 2. **Ayrı operasyonel kanal (SEÇİLDİ):** [`PluginMetricsSink`]
+//!    port'u [`PluginContext::with_metrics`] ile takılır.
+//!    [`gated_tool_call`] her kapılı çağrı için
+//!    [`PluginMetricEvent::Call`] (süre/çıktı/sonuç), WASM katmanı
+//!    ([`crate::wasm`]) invoke sonunda — **hata yolunda dahi** —
+//!    [`PluginMetricEvent::Fuel`] (armed/remaining) yayımlar.
+//!    Model gövdesi bozulmaz; bütçe defteri (hermes-runtime
+//!    BudgetLedger) bu olaylara abone olur.
+//!
+//! Olay sırası sözleşmesi: aynı çağrıda `Fuel` daima `Call`'dan ÖNCE
+//! gelir; gate'in çağrıyı yürütmeden reddettiği durumlarda (manifest/
+//! kota/politik) NE Fuel NE Call yayımlanır (audit zaten kaydeder).
+//! `Call` ile `Fuel`'un eşleştirmesi tüketici işidir (aynı ctx üst
+//! üste düşen çağrı diziliminde eşleşme "en yakın önceki Fuel"dir).
+//!
+//! Birim sözleşmesi: `Fuel` alanları wasmtime **instruction (fuel)
+//! sayısıdır**; token'a çevrim gömücü politikasıdır — crate tarafında
+//! ölçüsüz çarpım sabiti YAZILMAZ (PLAN §21.5 benchmark'sız iddia
+//! yasağı). Native/uzak plugin'ler Fuel yayımlamaz (yakıt mefhumu
+//! WASM'e özgüdür).
+//!
+//! **Kapsam notu (entegratör):** yükteki tools() envanter taraması da
+//! aynı fuel bütçesiyle sınırlıdır ([`crate::wasm`] yükleme yolu) ama
+//! `Fuel` olayı ÜRETMEZ — olaylar kapılı tool çağrılarına aittir;
+//! envanter maliyeti host yük-zamanı denetiminin parçasıdır. Bütçe
+//! defteri köprüsü (hermes-runtime) [`PluginMetricEvent::Call`]
+//! toplamlarını kendi penceresinde kullanabilir; plugin çağrı süresi
+//! host I/O'sunu (köprü çağrıları) da kapsar.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -61,6 +102,48 @@ impl SecurityHints {
     }
 }
 
+/// Plugin çağrısı muhasebe olayı: operasyonel kanal (model gövdesi
+/// DEĞİLDİR — bkz. modül doc'u "Fuel/token muhasebesi" PayloadDecision).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PluginMetricEvent {
+    /// WASM yürütme yakıt muhasebesi — invoke sonunda, **hata yolunda
+    /// dahi**, hemen yayımlanır. `used = armed - remaining`.
+    Fuel {
+        /// Plugin adı (audit `action`'daki gibi).
+        plugin: String,
+        /// Çağrılan tool adı.
+        tool: String,
+        /// Çağrı için silahlanan fuel bütçesi (`WasmLimits::fuel`).
+        armed: u64,
+        /// Yürütme sonunda kalan fuel (tükenmede 0).
+        remaining: u64,
+    },
+    /// Kapılı çağrı tamamlanma kaydı ([`gated_tool_call`]). Kapının
+    /// çağrıyı yürütmeden reddettiği durumlarda yayımlanmaz (audit
+    /// kaydeder); çıktı-kotası retleri bu olayı DEĞİŞTİRMEZ — plugin
+    /// çağrısı gerçekleşmiştir, kota kararı audit'e düşer.
+    Call {
+        /// Plugin adı.
+        plugin: String,
+        /// Çağrılan tool adı.
+        tool: String,
+        /// `call_tool` süresi (mikrosaniye; host I/O dahil).
+        duration_us: u64,
+        /// Serileştirilmiş çıktı gövdesi baytı (yaklaşık ölçü).
+        output_bytes: u64,
+        /// Plugin çağrısı sonuç üretti mi ([`ToolOutput::is_success`]).
+        ok: bool,
+    },
+}
+
+/// Muhasebe olay havuzu: gömücü takar (ör. tool budget ledger köprüsü).
+/// Havuz asla akışın parçası değildir; ret/hata yollarını engelleyemez.
+pub trait PluginMetricsSink: Send + Sync {
+    /// Tek olayı havuza alır (asla panik etmemelidir; gerçekleme
+    /// sözleşmesi: kayıt başarısızlığı sessizce yutulur).
+    fn record(&self, event: PluginMetricEvent);
+}
+
 /// Plugin çalışma bağlamı: politika motoru, kotalar, onay akışı ve
 /// audit günlüğü. Çağrı durumu (kota penceresi) bağlamda yaşar.
 #[derive(Clone)]
@@ -77,6 +160,8 @@ pub struct PluginContext {
     pub approval: Arc<dyn ApprovalHandler>,
     /// Opsiyonel audit günlüğü; `None` ise yazılmaz (testler için).
     pub audit: Option<Arc<AuditLog>>,
+    /// Opsiyonel muhasebe havuzu; `None` ise olay yayımlanmaz.
+    metrics: Option<Arc<dyn PluginMetricsSink>>,
     /// Kota penceresi/çıktı birikimi (bağlama özgü).
     quota_state: Arc<tokio::sync::Mutex<hermes_security::QuotaState>>,
 }
@@ -92,7 +177,8 @@ impl std::fmt::Debug for PluginContext {
 
 impl PluginContext {
     /// Bağlam kurar; audit günlüğü yoktur ([`PluginContext::with_audit`]
-    /// ile eklenir).
+    /// ile eklenir) ve muhasebe havuzu yoktur
+    /// ([`PluginContext::with_metrics`] ile eklenir).
     #[must_use]
     pub fn new(
         plugin_name: impl Into<String>,
@@ -108,6 +194,7 @@ impl PluginContext {
             quotas,
             approval,
             audit: None,
+            metrics: None,
             quota_state: Arc::new(tokio::sync::Mutex::new(hermes_security::QuotaState::new())),
         }
     }
@@ -117,6 +204,20 @@ impl PluginContext {
     pub fn with_audit(mut self, audit: Arc<AuditLog>) -> Self {
         self.audit = Some(audit);
         self
+    }
+
+    /// Muhasebe havuzu ekler (bkz. [`PluginMetricEvent`] sözleşmesi).
+    #[must_use]
+    pub fn with_metrics(mut self, sink: Arc<dyn PluginMetricsSink>) -> Self {
+        self.metrics = Some(sink);
+        self
+    }
+
+    /// Muhasebe olayı yayımlar; havuz yoksa sessizce no-op.
+    pub fn emit_metric(&self, event: PluginMetricEvent) {
+        if let Some(sink) = &self.metrics {
+            sink.record(event);
+        }
     }
 
     /// Çağrı kotasını denetler ve (izin varsa) kaydeder.
@@ -299,16 +400,27 @@ pub async fn gated_tool_call(
         Decision::Allow => {}
     }
 
-    // 4) Çağrı.
+    // 4) Çağrı — süre ölçümü açık; muhasebe Call olayı hemen ardından.
+    let started = Instant::now();
     let output = match plugin.call_tool(name, args, ctx).await {
         Ok(output) => output,
         Err(err) => ToolOutput::Err(err.to_string()),
     };
+    // Serileştirilmiş gövde baytı: hem muhasebe hem çıktı kotası kullanır
+    // (tek serileştirme).
+    let output_bytes = serde_json::to_vec(&output).map_or(0, |bytes| bytes.len() as u64);
+    // 4.5) Muhasebe ([`PluginMetricEvent::Call`]): plugin çağrısının
+    // KENDİ sonucu; kapı/kota retleri buraya gelmez (audit kaydeder).
+    ctx.emit_metric(PluginMetricEvent::Call {
+        plugin: ctx.plugin_name.clone(),
+        tool: name.to_owned(),
+        duration_us: u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+        output_bytes,
+        ok: output.is_success(),
+    });
 
     // 5) Çıktı kotası.
-    let serialized_len = serde_json::to_vec(&output).map_or(0usize, |bytes| bytes.len());
-    let bytes = u64::try_from(serialized_len).unwrap_or(0);
-    if let Err(reason) = ctx.admit_output(bytes).await {
+    if let Err(reason) = ctx.admit_output(output_bytes).await {
         ctx.audit_event(
             name,
             &Decision::Deny {
@@ -488,6 +600,91 @@ mod tests {
         assert!(content.contains("\"action\":\"test-plugin/echo\""));
         assert!(content.contains("\"decision\":\"allow\""));
         assert!(content.contains("\"actor\":\"agent-1\""));
+    }
+
+    // ── Muhasebe sözleşmesi testleri (faz 4 I — fuel/token) ─────────────
+
+    #[tokio::test]
+    async fn native_call_emits_single_call_metric_without_fuel() {
+        let plugin = echo_plugin::EchoPlugin::with_manifest(manifest("p", &["echo"], false));
+        let spy = crate::test_support::MetricsSpy::new();
+        let ctx = context(permissive_engine(), Arc::new(AutoApprove)).with_metrics(spy.clone());
+
+        let out = gated_tool_call(&plugin, &ctx, "echo", serde_json::json!({"k": 1})).await;
+        assert!(out.is_success(), "çıktı: {out:?}");
+
+        let events = spy.snapshot();
+        assert_eq!(
+            events.len(),
+            1,
+            "native çağrı yalnız Call üretmeli: {events:?}"
+        );
+        match &events[0] {
+            PluginMetricEvent::Call {
+                plugin,
+                tool,
+                duration_us,
+                output_bytes,
+                ok,
+            } => {
+                assert_eq!(plugin, "test-plugin");
+                assert_eq!(tool, "echo");
+                assert!(*ok);
+                assert!(*output_bytes > 0, "serileştirilmiş gövde baytı > 0");
+                assert!(*duration_us < 60_000_000, "saçma süre: {duration_us}");
+            }
+            other => panic!("Call bekleniyordu, geldi: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn gate_rejections_emit_no_metrics() {
+        // Manifest ret: kapı yürütmeden döner → hiç olay yok (audit yazar).
+        let plugin = echo_plugin::EchoPlugin::with_manifest(manifest("p", &["a"], false));
+        let spy = crate::test_support::MetricsSpy::new();
+        let ctx = context(permissive_engine(), Arc::new(AutoApprove)).with_metrics(spy.clone());
+        let out = gated_tool_call(&plugin, &ctx, "b", serde_json::json!({})).await;
+        assert!(matches!(out, ToolOutput::Denied(_)));
+        assert!(spy.snapshot().is_empty(), "manifest ret olay üretmemeli");
+
+        // Politika ret: yine hiç olay yok.
+        let plugin = echo_plugin::EchoPlugin::with_manifest(manifest("p", &["fetch"], true))
+            .with_host_hint("api.untrusted.dev");
+        let policy = PolicyEngine::new(
+            hermes_security::FsAllowlist::default(),
+            NetworkEgress::deny_all(),
+            hermes_security::ExecutionPolicy::new(),
+        );
+        let spy = crate::test_support::MetricsSpy::new();
+        let ctx = context(policy, Arc::new(AutoApprove)).with_metrics(spy.clone());
+        let out = gated_tool_call(&plugin, &ctx, "fetch", serde_json::json!({})).await;
+        assert!(matches!(out, ToolOutput::Denied(_)));
+        assert!(spy.snapshot().is_empty(), "politika ret olay üretmemeli");
+    }
+
+    #[tokio::test]
+    async fn call_metric_marks_plugin_errors_not_ok() {
+        let plugin = echo_plugin::EchoPlugin::with_manifest(manifest("p", &["echo"], false))
+            .with_fixed_output(ToolOutput::Err("kötü kader".to_owned()));
+        let spy = crate::test_support::MetricsSpy::new();
+        let ctx = context(permissive_engine(), Arc::new(AutoApprove)).with_metrics(spy.clone());
+
+        let out = gated_tool_call(&plugin, &ctx, "echo", serde_json::json!({})).await;
+        assert!(!out.is_success(), "hata zarfı bekleniyordu: {out:?}");
+
+        let events = spy.snapshot();
+        match events.as_slice() {
+            [
+                PluginMetricEvent::Call {
+                    ok: false,
+                    output_bytes,
+                    ..
+                },
+            ] => {
+                assert!(*output_bytes > 0, "hata zarfı da bayt taşır");
+            }
+            other => panic!("tek Call (ok=false) bekleniyordu: {other:?}"),
+        }
     }
 
     #[tokio::test]

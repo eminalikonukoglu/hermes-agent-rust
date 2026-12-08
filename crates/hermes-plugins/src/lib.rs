@@ -6,15 +6,17 @@
 //! - [`manifest`] — TOML/JSON manifest sözleşmesi + doğrulama.
 //! - [`plugin`] — [`Plugin`] trait'i, [`PluginContext`] (güvenlik
 //!   politika motoru + kotalar + onay) ve [`gated_tool_call`] kapılı
-//!   çağrı akışı.
+//!   çağrı akışı; [`PluginMetricEvent`]/[`PluginMetricsSink`] fuel/token
+//!   muhasebe olay kanalı (faz 4 I).
 //! - [`registry`] — süreç içi native kayıt defteri + dosya tabanlı
 //!   registry dizini taraması/kurulumu (`hermes plugin list/install`).
 //! - [`remote`] — manifest URL → HTTP JSON tool çağrıları (mock
 //!   transport ile offline test edilebilir).
 //! - [`wasm`] — WASM plugin host: `feature = "wasm"` açıkken gerçek
 //!   wasmtime host'u (fuel/epoch/bellek limitleri, izin eşlemesi, tool
-//!   ABI v0); feature kapalıyken her yüklemeyi `Unsupported` ile reddeden
-//!   stub derlenir (modül her zaman vardır).
+//!   ABI v0, [`wasm::AsyncHostBridge`] async yetki köprüsü); feature
+//!   kapalıyken her yüklemeyi `Unsupported` ile reddeden stub derlenir
+//!   (modül her zaman vardır).
 //!
 //! Bağımlılık yönü: **plugins → security** (tek yönlü; security
 //! plugins'i bilmez).
@@ -31,15 +33,22 @@ pub use manifest::{
     PluginManifest, PluginMeta, PluginPermissions, PluginTools, SUPPORTED_API_MAJOR,
 };
 pub use manifest_error::ManifestError;
-pub use plugin::{Plugin, PluginContext, SecurityHints, gated_tool_call, summarize_args};
+pub use plugin::{
+    Plugin, PluginContext, PluginMetricEvent, PluginMetricsSink, SecurityHints, gated_tool_call,
+    summarize_args,
+};
 pub use plugin_error::PluginError;
 pub use registry::{
-    DiscoveredPlugin, NativePluginRegistry, RegisteredPlugin, RegistryError, ScanResult,
-    install_manifest, require_installed, scan_registry_dir,
+    DiscoveredPlugin, InstallOutcome, InstallSource, Installer, NativePluginRegistry,
+    RegisteredPlugin, RegistryError, ScanResult, install_manifest, require_installed,
+    scan_registry_dir,
 };
 pub use remote::{RemoteError, RemotePluginClient, RemoteTransport, ReqwestTransport, url_host};
 #[cfg(feature = "wasm")]
-pub use wasm::{FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin, WasmPluginHost};
+pub use wasm::{
+    AsyncBridgeHost, AsyncHostBridge, FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin,
+    WasmPluginHost,
+};
 
 /// Test yardımcıları (yalnızca test derlemelerinde): geçici dizin + `must`.
 #[cfg(test)]
@@ -91,6 +100,38 @@ pub(crate) mod test_support {
         match result {
             Ok(value) => value,
             Err(err) => panic!("testte beklenmedik hata: {err:?}"),
+        }
+    }
+
+    /// Muhasebe olaylarını kaydeden spy havuzu (fuel/token sözleşmesi
+    /// testleri: plugin.rs + wasm.rs ortak kullanımı).
+    pub(crate) struct MetricsSpy {
+        events: std::sync::Mutex<Vec<crate::plugin::PluginMetricEvent>>,
+    }
+
+    impl MetricsSpy {
+        /// `Arc` içinde kurar (havuz [`crate::plugin::PluginContext`]'e
+        /// `Arc<dyn PluginMetricsSink>` olarak takılır).
+        pub(crate) fn new() -> std::sync::Arc<Self> {
+            std::sync::Arc::new(Self {
+                events: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+
+        /// O anki olay dizisinin kopyası (sıra koruyarak).
+        pub(crate) fn snapshot(&self) -> Vec<crate::plugin::PluginMetricEvent> {
+            match self.events.lock() {
+                Ok(guard) => guard.clone(),
+                Err(_) => Vec::new(),
+            }
+        }
+    }
+
+    impl crate::plugin::PluginMetricsSink for MetricsSpy {
+        fn record(&self, event: crate::plugin::PluginMetricEvent) {
+            if let Ok(mut guard) = self.events.lock() {
+                guard.push(event);
+            }
         }
     }
 }

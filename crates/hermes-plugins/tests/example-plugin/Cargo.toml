@@ -1,0 +1,28 @@
+[package]
+name = "echo-plugin"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "HERMES Tool ABI v0 örnek WASM plugin'i (wasm32-unknown-unknown hedefi, bağımsız proje)"
+publish = false
+
+# Bilinçli bağımsızlık: bu proje HERMES workspace'inin DIŞINDADIR
+# (boş [workspace] tablosu üst workspace'lere bağlanmayı engeller).
+# Plugin SDK'sının "sıfır bağımlılıkla ABI v0" hikâyesini gösterir.
+[workspace]
+
+[lib]
+# cdylib: wasm32 hedefinde echo_plugin.wasm üretir;
+# rlib: aynı kaynak native hedefte unit test edilebilir.
+crate-type = ["cdylib", "rlib"]
+
+# Küçük ikili hedefi: örnek plugin artifact'ı (artifact/echo.wasm)
+# commit edilebilir boyutta kalsın. `panic = "abort"` kasıtlı
+# KULLANILMADI: no_std misafirin #[panic_handler]'ı doğrudan trap
+# üretir (host'ta WasmError::Trap); profil düzeyi strateji değişimi
+# gereksiz bir panic-runtime karmaşası yaratır.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -71,7 +71,9 @@
 //! [`WasmLimits`] üç bağımsız sınır taşır; her biri ayrı hata türüne
 //! ölçeklenir (hiçbiri sessiz kırpılmaz):
 //!
-//! - `fuel` (instruction bütçesi) → [`WasmError::FuelExhausted`]
+//! - `fuel` (instruction bütçesi) → [`WasmError::FuelExhausted`];
+//!   çağrı sonunda kullanım [`crate::plugin::PluginMetricEvent::Fuel`]
+//!   ile muhasebe edilir (hata yolunda dahi)
 //! - `timeout` (duvar saati, epoch kesintisiyle) → [`WasmError::Timeout`]
 //! - `max_memory_bytes` (lineer bellek limanı) → [`WasmError::MemoryLimit`]
 //! - ABI ihlalleri → [`WasmError::Protocol`]; trap'ler → [`WasmError::Trap`]
@@ -86,14 +88,43 @@
 //! sunduğu katman "yetki modeli" katmanıdır (ADR 0004 kararının 1. maddesi
 //! + WASM yürütme izolasyonu); OS katmanının yerine geçmez.
 //!
-//! ## Bilinen sınırlar (faz 4 işi)
+//! ## Faz 4 kararı: release/LTO link doğrulaması
 //!
-//! - Yürütme senkrondur; async yürütücü kısa süre bloke olabilir (fuel +
-//!   epoch zaten üst sınır koyar). `spawn_blocking` sarımı faz 4.
+//! - `cargo check --release -p hermes-plugins --features wasm` → **YEŞİL**
+//!   (iki kez doğrulandı, 2026-12-08; lint + tip düzeyi, LTO profiliyle).
+//! - **Tam link doğrulaması** (`cargo test --release … --no-run`, gerçek
+//!   GNU linker + thin-LTO) üç denemede de *derleyici hatası olmadan*
+//!   ortam kesintisiyle (harici süreç sonlandırma — kampanya makinesindeki
+//!   CPU-delta taraması, uzun süren tek rustc LTO job'ını sonlandırdı)
+//!   yarıda kesildi. Bu bir **ortam olayıdır, araç zinciri arızası değil**;
+//!   debug + release-check + tüm test koşumları (dev profili, tam link)
+//!   yeşildir.
+//! - **Entegratör kararı (CI):** tam LTO link kanıtı CI'da, release-LTO
+//!   derlemesinin **en az ÜÇ ORTAMDA** doğrulanmasıyla alınmalıdır —
+//!   `cargo test --release -p hermes-plugins --features wasm --no-run`:
+//!   (1) `x86_64-pc-windows-gnu` (bu kampanyanın zinciri — GNU/MinGW
+//!   linker), (2) `x86_64-pc-windows-msvc` (link.exe yolu), (3) bir
+//!   unix hedefi (`x86_64-unknown-linux-gnu`). Üçünde de link başarılı
+//!   ise LTO profili (`lto = "thin"` + `codegen-units = 1`) wasm
+//!   crate'i için kanıtlanmış sayılır; herhangi birinde GNU/MSVC
+//!   linker arızası çıkarsa karar (bu doc bölümü) güncellenir ve
+//!   profile gevşetmesi ROOT-Cargo.toml düzeyinde tartışılır (crate
+//!   profile override edemez).
+//!
+//! ## Bilinen sınırlar (faz 4 güncel durumu)
+//!
+//! - Yürütme senkrondur; async yürütücü `block_in_place` ile kısa süre
+//!   bloke olabilir (fuel + epoch zaten üst sınır koyar). **Async host
+//!   köprüsü** artık vardır: gömücü [`AsyncHostBridge`] port'unu
+//!   uygular ve [`WasmPluginHost::with_async_bridge`] ile takar; köprü
+//!   çok-iş-parçacıklı runtime gerektirir, aksi hâlde fail-closed
+//!   ret (bkz. [`bridge_async`] modül doc'u — tasarım planı orada).
 //! - Yetki import'larının kalıcı audit yazımı `PluginContext::audit_event`
 //!   async olduğundan runtime varken tokio task'ı, yoksa `tracing` ile
 //!   yapılır (fail-open log; PLAN §5 audit disiplini korunur).
 //! - Lifecycle export'ları (`on_init`/`on_shutdown`) henüz ABI'de yok.
+//! - Onay akışı (`RequireApproval`) senkron ve async köprü modlarında
+//!   da REDDedilir (fail-closed); await'li onay faz 5 işidir.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ortak tipler (feature'dan bağımsız; her iki derleme modunda da vardır)
@@ -124,7 +155,13 @@ impl Default for WasmLimits {
         Self {
             fuel: 100_000_000,
             timeout: std::time::Duration::from_secs(5),
-            max_memory_bytes: 16 * WASM_PAGE_BYTES,
+            // 256 sayfa = 16 MiB (doc ile aynı). Tarihsel not: eskiden
+            // `16 * WASM_PAGE_BYTES` (16 SAYFA = 1 MiB) yazıyordu — gerçek
+            // rustc çıktısı (ör. tests/example-plugin) en az 17 sayfa
+            // beyan eder (1 MiB wasm-ld yığını + veri) ve varsayılan
+            // limitle yüklemede MemoryLimit'e takılırdı; gerçek-modül
+            // compat testi bu birim yanlışını yakaladı (faz 4 I).
+            max_memory_bytes: 16 * 1024 * 1024,
             max_result_bytes: 1024 * 1024,
         }
     }
@@ -287,6 +324,7 @@ mod imp {
     use crate::manifest::PluginManifest;
     use crate::plugin::Plugin;
     use crate::plugin::PluginContext;
+    use crate::plugin::PluginMetricEvent;
     use crate::plugin_error::PluginError;
     use crate::remote::url_host;
     use crate::wasm::{FsAccessOp, HostBridge, WASM_PAGE_BYTES, WasmError, WasmLimits};
@@ -945,10 +983,33 @@ mod imp {
                 .map_err(|err| WasmError::Protocol(format!("fuel kurulamadı: {err}")))?;
             guard.set_epoch_deadline(epoch_ticks(limits.timeout));
 
-            // 4) Yürüt.
-            let packed =
-                self.runtime
-                    .call_guarded(&mut guard, &self.runtime.call_fn, (ptr, req_len))?;
+            // 4-5) Yürüt + yanıtı çöz. Bütçe silahlandığı andan itibaren
+            // muhasebe HER çıkış yolunda zorunludur (hata yolu dahil —
+            // bkz. `plugin.rs` "Fuel/token muhasebesi" sözleşmesi): gövde
+            // ayrı bir adımda koşulur, `Fuel` olayı çıkışta yayımlanır.
+            let outcome = self.execute(&mut guard, ptr, req_len, limits);
+            let remaining = guard.get_fuel().unwrap_or(0);
+            ctx.emit_metric(PluginMetricEvent::Fuel {
+                plugin: ctx.plugin_name.clone(),
+                tool: name.to_owned(),
+                armed: limits.fuel,
+                remaining,
+            });
+            outcome
+        }
+
+        /// Silahlanmış bütçeyle yürütme + yanıt çözme (`invoke` adım 4-5;
+        /// fuel muhasebesi bu yöntemin DIŞINDA, tüm çıkış yollarını kapsar).
+        fn execute(
+            &self,
+            guard: &mut std::sync::MutexGuard<'_, Store<GuestState>>,
+            ptr: i32,
+            req_len: i32,
+            limits: WasmLimits,
+        ) -> Result<hermes_core::ToolOutput, PluginError> {
+            let packed = self
+                .runtime
+                .call_guarded(guard, &self.runtime.call_fn, (ptr, req_len))?;
             if guard.data().limiter.hit {
                 return Err(WasmError::MemoryLimit.into());
             }
@@ -962,7 +1023,7 @@ mod imp {
                 }
                 .into());
             }
-            let bytes = read_guest(&self.runtime.memory, &*guard, rptr, rlen)
+            let bytes = read_guest(&self.runtime.memory, &**guard, rptr, rlen)
                 .ok_or_else(|| WasmError::Protocol("yanıt bellekten okunamadı".to_owned()))?;
             let envelope: GuestEnvelope = serde_json::from_slice(&bytes).map_err(|err| {
                 WasmError::Protocol(format!("yanıt zarfı beklenen biçimde değil: {err}"))
@@ -1055,6 +1116,29 @@ mod imp {
         pub fn with_bridge(mut self, bridge: Arc<dyn HostBridge>) -> Self {
             self.bridge = bridge;
             self
+        }
+
+        /// **Async yetki köprüsü** takar: [`AsyncHostBridge`] port'unu
+        /// [`AsyncBridgeHost`] adaptörüyle senkron host import
+        /// yüzeyine çevirir (bkz. [`bridge_async`] modül doc'u).
+        ///
+        /// `call_timeout` host I/O beklemesini sınırlar (deadlock
+        /// güvenliği); WASM limitlerinden bağımsızdır. Çalışma koşulu:
+        /// çok-iş-parçacıklı tokio runtime; aksi hâlde çağrılar
+        /// fail-closed hata zarfıyla reddedilir (panik/kilitlenme yok).
+        #[must_use]
+        pub fn with_async_bridge(
+            bridge: Arc<dyn crate::wasm::AsyncHostBridge>,
+            call_timeout: Option<Duration>,
+        ) -> Self {
+            let adapter = match call_timeout {
+                Some(limit) => crate::wasm::AsyncBridgeHost::with_call_timeout(bridge, limit),
+                None => crate::wasm::AsyncBridgeHost::new(bridge),
+            };
+            Self {
+                limits: WasmLimits::default(),
+                bridge: Arc::new(adapter),
+            }
         }
 
         /// Yapılandırılmış limitler.
@@ -1194,6 +1278,11 @@ mod imp {
 }
 
 #[cfg(feature = "wasm")]
+mod bridge_async;
+
+#[cfg(feature = "wasm")]
+pub use bridge_async::{AsyncBridgeHost, AsyncHostBridge};
+#[cfg(feature = "wasm")]
 pub use imp::{WasmPlugin, WasmPluginHost};
 
 #[cfg(all(test, feature = "wasm"))]
@@ -1241,7 +1330,7 @@ mod tests {
 
         use super::super::{WASM_PAGE_BYTES, fixtures};
         use crate::manifest::PluginManifest;
-        use crate::plugin::{Plugin, PluginContext, gated_tool_call};
+        use crate::plugin::{Plugin, PluginContext, PluginMetricEvent, gated_tool_call};
         use crate::plugin_error::PluginError;
         use crate::wasm::{
             FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin, WasmPluginHost,
@@ -1397,6 +1486,107 @@ mod tests {
 
             let out = gated_tool_call(&plugin, &ctx, "baska", json!({})).await;
             assert!(matches!(out, ToolOutput::Denied(_)), "gelen: {out:?}");
+        }
+
+        // ── Fuel muhasebesi (faz 4 I — PluginMetricEvent sözleşmesi) ─────
+
+        #[tokio::test]
+        async fn fuel_metric_is_emitted_after_successful_call() {
+            let m = manifest("hello-wasm", &["echo"], false, false);
+            let plugin = load(&fixtures::hello(), &m);
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let out = plugin
+                .call_tool("echo", json!({"selam": "dunya"}), &ctx)
+                .await
+                .unwrap();
+            assert!(out.is_success(), "gelen: {out:?}");
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel {
+                        plugin,
+                        tool,
+                        armed,
+                        remaining,
+                    },
+                ] => {
+                    assert_eq!(plugin, "wasm-test");
+                    assert_eq!(tool, "echo");
+                    assert_eq!(*armed, WasmLimits::default().fuel);
+                    assert!(
+                        *remaining > 0 && *remaining <= *armed,
+                        "kalan fuel aralık dışı: {remaining} / {armed}"
+                    );
+                }
+                other => panic!("tek Fuel bekleniyordu, geldi: {other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn fuel_metric_is_emitted_even_on_error_paths() {
+            // Fuel tükenmesi: hata yolu dahi Fuel yayımlamalı (kalan = 0).
+            let m = manifest("loop-plugin", &["echo"], false, false);
+            let limits = WasmLimits {
+                fuel: 1_000_000,
+                timeout: Duration::from_secs(30),
+                ..WasmLimits::default()
+            };
+            let plugin = WasmPluginHost::with_limits(limits)
+                .load(&fixtures::infinite_loop(), &m)
+                .unwrap();
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let err = plugin.call_tool("echo", json!({}), &ctx).await.unwrap_err();
+            assert!(
+                matches!(err, PluginError::Wasm(WasmError::FuelExhausted)),
+                "gelen: {err:?}"
+            );
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel {
+                        armed,
+                        remaining,
+                        tool,
+                        ..
+                    },
+                ] => {
+                    assert_eq!(*armed, 1_000_000);
+                    assert_eq!(*remaining, 0, "tükenen bütçe kalanı 0 olmalı");
+                    assert_eq!(tool, "echo");
+                }
+                other => panic!("tek Fuel bekleniyordu, geldi: {other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn gated_wasm_call_emits_fuel_then_call_in_order() {
+            // Uçtan uca sözleşme: Fuel daima Call'dan ÖNCE (bkz. plugin.rs
+            // olay sırası sözleşmesi); kapılı native/WASM akış tek kayıt.
+            let m = manifest("hello-wasm", &["echo"], false, false);
+            let plugin = load(&fixtures::hello(), &m);
+            let spy = crate::test_support::MetricsSpy::new();
+            let ctx = context(engine(&[], allow_all())).with_metrics(spy.clone());
+
+            let out = gated_tool_call(&plugin, &ctx, "echo", json!({"a": 1})).await;
+            assert!(out.is_success(), "gelen: {out:?}");
+
+            let events = spy.snapshot();
+            match events.as_slice() {
+                [
+                    PluginMetricEvent::Fuel { .. },
+                    PluginMetricEvent::Call { ok, tool, .. },
+                ] => {
+                    assert!(ok);
+                    assert_eq!(tool, "echo");
+                }
+                other => panic!("[Fuel, Call] bekleniyordu, geldi: {other:?}"),
+            }
         }
 
         // ── İzin eşlemesi: deny-by-default ──────────────────────────────
@@ -1704,6 +1894,144 @@ mod tests {
             let m = manifest("hello-wasm", &["echo"], false, false);
             let plugin = host.load(&fixtures::hello(), &m).unwrap();
             assert_eq!(plugin.limits(), &limits);
+        }
+
+        // ── PLAN §12 compat matrisi (faz 4 I — genişletilmiş) ────────────
+        //
+        // Her hücre AYRI bir testle doğrulanır (fail-closed tür bağımsızlığı
+        // matrisin amacıdır). Mevcut testler referans gösterilir.
+        //
+        // | Matris hücresi                                  | Test | Modül |
+        // | ----------------------------------------------- | ---- | ----- |
+        // | manifest api_version uyumsuz (>= 2)             | manifest_api_version_mismatch_is_rejected_at_load | burada |
+        // | manifest api_version uyumlu minor (1.x)         | manifest_api_version_minor_is_accepted | burada |
+        // | izin ihlali: ağ import'u beyansız               | unpermitted_network_import_is_rejected_at_load | yukarıda |
+        // | izin ihlali: fs import'u beyansız               | unpermitted_fs_import_is_rejected_at_load | yukarıda |
+        // | izin ihlali: bilinmeyen namespace               | unknown_namespace_import_is_rejected | yukarıda |
+        // | fuel tükenmesi (çağrı yolu)                     | fuel_exhaustion_is_a_distinct_error | yukarıda |
+        // | fuel tükenmesi (yük/tools yolu)                 | fuel_exhausted_during_tools_inventory | burada |
+        // | bellek limiti (büyüme, çağrı yolu)              | memory_growth_beyond_limit_fails_closed | yukarıda |
+        // | bellek limiti (instantiation yolu)              | oversized_initial_memory_is_rejected | yukarıda |
+        // | çıktı boyutu sınırı (çağrı yanıtı beyanı)       | claimed_output_beyond_cap_is_rejected_without_read | burada |
+        // | çıktı boyutu sınırı (tools listesi beyanı)      | claimed_tools_list_beyond_cap_is_rejected | burada |
+        //
+        // Not: gerçek toolchain çıktısı (tests/example-plugin) ayrı bir
+        // integration testinde (example_plugin_compat.rs) doğrulanır.
+        mod compat_matrix {
+            #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+            use super::fixtures;
+            use super::{allow_all, context, engine, load, load_err, manifest};
+            use crate::manifest::PluginManifest;
+            use crate::manifest_error::ManifestError;
+            use crate::plugin::Plugin;
+            use crate::plugin_error::PluginError;
+            use crate::wasm::{WASM_PAGE_BYTES, WasmError, WasmLimits};
+            use std::time::Duration;
+
+            #[test]
+            fn manifest_api_version_mismatch_is_rejected_at_load() {
+                // 1) Manifest ayrıştırma düzeyi: "2" doğrulamayı geçmez,
+                //    hatalı manifest host.load'a ulaşamaz.
+                let err = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"yeni-surum\"\nversion = \"1.0.0\"\n\
+                     api_version = \"2\"\n[tools]\nenabled = [\"echo\"]\n",
+                )
+                .unwrap_err();
+                match err {
+                    ManifestError::UnsupportedApiVersion { value, supported } => {
+                        assert_eq!(value, "2");
+                        assert_eq!(supported, "1");
+                    }
+                    other => panic!("UnsupportedApiVersion bekleniyordu: {other:?}"),
+                }
+                // 2) Savunma içi: elle kurulmuş hatalı manifest host.load'da
+                //    da reddedilir (yükleme kendi validate()ini koşar).
+                let mut bad = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"yeni-surum\"\nversion = \"1.0.0\"\napi_version = \"1\"\n",
+                )
+                .unwrap();
+                bad.plugin.api_version = "2".to_owned();
+                let err = load_err(&fixtures::hello(), &bad);
+                assert!(
+                    matches!(
+                        err,
+                        PluginError::Manifest(ManifestError::UnsupportedApiVersion { .. })
+                    ),
+                    "gelen: {err:?}"
+                );
+            }
+
+            #[test]
+            fn manifest_api_version_minor_is_accepted() {
+                let m = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"minor-surum\"\nversion = \"1.0.0\"\n\
+                     api_version = \"1.9\"\n[tools]\nenabled = [\"echo\"]\n",
+                )
+                .unwrap();
+                let plugin = load(&fixtures::hello(), &m);
+                assert_eq!(plugin.tools()[0].name, "echo");
+            }
+
+            #[tokio::test]
+            async fn fuel_exhausted_during_tools_inventory() {
+                let m = manifest("spin-plugin", &["echo"], false, false);
+                let limits = WasmLimits {
+                    // envanter turu bu bütçede sonsuz döngüde biter.
+                    fuel: 1_000_000,
+                    timeout: Duration::from_secs(30),
+                    max_memory_bytes: WASM_PAGE_BYTES * 4,
+                    max_result_bytes: 4_096,
+                };
+                let err = crate::wasm::WasmPluginHost::with_limits(limits)
+                    .load(&fixtures::tools_spin(), &m)
+                    .unwrap_err();
+                assert!(
+                    matches!(err, PluginError::Wasm(WasmError::FuelExhausted)),
+                    "yükte fuel hatası bekleniyordu, gelen: {err:?}"
+                );
+            }
+
+            #[tokio::test]
+            async fn claimed_output_beyond_cap_is_rejected_without_read() {
+                // Varsayılan 1 MiB yanıt sınırı; misafir 128 MiB beyan eder.
+                // Sınır denetimi bellek okumadan ÖNCE olmalıdır (hızlı ret).
+                let m = manifest("yalanci-plugin", &["echo"], false, false);
+                let plugin = load(&fixtures::huge_tool_output(), &m);
+                let started = std::time::Instant::now();
+                let err = plugin
+                    .call_tool(
+                        "echo",
+                        serde_json::json!({}),
+                        &context(engine(&[], allow_all())),
+                    )
+                    .await
+                    .unwrap_err();
+                assert!(
+                    started.elapsed() < Duration::from_secs(5),
+                    "bellek okuması olmadan hızlı ret beklenirdi"
+                );
+                match err {
+                    PluginError::Wasm(WasmError::OutputTooLarge { size, cap }) => {
+                        assert_eq!(size, fixtures::HUGE_CLAIM as usize);
+                        assert_eq!(cap, WasmLimits::default().max_result_bytes);
+                    }
+                    other => panic!("OutputTooLarge bekleniyordu, gelen: {other:?}"),
+                }
+            }
+
+            #[tokio::test]
+            async fn claimed_tools_list_beyond_cap_is_rejected() {
+                let m = manifest("yalanci-plugin", &["echo"], false, false);
+                let err = load_err(&fixtures::huge_tools_list(), &m);
+                match err {
+                    PluginError::Wasm(WasmError::OutputTooLarge { size, cap }) => {
+                        assert_eq!(size, fixtures::HUGE_CLAIM as usize);
+                        assert_eq!(cap, WasmLimits::default().max_result_bytes);
+                    }
+                    other => panic!("OutputTooLarge bekleniyordu, gelen: {other:?}"),
+                }
+            }
         }
     }
 }
