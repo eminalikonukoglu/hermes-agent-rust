@@ -12,6 +12,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
+
 use crate::delivery::{DeliveryId, DeliveryTracker, RetryPolicy};
 use crate::error::GatewayError;
 use crate::message::OutgoingMessage;
@@ -85,6 +87,12 @@ impl ReliableOutboundSender {
     /// * [`GatewayError::RateLimited`] — bucket'ta hak yok ya da sunucu 429,
     /// * transport/hat —[`OutboundSender::send`] sınıflandırması.
     pub async fn send(&self, message: OutgoingMessage) -> Result<DeliveryReceipt, GatewayError> {
+        self.send_inner(message).await
+    }
+
+    /// Gönderim mantığının gövdesi (inherent `send` ile trait yüzeyi aynı
+    /// yolu çağırır; isim çakışmasında özyineleme riski yoktur).
+    async fn send_inner(&self, message: OutgoingMessage) -> Result<DeliveryReceipt, GatewayError> {
         let channel = self.inner.channel().to_owned();
         let now = now_unix_ms();
 
@@ -170,5 +178,20 @@ impl ReliableOutboundSender {
             Ok(tracker) => tracker.stats().0,
             Err(_) => 0,
         }
+    }
+}
+
+/// [`OutboundSender`] yüzeyi: güvenilir sarmalayıcı, transport göndericisinin
+/// girdiği her yere (`Arc<dyn OutboundSender>`) doğrudan takılabilir.
+/// Kanal adı iç sarmalayıcıdan ([`OutboundSender::channel`]) gelir.
+#[async_trait]
+impl OutboundSender for ReliableOutboundSender {
+    fn channel(&self) -> &str {
+        self.inner.channel()
+    }
+
+    async fn send(&self, message: OutgoingMessage) -> Result<DeliveryReceipt, GatewayError> {
+        // Inherent gövdeye delege; trait yüzeyi ile aynı davranış.
+        self.send_inner(message).await
     }
 }
