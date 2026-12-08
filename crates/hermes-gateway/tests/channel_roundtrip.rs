@@ -83,6 +83,7 @@ async fn webhook_to_router_to_outbound_round_trip() {
             path: "/hooks/telegram".into(),
             headers: vec![],
             body: serde_json::to_vec(&webhook_body).unwrap(),
+            query: None,
         })
         .await
         .unwrap();

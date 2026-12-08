@@ -26,7 +26,7 @@
 - [x] **Slack** adapter (Events API; feature `slack`)
 - [ ] **Matrix** adapter (client-server API; feature `matrix`)
 - [ ] **WhatsApp Cloud API** adapter (feature `whatsapp`)
-- [ ] Webhook + REST + WebSocket kanalları (core, feature'sız)
+- [x] Webhook + REST + WebSocket kanalları (core, feature'sız)
 - [ ] Platform başına rate limit + retry/delivery tracking entegrasyonu (`rate_limit.rs`, `reliable.rs`)
 - [ ] Her adapter için offline test: fake transport (wiremock/fake WS) + message normalization golden'ları
 - [ ] SDK yok: platform client'ları `reqwest` + serde ile elle; feature başına crate-local pin
