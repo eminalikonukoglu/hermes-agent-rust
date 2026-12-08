@@ -218,23 +218,32 @@ yöneltici okunur — criterion summary
 
 ### 7.5 Senaryo 6 — uzun koşu stabilitesi
 
-**Pilot (300 sn, koşum 13:26:55Z; tam 1 saatlik koşum bu bölümü
-güncelleyecektir):**
+**Tam koşum (1 saat, 3600 sn / 500 ms tick; koşum başlangıcı
+2026-12-08T14:35:31Z; ~60,1 dk; koşum öncesi 5 `cargo,rustc` süreci —
+tümü CPU≈0 atil, fiilî derleme yükü YOK: sessiz pencere):**
 
-| Metrik | Değer (300 sn pilot) |
-| --- | --- |
-| Turn gecikmesi p50/p95/p99 (ms) | 164.119 / 1.289.922 / 1.995.863 |
-| İlk yarı p50 → ikinci yarı p50 (ms) | 237.183 → 86.262 |
-| Latency drift (iki-yarı p50, %) | −63.631 (ısınma etkisi: ilk turlar yavaş) |
-| Working set ilk/son/max (MB) | 6.9 / 6.9 / 6.9 |
-| Working set büyüme (MB/saat) | +0.468 |
-| Turn tamamlandı/hata · checkpoint hatası | 447/0 · 0 |
+| Metrik | Değer (1 saat) | Pilot (300 sn) |
+| --- | --- | --- |
+| Örnek / turn tamamlandı/hata | 6700 · 6700/0 | 447 · 447/0 |
+| Turn gecikmesi p50 (ms) | 2.983 | 164.119 |
+| Turn gecikmesi p95 (ms) | 299.381 | 1.289.922 |
+| Turn gecikmesi p99 (ms) | 707.217 | 1.995.863 |
+| İlk yarı p50 → ikinci yarı p50 (ms) | 3.350 → 2.997 | 237.183 → 86.262 |
+| Latency drift (iki-yarı p50, %) | −10.531 | −63.631 |
+| Working set ilk/son/max (MB) | 6.9 / 7.4 / 7.4 | 6.9 / 6.9 / 6.9 |
+| Working set büyüme (MB/saat) | +0.543 | +0.468 |
+| Checkpoint yazım hatası | 0 | 0 |
 
-> Pilot notu: turn gecikmesi tam hattı (plan → gateway → checkpoint dosya
-> yazımı) ölçer; kuyruk (p95 ~1,3 sn) checkpoint dosya yazımlarının
-> dosya-sistemi/AV etkileşimini içerir. Working set 6,9 MB'de sabittir —
-> bellek sızıntısı sinyali YOK. Tam 1 saatlik koşum aynı disiplinle
-> koşulup bu tabloyu günceller.
+> **Okuma:** steady-state turn p50 ~3 ms (pilotun 164 ms'lik p50'si ilk
+> turların ısınma etkisiydi; 1 saatlik pencerede ısınma örnekler içinde
+> erir). Kuyruk (p95 ~0,3 sn, p99 ~0,7 sn) checkpoint dosya yazımlarının
+> dosya-sistemi/AV etkileşimini taşır; turn başına yeni checkpoint dosyası
+> yazılır (`longrun-N` oturumları) — kalıcılık bütünlüğü için kasıtlıdır.
+> **Bellek: working set 6,9 → 7,4 MB (+0,543 MB/saat; 6.700 turda
+> plato) — sızıntı sinyali YOK.** Drift −%10,5: ikinci yarı p50 birinci
+> yarıdan hafif düşük (ısınma sonrası oturma); regressif büyüme sinyali YOK.
+> Hiçbir tur hata ile kapanmadı ve checkpoint hatası üretmedi — 1 saat
+> kesintisiz çalışma sözleşmesi sağlanır.
 
 ### 7.6 Karşılaştırma protokolü (`hermes-bench-compare/v1`)
 

@@ -31,7 +31,7 @@
 - [x] **Karşılaştırma protokolü**: base-hermes (Python) ile karşılaştırma hattı — aynı makine/model/prompt/veri şeması; koşum betiği (`scripts/bench-compare.ps1`), şema doğrulaması ve sonuç tablosu üreticisi (koşumun kendisi manuel; hattı hazır teslim et)
 - [x] `hermes bench --compare` sözleşmesi (protokol çıktısını okuyup tablo üretir)
 - [x] Profiling altyapısı: `--profile profiling` (debuginfo + opt) custom profili + flamegraph uyumlu örnekleme notu (Windows alternatifleri dahil, doc)
-- [ ] BENCHMARKS.md'yi yeni koşularla güncelle (yöntem, tarih, profil, makine etiketleri tam)
+- [x] BENCHMARKS.md'yi yeni koşularla güncelle (yöntem, tarih, profil, makine etiketleri tam)
 
 ## G — Security audit + fault injection + stress (`phase4/g-audit-stress`)
 
