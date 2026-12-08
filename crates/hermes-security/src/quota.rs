@@ -1,4 +1,4 @@
-//! Kaynak kotaları: CPU/bellek/çıktı/arayan sınırları ve enforce
+//! Kaynak kotaları: CPU/bellek/çıktı/token/arayan sınırları ve enforce
 //! yardımcıları.
 //!
 //! [`ResourceQuotas`] **tanım**, [`QuotaState`] **durum**, [`QuotaDecision`]
@@ -9,11 +9,16 @@
 //!   pencere; çağrı öncesi).
 //! - `max_output_bytes` → [`ResourceQuotas::check_output`] (çağrı
 //!   başına/toplam çıktı birikimi).
+//! - `max_tokens` → [`ResourceQuotas::check_tokens`] (turn/bağlam başına
+//!   token birikimi; PLAN §14 "token quotas" satırının karşılığı).
 //! - `max_cpu_secs` → [`ResourceQuotas::check_cpu`] (ölçülen süreyle
 //!   karşılaştırma; gerçek CPU sayacı OS kaynaklı izlemede Phase 4).
 //! - `max_mem_mb` → süreç bazlı izlemeye danışma limiti; enforce
 //!   ([`ResourceQuotas::mem_budget_bytes`]) dış bellek ölçerlerle birlikte
 //!   kullanılır.
+//!
+//! Tüm birikimli kotaların ortak değişmezi: **ret, birikimi değiştirmez**
+//! (ret edilen hak tüketmez) ve karar model-dostu ayrıntı taşır.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -29,6 +34,8 @@ pub enum QuotaKind {
     MemoryMb,
     /// Çıktı baytı bütçesi.
     OutputBytes,
+    /// Turn/bağlam token bütçesi.
+    Tokens,
     /// Dakikada çağrı sayısı.
     CallsPerMinute,
 }
@@ -41,6 +48,7 @@ impl QuotaKind {
             Self::CpuSeconds => "cpu_saniye",
             Self::MemoryMb => "bellek_mb",
             Self::OutputBytes => "cikti_bayt",
+            Self::Tokens => "token",
             Self::CallsPerMinute => "cagri_dakika",
         }
     }
@@ -56,6 +64,11 @@ pub struct ResourceQuotas {
     pub max_mem_mb: u64,
     /// Tek çağrının üretebileceği en fazla çıktı (bayt, kümülatif).
     pub max_output_bytes: u64,
+    /// Turn/bağlam için token bütçesi (kümülatif).
+    ///
+    /// Varsayılan 1_000_000: normal turn'leri rahat kaldıran ama kaçak
+    /// döngüyü sınırlayan runaway korumasıdır (PLAN §14 "token quotas").
+    pub max_tokens: u64,
     /// Kayan 60 saniyelik pencerede en fazla çağrı sayısı.
     pub max_calls_per_min: u32,
 }
@@ -66,6 +79,7 @@ impl Default for ResourceQuotas {
             max_cpu_secs: 30,
             max_mem_mb: 512,
             max_output_bytes: 1024 * 1024,
+            max_tokens: 1_000_000,
             max_calls_per_min: 60,
         }
     }
@@ -124,6 +138,26 @@ impl ResourceQuotas {
         QuotaDecision::Allowed
     }
 
+    /// Token bütçesini denetler ve (izin varsa) biriktirir.
+    ///
+    /// Kümülatiftir (turn/bağlam başına): toplam `state.tokens_used +
+    /// tokens` sınırı aşarsa ret. Ret durumunda birikim değişmez — ret
+    /// edilen token hakkı tüketilmez.
+    pub fn check_tokens(&self, state: &mut QuotaState, tokens: u64) -> QuotaDecision {
+        let projected = state.tokens_used.saturating_add(tokens);
+        if projected > self.max_tokens {
+            return QuotaDecision::Exceeded {
+                quota: QuotaKind::Tokens,
+                detail: format!(
+                    "token bütçesi {max}; {projected} token olurdu",
+                    max = self.max_tokens
+                ),
+            };
+        }
+        state.tokens_used = projected;
+        QuotaDecision::Allowed
+    }
+
     /// Ölçülen süreyi CPU bütçesiyle karşılaştırır.
     #[must_use]
     pub fn check_cpu(&self, elapsed: Duration) -> QuotaDecision {
@@ -141,13 +175,15 @@ impl ResourceQuotas {
     }
 }
 
-/// Kota izleme durumu: çağrı penceresi + çıktı birikimi.
+/// Kota izleme durumu: çağrı penceresi + çıktı/token birikimi.
 #[derive(Debug, Clone, Default)]
 pub struct QuotaState {
     /// Son çağrıların zaman damgaları (kayan pencere).
     pub call_window: VecDeque<std::time::Instant>,
     /// Bu kez/bağlam için biriken çıktı baytı.
     pub output_bytes: u64,
+    /// Bu turn/bağlam için biriken token sayısı.
+    pub tokens_used: u64,
 }
 
 impl QuotaState {
@@ -204,7 +240,15 @@ mod tests {
             max_calls_per_min: calls,
             max_output_bytes: output,
             max_cpu_secs: cpu,
+            max_tokens: 1_000_000,
             max_mem_mb: 512,
+        }
+    }
+
+    fn quotas_with_tokens(calls: u32, output: u64, cpu: u64, tokens: u64) -> ResourceQuotas {
+        ResourceQuotas {
+            max_tokens: tokens,
+            ..quotas(calls, output, cpu)
         }
     }
 
@@ -306,5 +350,57 @@ mod tests {
         assert!(!q.check_call(&mut state, Instant::now()).is_allowed());
         assert!(!q.check_output(&mut state, 1).is_allowed());
         assert!(!q.check_cpu(Duration::from_millis(1)).is_allowed());
+    }
+
+    #[test]
+    fn token_quota_is_cumulative_and_ret_does_not_consume() {
+        let q = quotas_with_tokens(10, 1_000, 10, 500);
+        let mut state = QuotaState::new();
+
+        assert!(q.check_tokens(&mut state, 300).is_allowed());
+        assert_eq!(state.tokens_used, 300);
+
+        // Sınırda izin: 300 + 200 = 500 == bütçe.
+        assert!(q.check_tokens(&mut state, 200).is_allowed());
+        assert_eq!(state.tokens_used, 500);
+
+        // Aşım: ret, birikim değişmez.
+        let denied = q.check_tokens(&mut state, 1);
+        match denied {
+            QuotaDecision::Exceeded { quota, detail } => {
+                assert_eq!(quota, QuotaKind::Tokens);
+                assert_eq!(quota.as_label(), "token");
+                assert!(detail.contains("501"), "ayrıntı: {detail}");
+            }
+            other => panic!("Exceeded bekleniyordu, geldi: {other:?}"),
+        }
+        assert_eq!(state.tokens_used, 500, "ret hak tüketmemeli");
+    }
+
+    #[test]
+    fn token_quota_huge_chunk_saturates_without_panic() {
+        let q = quotas_with_tokens(10, 1_000, 10, 100);
+        let mut state = QuotaState::new();
+        // u64 taşması tokmağı: dev bir talep ret döner, panic yok.
+        let denied = q.check_tokens(&mut state, u64::MAX);
+        assert!(!denied.is_allowed());
+        assert_eq!(state.tokens_used, 0);
+    }
+
+    #[test]
+    fn mem_budget_saturates_at_extreme_config() {
+        let q = ResourceQuotas {
+            max_mem_mb: u64::MAX,
+            ..ResourceQuotas::default()
+        };
+        assert_eq!(q.mem_budget_bytes(), u64::MAX, "taşma tokmak: saturating");
+    }
+
+    #[test]
+    fn defaults_include_token_budget() {
+        let q = ResourceQuotas::default();
+        assert_eq!(q.max_tokens, 1_000_000, "runaway koruması varsayılanı");
+        let json = serde_json::to_string(&q).unwrap();
+        assert!(json.contains("max_tokens"), "serileştirme: {json}");
     }
 }
