@@ -77,8 +77,8 @@
 
 **Sahip:** `hermes-tools`, `hermes-gateway`
 
-- [ ] `docs/adr/0007` + D'nin entegratör notlarını oku (EKSIKLER.md Phase 3 bölümü altındaki notlar)
-- [ ] **hermes-tools ↔ VersionLedger CAS**: paylaşılan dosya yazmalarında `hermes-multiagent::conflict::VersionLedger` kullanımı; **claim alımı `hermes-scheduler::ClaimRegistry`'den** + dispatch sırasında kira otomatik yenileme (deadline'a göre — ADR 0007 sözleşmesi); conflict'te `ConflictDetected` → tool hataya dönüştürülür
+- [x] `docs/adr/0007` + D'nin entegratör notlarını oku (EKSIKLER.md Phase 3 bölümü altındaki notlar)
+- [x] **hermes-tools ↔ VersionLedger CAS**: paylaşılan dosya yazmalarında `hermes-multiagent::conflict::VersionLedger` kullanımı; **claim alımı `hermes-scheduler::ClaimRegistry`'den** + dispatch sırasında kira otomatik yenileme (deadline'a göre — ADR 0007 sözleşmesi); conflict'te `ConflictDetected` → tool hataya dönüştürülür *(cas.rs: SharedWriteGate/SharedLease + LeaseKeeper (ADR 0007 TTL formülü) + execute_call_claimed (kira → CAS ön-denetim → dispatch → commit → release); ConflictDetected model-dostu Err gövdesi; 12 test)*
 - [ ] **Gateway Discord — Resume/oturum yenileme**: op7 Reconnect/Resume akışı (A'nın bilinçli boşluğu), sequencenin tutulması, oturum düşerse backoff'lu yeniden bağlanma
 - [ ] **Gateway Discord — Interactions doğrulama**: Ed25519 imza doğrulama (HTTP interactions endpoint sözleşmesi; `ed25519-dalek` crate-local pin, offline test)
 - [ ] **Email adapter** (PLAN §11 "sonraki aşama" listesi): SMTP giden + IMAP poll giden-gelen iskeleti; fake SMTP sunucu ile offline test; feature `email`
