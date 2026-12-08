@@ -1,0 +1,43 @@
+﻿HERMES RUST - Phase 4 F criterion ozeti (bench profili, opt-level 3, codegen-units=16 env override)
+Koşum: 2026-12-08 (UTC 13:0x-13:1x) · cargo bench -p hermes-runtime · sample_size=10, warm-up 300 ms, measurement 1 s
+Koşum öncesi yuk: 3 cargo/rustc sureci (dusuk CPU - diger agentlarin atil/bekleyen surecleri)
+Oran karsilastirmalari Phase 3 "E" debug-profil koşusuna gore (BENCHMARKS.md s5) yoneltici; profiller farkli.
+---
+test runtime::tests::approval_mode_selects_the_explicit_sink ... ignored
+test runtime::tests::cdp_port_env_is_validated ... ignored
+test runtime::tests::checkpoint_store_selection_matrix ... ignored
+test runtime::tests::default_tool_set_keeps_filesystem_only ... ignored
+test runtime::tests::deny_mode_config_drives_rejection_through_full_turn ... ignored
+test runtime::tests::empty_prompt_skips_plan_but_completes_turn ... ignored
+test runtime::tests::from_config_picks_mock_when_no_base_url ... ignored
+test runtime::tests::full_turn_with_tool_round_via_public_api ... ignored
+test runtime::tests::invalid_tool_set_spec_fails_config_build ... ignored
+test runtime::tests::known_provider_kinds_resolve_to_their_profiles ... ignored
+test runtime::tests::multi_step_plan_produces_ordered_waves ... ignored
+test runtime::tests::offline_default_runtime_runs_single_turn ... ignored
+test runtime::tests::scripted_script_exhaustion_falls_back_to_echo ... ignored
+test runtime::tests::sqlite_checkpoint_store_round_trips_snapshot ... ignored
+test runtime::tests::tool_sets_register_terminal_web_code_and_browser_tools ... ignored
+test runtime::tests::unknown_or_missing_kind_falls_back_to_generic_path ... ignored
+test tool_runtime::tests::auto_sink_warns_only_for_high_risk ... ignored
+test tool_runtime::tests::broken_arguments_yield_error_result ... ignored
+test tool_runtime::tests::deny_sink_rejects_high_risk_tool_call ... ignored
+test tool_runtime::tests::executes_calls_in_request_order ... ignored
+test tool_runtime::tests::risk_names_match_serde_snake_case ... ignored
+test tool_runtime::tests::tool_names_lists_registered_tools ... ignored
+test tool_runtime::tests::unknown_tool_yields_error_result_not_turn_failure ... ignored
+test tool_runtime::tests::with_approver_overrides_initial_sink ... ignored
+dag_orchestration/wave_cycle_100_plus_chain_10
+time:   [192.74 ┬Ás 207.61 ┬Ás 218.01 ┬Ás]
+thrpt:  [504.56 Kelem/s 529.84 Kelem/s 570.72 Kelem/s]
+tool_dispatch/echo_call time:   [1.9697 ┬Ás 1.9796 ┬Ás 1.9893 ┬Ás]
+thrpt:  [502.70 Kelem/s 505.16 Kelem/s 507.69 Kelem/s]
+memory_recall/hybrid_retrieve
+time:   [710.88 ┬Ás 737.21 ┬Ás 776.95 ┬Ás]
+thrpt:  [1.2871 Kelem/s 1.3565 Kelem/s 1.4067 Kelem/s]
+queue_tool_calls/agent_batch_100
+time:   [184.82 ┬Ás 185.60 ┬Ás 186.43 ┬Ás]
+thrpt:  [536.41 Kelem/s 538.80 Kelem/s 541.07 Kelem/s]
+queue_messages/pump_1000
+time:   [610.03 ┬Ás 638.96 ┬Ás 663.99 ┬Ás]
+thrpt:  [1.5061 Melem/s 1.5650 Melem/s 1.6393 Melem/s]

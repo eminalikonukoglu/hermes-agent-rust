@@ -44,10 +44,10 @@ pub struct CompareSide {
     /// Koşum zamanı (ISO-8601 UTC).
     pub generated_at_utc: String,
     /// Derleme profili (yayın protokolü ister; alan opsiyoneldir).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     /// Makine yükü/istisna notu (dürüstlük kuralı).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     /// Makine etiketleri.
     pub machine: CompareMachine,
@@ -64,7 +64,7 @@ pub struct CompareMachine {
     /// Mimari.
     pub arch: String,
     /// Mantıksal çekirdek sayısı (opsiyonel).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cores: Option<usize>,
 }
 
@@ -85,10 +85,10 @@ pub struct CompareScenario {
     /// Nearest-rank p99.
     pub p99: f64,
     /// Ortalama (yalnız referans; PLAN §21.5).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mean: Option<f64>,
     /// Toplu akış throughput'u (op/s; latency metriklerinde verilmez).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub throughput_ops_per_sec: Option<f64>,
     /// Yön: latency için `true` (varsayılan), throughput için `false`.
     #[serde(default = "default_lower_is_better")]

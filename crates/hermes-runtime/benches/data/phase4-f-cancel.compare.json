@@ -1,0 +1,33 @@
+{
+  "schema": "hermes-bench-compare/v1",
+  "side": "rust",
+  "generated_at_utc": "2026-12-08T13:07:35Z",
+  "profile": "release",
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cores": 28
+  },
+  "scenarios": [
+    {
+      "id": "cancel_latency",
+      "unit": "ms/op",
+      "samples": 5,
+      "p50": 0.0854,
+      "p95": 0.2431,
+      "p99": 0.2431,
+      "mean": 0.12898000000000004,
+      "lower_is_better": true
+    },
+    {
+      "id": "cancel_recovery",
+      "unit": "ms/op",
+      "samples": 1,
+      "p50": 6.1944,
+      "p95": 6.1944,
+      "p99": 6.1944,
+      "mean": 6.1944,
+      "lower_is_better": true
+    }
+  ]
+}

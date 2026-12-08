@@ -24,7 +24,7 @@
 
 **Sahip:** `hermes-runtime` (benches/CLI), `BENCHMARKS.md`, `scripts/`
 
-- [ ] **Release profil benchmark yenilemesi** — BENCHMARKS.md'deki debug-profil notunu kapat: `cargo bench` (bench profili, opt-level 3) ile 4 criterion bench + CLI protokolü sessiz makinede (diğer agentların derlemesi azalırken) yeniden koş; ölçüm tarih/profil etiketiyle BENCHMARKS.md'ye işle
+- [x] **Release profil benchmark yenilemesi** — BENCHMARKS.md'deki debug-profil notunu kapat: `cargo bench` (bench profili, opt-level 3) ile 4 criterion bench + CLI protokolü sessiz makinede (diğer agentların derlemesi azalırken) yeniden koş; ölçüm tarih/profil etiketiyle BENCHMARKS.md'ye işle
 - [x] **Senaryo 6 — 1 saat kesintisiz çalışma**: mock provider ile uzun koşu; RAM (working set) ve latency stabilitesi örneklemesi; rapor çıktısı (sürümlenebilir JSON)
 - [x] **Senaryo 7 — Provider timeout + fallback**: wiremock ile kesinti senaryoları (timeout, 5xx, yarı-yanıt); fallback zinciri davranış ölçümü
 - [x] **Senaryo 10 — Cancellation ve recovery**: iptal + recovery yolunun gecikme profili
