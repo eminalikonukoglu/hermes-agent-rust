@@ -1,0 +1,33 @@
+{
+  "scenario": "policy-engine-stress",
+  "profile": "debug",
+  "date": "2026-12-08",
+  "machine": "Windows, 5 paralel agent I/O yükü altında (gürültülü ortam; mutlak değer değil regresyon taban çizgisi)",
+  "rules": {
+    "fs_patterns": 10000,
+    "egress_allow": 10000,
+    "egress_deny": 1000
+  },
+  "decisions_total": 1800,
+  "throughput_decisions_per_sec": 413.1,
+  "latency_us": {
+    "fs_hit_early": { "p50": 7, "p95": 14, "p99": 19 },
+    "fs_hit_late": { "p50": 5035, "p95": 6156, "p99": 7661 },
+    "fs_deny_miss": { "p50": 5362, "p95": 7053, "p99": 9085 },
+    "egress_allow_hit": { "p50": 436, "p95": 522, "p99": 582 },
+    "egress_deny_listed": { "p50": 143, "p95": 172, "p99": 196 },
+    "egress_default_deny": { "p50": 3112, "p95": 3441, "p99": 3728 }
+  },
+  "memory_stability": {
+    "method": "test sürecinin Windows PrivateMemorySize64 dış örneklemesi (yaklaşık üst gözlem)",
+    "batches": 8,
+    "decisions_per_batch": 1500,
+    "max_growth_bytes": 98304,
+    "assert_bound_bytes": 16777216,
+    "verdict": "tekrarlı ölçümde artış yok (≈96 KiB dalgalanma, OS sayfalama gürültüsü içinde)"
+  },
+  "notes": [
+    "Karar yolu O(kural_sayısı) doğrusal taramadır; 10K ölçekte fs deny ~5-9 ms (debug).",
+    "İyileştirme kalemi (istenirse): desen kovalama/önek indeksi — Phase 4 kapsamında yapılmadı, karar notu doc'ta."
+  ]
+}

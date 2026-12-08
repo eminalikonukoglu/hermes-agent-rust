@@ -14,7 +14,9 @@
 //!   [`approval::CallbackBased`] somutlaşmaları.
 //! - [`secrets`] — [`secrets::SecretVault`] port'u ([`secrets::EnvSecretVault`])
 //!   ve `redact_secrets` maskelermesi.
-//! - [`audit`] — append-only JSONL [`audit::AuditLog`] (boyut sınırında rotasyon).
+//! - [`audit`] — append-only JSONL [`audit::AuditLog`] (boyut sınırında rotasyon)
+//!   ve tamper-evident zincir: [`audit::SealedAuditLog`] + [`audit::verify_audit_chain`]
+//!   (PLAN §14 "Immutable audit events").
 //! - [`quota`] — [`quota::ResourceQuotas`] kaynak kotaları ve enforce yardımcıları.
 //!
 //! Tasarım kuralları: `unsafe` yok, hiçbir ağ/process bağımlılığı yok
@@ -33,7 +35,10 @@ pub use allowlist::{FsAllowlist, PolicyError};
 pub use approval::{
     ApprovalHandler, ApprovalRequest, ApprovalVerdict, AutoApprove, CallbackBased, DenyAll,
 };
-pub use audit::{AuditEvent, AuditLog, DEFAULT_MAX_FILE_BYTES};
+pub use audit::{
+    AuditEvent, AuditLog, CHAIN_GENESIS, ChainReport, DEFAULT_MAX_FILE_BYTES, SealedAuditLog,
+    SealedEntry, verify_audit_chain,
+};
 pub use egress::{EgressDefault, NetworkEgress};
 pub use policy::{Decision, ExecutionPolicy, MediumAction, PolicyEngine};
 pub use quota::{QuotaDecision, QuotaKind, QuotaState, ResourceQuotas};

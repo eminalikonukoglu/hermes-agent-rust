@@ -10,13 +10,17 @@
 //!
 //! Kural seti (varsayılan):
 //!
-//! - Anahtar-değer biçimi: `password=…`, `api-key: …`, `token …` vb.
-//!   (büyük/küçük harf duyarsız; ayraç `=`, `:` veya boşluk; değer tırnak
+//! - Anahtar-değer biçimi: `password=…`, `api-key: …`, `token …`,
+//!   `"api_key": "…"` (JSON tırnaklı anahtar dahil) vb. (büyük/küçük harf
+//!   duyarsız; ayraç `=`, `:`, boşluk veya JSON tırnağı; değer tırnak
 //!   içinde olabilir).
 //! - Taşıma şeması: `Bearer …` / `Authorization: Bearer …` (şema sözcüğü
 //!   korunur, değer maskelenir).
-//! - Ön ek token'ları: `sk-…` (OpenAI tarzı; en az 8 devam karakteri,
-//!   kelime sınırı zorunlu — `task-…` eşleşmez).
+//! - Ön ek token'ları: `sk-…` (OpenAI tarzı), `ghp_`/`gho_`/`ghs_`
+//!   (GitHub), `xoxb-`/`xoxp-`/`xoxa-`/`xoxs-` (Slack), `AIza…` (Google) —
+//!   en az N devam karakteri, kelime sınırı zorunlu (`task-…` eşleşmez).
+//! - Webhook: `webhook_url: …` ve `webhooks/…` bölgesini maskeler
+//!   (Discord/Slack webhook sızıntı sınıfı; geniş ama fail-safe).
 //!
 //! Yanlış pozitifleri sınırlandırmak için değerler en az
 //! [`MIN_VALUE_CHARS`] karakterdir.
@@ -31,6 +35,15 @@ pub const MIN_VALUE_CHARS: usize = 4;
 
 /// `sk-` ön ekli token'larda zorunlu devam karakteri sayısı.
 const SK_PREFIX_MIN_CONT: usize = 8;
+
+/// GitHub token ön eklerinde (`ghp_` vb.) zorunlu devam karakteri sayısı.
+const GH_PREFIX_MIN_CONT: usize = 8;
+
+/// Slack token ön eklerinde (`xoxb-` vb.) zorunlu devam karakteri sayısı.
+const SLACK_PREFIX_MIN_CONT: usize = 6;
+
+/// Google API anahtarı ön ekinde (`AIza…`) zorunlu devam karakteri sayısı.
+const GOOGLE_PREFIX_MIN_CONT: usize = 10;
 
 /// Sır okuma port'u: vault arka uçları (env, dosya, OS keyring, bulut
 /// secret manager) bu trait'i uygular. Dönen değer **ham**dır; asla
@@ -174,7 +187,15 @@ pub struct SecretRules {
 }
 
 impl SecretRules {
-    /// Standart kural seti: bearer/api-key/sk-/password ailesi.
+    /// Standart kural seti: bearer/api-key/sk-/password ailesi + gateway
+    /// ve sağlayıcı token kalıpları.
+    ///
+    /// Eklenen kalıplar (Phase 4 G kara-liste taramasının bulguları):
+    /// * `ghp_`/`gho_`/`ghs_` — GitHub PAT/bot/server token ön ekleri.
+    /// * `xoxb-`/`xoxp-`/`xoxa-`/`xoxs-` — Slack token ailesi.
+    /// * `AIza` — Google API anahtarı ön eki.
+    /// * `webhook_url` / `webhooks` — Discord/Slack webhook adresleri
+    ///   (gövdedeki kimlik + token bölümünü maskeler; geniş, fail-safe).
     #[must_use]
     pub fn builtin() -> Self {
         let keywords = [
@@ -185,6 +206,7 @@ impl SecretRules {
             "auth-token",
             "x-api-key",
             "private_key",
+            "webhook_url",
             "api_key",
             "api-key",
             "apikey",
@@ -192,13 +214,26 @@ impl SecretRules {
             "secret",
             "passwd",
             "bearer",
+            "webhooks",
             "token",
             "pwd",
         ]
         .iter()
         .map(|s| (*s).to_owned())
         .collect();
-        let prefixes = vec![("sk-".to_owned(), SK_PREFIX_MIN_CONT)];
+        let prefixes = vec![
+            ("sk-".to_owned(), SK_PREFIX_MIN_CONT),
+            ("ghp_".to_owned(), GH_PREFIX_MIN_CONT),
+            ("gho_".to_owned(), GH_PREFIX_MIN_CONT),
+            ("ghs_".to_owned(), GH_PREFIX_MIN_CONT),
+            ("xoxb-".to_owned(), SLACK_PREFIX_MIN_CONT),
+            ("xoxp-".to_owned(), SLACK_PREFIX_MIN_CONT),
+            ("xoxa-".to_owned(), SLACK_PREFIX_MIN_CONT),
+            ("xoxs-".to_owned(), SLACK_PREFIX_MIN_CONT),
+            // Not: ön ekler eşlemede küçük harfle karşılaştırılır; burada
+            // da küçük yazılır (with_prefix normalizasyonuyla tutarlı).
+            ("aiza".to_owned(), GOOGLE_PREFIX_MIN_CONT),
+        ];
         Self { keywords, prefixes }
     }
 
@@ -217,9 +252,12 @@ impl SecretRules {
     }
 
     /// Ek ön ek kuralı: ön ek + en az `min_cont` devam karakteri.
+    ///
+    /// Ön ek, eşleme tutarlılığı için ASCII küçük harfe normalize edilir.
     #[must_use]
     pub fn with_prefix(mut self, prefix: impl Into<String>, min_cont: usize) -> Self {
-        self.prefixes.push((prefix.into(), min_cont));
+        self.prefixes
+            .push((prefix.into().to_ascii_lowercase(), min_cont));
         self
     }
 
@@ -318,7 +356,9 @@ fn is_ident_byte(b: u8) -> bool {
 fn consume_keyword_value(lower: &str, mut j: usize) -> Option<(usize, usize)> {
     let bytes = lower.as_bytes();
     let mut separators = 0usize;
-    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t' | b'=' | b':') {
+    // JSON tırnağı ve yol ayracı da ayardır: `"password": "x"` ve
+    // `webhooks/123456/…` (çıplak webhook URL'i) biçimlerini kapatır.
+    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t' | b'=' | b':' | b'"' | b'/') {
         separators += 1;
         j += 1;
     }
@@ -533,5 +573,53 @@ mod tests {
         let out = redact_secrets("token=abc123def, sonraki");
         assert!(out.contains("token=[REDACTED]"), "çıktı: {out}");
         assert!(out.contains("sonraki"));
+    }
+
+    #[test]
+    fn json_quoted_keys_are_matched() {
+        // Kara-liste bulgusu: JSON tırnaklı anahtar → ayraç tırnağı içerir.
+        let out = redact_secrets(r#"{"password": "hunter2hunter2", "n": 1}"#);
+        assert!(!out.contains("hunter2hunter2"), "çıktı: {out}");
+
+        let spaced = redact_secrets(r#"{"db_password" : "s3cret-value-x"}"#);
+        assert!(!spaced.contains("s3cret-value-x"), "çıktı: {spaced}");
+    }
+
+    #[test]
+    fn gateway_provider_prefix_families() {
+        // GitHub PAT/bot/server token'ları.
+        let gh = redact_secrets("pull via ghp_AbCdEfGh123456789012 token");
+        assert!(!gh.contains("AbCdEfGh123456789012"), "çıktı: {gh}");
+        // Slack bot token'ı.
+        let slack = redact_secrets("xoxb-123456789012-1234567890123-AbCdEf");
+        assert!(!slack.contains("123456789012"), "çıktı: {slack}");
+        // Google API anahtarı.
+        let google = redact_secrets("key=AIzaSyD1234567890abcdefghijklmnopqrstu");
+        assert!(!google.contains("AIzaSyD1234567890"), "çıktı: {google}");
+
+        // Kısa devam karakteri yanlış pozitif koruması: rastgele "AIza" metni.
+        assert_eq!(redact_secrets("AIza kısa"), "AIza kısa");
+    }
+
+    #[test]
+    fn webhook_fields_are_masked() {
+        // JSON alan biçimi: webhook_url tırnaklı değer tamamen maskelenir.
+        let json = redact_secrets(
+            r#"{"webhook_url": "https://discord.com/api/webhooks/1234567890/AbCdEfGhIjKl"}"#,
+        );
+        assert!(!json.contains("AbCdEfGhIjKl"), "çıktı: {json}");
+        assert!(!json.contains("1234567890/AbCdEfGh"), "çıktı: {json}");
+
+        // Çıplak URL biçimi: "webhooks" anahtar sözcüğü kimlik+token bölgesini
+        // kapatır.
+        let bare = redact_secrets("https://discord.com/api/webhooks/1234567890/AbCdEfGhIjKlMnOp");
+        assert!(!bare.contains("AbCdEfGhIjKlMnOp"), "çıktı: {bare}");
+
+        // Negatif: sıradan URL'ler ve kısa değerler maskeLENMEZ.
+        assert_eq!(
+            redact_secrets("bkz https://example.com/docs?x=1"),
+            "bkz https://example.com/docs?x=1"
+        );
+        assert_eq!(redact_secrets("webhooks: 42"), "webhooks: 42");
     }
 }
