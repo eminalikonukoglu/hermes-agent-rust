@@ -1745,5 +1745,143 @@ mod tests {
             let plugin = host.load(&fixtures::hello(), &m).unwrap();
             assert_eq!(plugin.limits(), &limits);
         }
+
+        // ── PLAN §12 compat matrisi (faz 4 I — genişletilmiş) ────────────
+        //
+        // Her hücre AYRI bir testle doğrulanır (fail-closed tür bağımsızlığı
+        // matrisin amacıdır). Mevcut testler referans gösterilir.
+        //
+        // | Matris hücresi                                  | Test | Modül |
+        // | ----------------------------------------------- | ---- | ----- |
+        // | manifest api_version uyumsuz (>= 2)             | manifest_api_version_mismatch_is_rejected_at_load | burada |
+        // | manifest api_version uyumlu minor (1.x)         | manifest_api_version_minor_is_accepted | burada |
+        // | izin ihlali: ağ import'u beyansız               | unpermitted_network_import_is_rejected_at_load | yukarıda |
+        // | izin ihlali: fs import'u beyansız               | unpermitted_fs_import_is_rejected_at_load | yukarıda |
+        // | izin ihlali: bilinmeyen namespace               | unknown_namespace_import_is_rejected | yukarıda |
+        // | fuel tükenmesi (çağrı yolu)                     | fuel_exhaustion_is_a_distinct_error | yukarıda |
+        // | fuel tükenmesi (yük/tools yolu)                 | fuel_exhausted_during_tools_inventory | burada |
+        // | bellek limiti (büyüme, çağrı yolu)              | memory_growth_beyond_limit_fails_closed | yukarıda |
+        // | bellek limiti (instantiation yolu)              | oversized_initial_memory_is_rejected | yukarıda |
+        // | çıktı boyutu sınırı (çağrı yanıtı beyanı)       | claimed_output_beyond_cap_is_rejected_without_read | burada |
+        // | çıktı boyutu sınırı (tools listesi beyanı)      | claimed_tools_list_beyond_cap_is_rejected | burada |
+        //
+        // Not: gerçek toolchain çıktısı (tests/example-plugin) ayrı bir
+        // integration testinde (example_plugin_compat.rs) doğrulanır.
+        mod compat_matrix {
+            #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+            use super::fixtures;
+            use super::{allow_all, context, engine, load, load_err, manifest};
+            use crate::manifest::PluginManifest;
+            use crate::manifest_error::ManifestError;
+            use crate::plugin::Plugin;
+            use crate::plugin_error::PluginError;
+            use crate::wasm::{WASM_PAGE_BYTES, WasmError, WasmLimits};
+            use std::time::Duration;
+
+            #[test]
+            fn manifest_api_version_mismatch_is_rejected_at_load() {
+                // 1) Manifest ayrıştırma düzeyi: "2" doğrulamayı geçmez,
+                //    hatalı manifest host.load'a ulaşamaz.
+                let err = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"yeni-surum\"\nversion = \"1.0.0\"\n\
+                     api_version = \"2\"\n[tools]\nenabled = [\"echo\"]\n",
+                )
+                .unwrap_err();
+                match err {
+                    ManifestError::UnsupportedApiVersion { value, supported } => {
+                        assert_eq!(value, "2");
+                        assert_eq!(supported, "1");
+                    }
+                    other => panic!("UnsupportedApiVersion bekleniyordu: {other:?}"),
+                }
+                // 2) Savunma içi: elle kurulmuş hatalı manifest host.load'da
+                //    da reddedilir (yükleme kendi validate()ini koşar).
+                let mut bad = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"yeni-surum\"\nversion = \"1.0.0\"\napi_version = \"1\"\n",
+                )
+                .unwrap();
+                bad.plugin.api_version = "2".to_owned();
+                let err = load_err(&fixtures::hello(), &bad);
+                assert!(
+                    matches!(
+                        err,
+                        PluginError::Manifest(ManifestError::UnsupportedApiVersion { .. })
+                    ),
+                    "gelen: {err:?}"
+                );
+            }
+
+            #[test]
+            fn manifest_api_version_minor_is_accepted() {
+                let m = PluginManifest::from_toml_str(
+                    "[plugin]\nname = \"minor-surum\"\nversion = \"1.0.0\"\n\
+                     api_version = \"1.9\"\n[tools]\nenabled = [\"echo\"]\n",
+                )
+                .unwrap();
+                let plugin = load(&fixtures::hello(), &m);
+                assert_eq!(plugin.tools()[0].name, "echo");
+            }
+
+            #[tokio::test]
+            async fn fuel_exhausted_during_tools_inventory() {
+                let m = manifest("spin-plugin", &["echo"], false, false);
+                let limits = WasmLimits {
+                    // envanter turu bu bütçede sonsuz döngüde biter.
+                    fuel: 1_000_000,
+                    timeout: Duration::from_secs(30),
+                    max_memory_bytes: WASM_PAGE_BYTES * 4,
+                    max_result_bytes: 4_096,
+                };
+                let err = crate::wasm::WasmPluginHost::with_limits(limits)
+                    .load(&fixtures::tools_spin(), &m)
+                    .unwrap_err();
+                assert!(
+                    matches!(err, PluginError::Wasm(WasmError::FuelExhausted)),
+                    "yükte fuel hatası bekleniyordu, gelen: {err:?}"
+                );
+            }
+
+            #[tokio::test]
+            async fn claimed_output_beyond_cap_is_rejected_without_read() {
+                // Varsayılan 1 MiB yanıt sınırı; misafir 128 MiB beyan eder.
+                // Sınır denetimi bellek okumadan ÖNCE olmalıdır (hızlı ret).
+                let m = manifest("yalanci-plugin", &["echo"], false, false);
+                let plugin = load(&fixtures::huge_tool_output(), &m);
+                let started = std::time::Instant::now();
+                let err = plugin
+                    .call_tool(
+                        "echo",
+                        serde_json::json!({}),
+                        &context(engine(&[], allow_all())),
+                    )
+                    .await
+                    .unwrap_err();
+                assert!(
+                    started.elapsed() < Duration::from_secs(5),
+                    "bellek okuması olmadan hızlı ret beklenirdi"
+                );
+                match err {
+                    PluginError::Wasm(WasmError::OutputTooLarge { size, cap }) => {
+                        assert_eq!(size, fixtures::HUGE_CLAIM as usize);
+                        assert_eq!(cap, WasmLimits::default().max_result_bytes);
+                    }
+                    other => panic!("OutputTooLarge bekleniyordu, gelen: {other:?}"),
+                }
+            }
+
+            #[tokio::test]
+            async fn claimed_tools_list_beyond_cap_is_rejected() {
+                let m = manifest("yalanci-plugin", &["echo"], false, false);
+                let err = load_err(&fixtures::huge_tools_list(), &m);
+                match err {
+                    PluginError::Wasm(WasmError::OutputTooLarge { size, cap }) => {
+                        assert_eq!(size, fixtures::HUGE_CLAIM as usize);
+                        assert_eq!(cap, WasmLimits::default().max_result_bytes);
+                    }
+                    other => panic!("OutputTooLarge bekleniyordu, gelen: {other:?}"),
+                }
+            }
+        }
     }
 }
