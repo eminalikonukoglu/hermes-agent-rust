@@ -141,3 +141,160 @@ fn open_connection(config: &StorageConfig) -> StorageResult<rusqlite::Connection
 
     Ok(conn)
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::error::StorageResult;
+    use crate::repo_sessions::{MessageInput, SessionRepo as _};
+
+    /// Disk dolu enjeksiyonu: `PRAGMA max_page_count` ile gerçek SQLite
+    /// SQLITE_FULL hatası üretilir; rollback garantileri doğrulanır.
+    #[tokio::test]
+    async fn disk_full_rolls_back_and_recovers() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = StorageConfig::new(dir.path().join("diskfull.db"));
+        let mut conn = open_connection(&config).unwrap();
+        crate::migrations::run(&mut conn).unwrap();
+
+        let handle = Arc::new(StorageHandle {
+            conn: Mutex::new(conn),
+        });
+        let sessions = crate::repo_sessions::SqliteSessions {
+            handle: Arc::clone(&handle),
+        };
+
+        sessions.create_session("s-full", &json!({})).await.unwrap();
+        let updated_before: i64 = {
+            let guard = handle.conn.lock().unwrap();
+            guard
+                .query_row(
+                    "SELECT updated_at FROM sessions WHERE id = 's-full'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+
+        // Disk dolu simülasyonu: dosya bugünkü sayfa sayısında kilitlenir;
+        // büyüme gerektiren her yazım SQLITE_FULL döner.
+        let page_count: i64 = {
+            let guard = handle.conn.lock().unwrap();
+            guard
+                .query_row("PRAGMA page_count", [], |row| row.get(0))
+                .unwrap()
+        };
+        {
+            let guard = handle.conn.lock().unwrap();
+            guard
+                .execute_batch(&format!("PRAGMA max_page_count = {page_count};"))
+                .unwrap();
+        }
+
+        // 64 KiB içerik: taşma sayfaları → yeni sayfa gerekir → dolu.
+        let big = "x".repeat(64 * 1024);
+        let err = sessions
+            .append_message(
+                "s-full",
+                &MessageInput::new("user", json!([{"type": "text", "text": big}])),
+            )
+            .await
+            .unwrap_err();
+        match &err {
+            StorageError::Sqlite(inner) => assert!(
+                inner.to_string().to_lowercase().contains("full"),
+                "SQLITE_FULL bekleniyordu: {inner}"
+            ),
+            other => panic!("Sqlite hatası bekleniyordu: {other:?}"),
+        }
+
+        // Rollback değişmezleri: satır yok, updated_at değişmemiş.
+        let (count, updated_after): (i64, i64) = {
+            let guard = handle.conn.lock().unwrap();
+            (
+                guard
+                    .query_row(
+                        "SELECT COUNT(*) FROM messages WHERE session_id = 's-full'",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap(),
+                guard
+                    .query_row(
+                        "SELECT updated_at FROM sessions WHERE id = 's-full'",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap(),
+            )
+        };
+        assert_eq!(count, 0, "kısmi satır kalmamalı");
+        assert_eq!(updated_before, updated_after, "updated_at dokunulmamalı");
+
+        // Toparlanma: limit kalkar, küçük yazım seq=1 ile başarılı olur
+        // (arızalı deneme seq tüketmedi).
+        {
+            let guard = handle.conn.lock().unwrap();
+            guard
+                .execute_batch("PRAGMA max_page_count = 2147483647;")
+                .unwrap();
+        }
+        let seq = sessions
+            .append_message(
+                "s-full",
+                &MessageInput::new("user", json!([{"type": "text", "text": "küçük"}])),
+            )
+            .await
+            .unwrap();
+        assert_eq!(seq, 1);
+    }
+
+    /// Zehirlenmiş kilit: kilit altında panic → TaskJoin + sonrasında
+    /// PoisonedLock (fail-closed; sessiz düzeltme yok).
+    #[tokio::test]
+    async fn poisoned_lock_fails_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = Storage::open_sync(StorageConfig::new(dir.path().join("poison.db"))).unwrap();
+        storage
+            .sessions()
+            .create_session("s-poison", &json!({}))
+            .await
+            .unwrap();
+
+        // Kilit altında panikleyen op (doğrudan handle ile).
+        let err: StorageError = storage
+            .handle
+            .with(|_conn: &mut rusqlite::Connection| -> StorageResult<()> {
+                panic!("bilinçli panik (poison testi)");
+            })
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, StorageError::TaskJoin(_)),
+            "join hatası bekleniyordu: {err:?}"
+        );
+
+        // Fail-closed: sonraki her op PoisonedLock ile ret edilir; store
+        // kendini sessizce "düzeltmez" (persist-before-execute invariant'ı).
+        for _ in 0..2 {
+            let err = storage
+                .sessions()
+                .append_message(
+                    "s-poison",
+                    &MessageInput::new("user", json!([{"type": "text", "text": "x"}])),
+                )
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, StorageError::PoisonedLock),
+                "PoisonedLock bekleniyordu: {err:?}"
+            );
+        }
+    }
+}
