@@ -1,0 +1,41 @@
+{
+  "scenario": "senaryo-4-1000-session-persistence",
+  "profile": "debug",
+  "date": "2026-12-08",
+  "machine": "Windows; ölçüm anında 5 paralel agent I/O yükü aktif (gürültülü ortam — mutlak karşılaştırma değil, regresyon taban çizgisi)",
+  "workload": {
+    "sessions": 1000,
+    "msgs_per_session": 4,
+    "appends": 4000,
+    "note": "session başına user/assistant/user(tool_calls)/assistant; tool_call_id + index yükü 3. mesajda"
+  },
+  "create": {
+    "total_ms": 243,
+    "p50_us": 49,
+    "p95_us": 95,
+    "p99_us": 165,
+    "mean_us": 242
+  },
+  "append": {
+    "total_ms": 1117,
+    "p50_us": 86,
+    "p95_us": 169,
+    "p99_us": 283,
+    "mean_us": 278
+  },
+  "load": {
+    "total_ms": 52,
+    "p50_us": 43,
+    "p95_us": 82,
+    "p99_us": 102,
+    "mean_us": 48
+  },
+  "list_sessions_ms": 1,
+  "listed_sessions": 1000,
+  "notes": [
+    "Koşum süresi (tüm test dahil): 4.15 sn — test varsayılan cargo test akışında çalışır.",
+    "WAL + synchronous=NORMAL: append commit'i per-commit fsync yapmaz; p99 mean'den düşük-sapmalı (kuyruk nadir scheduler spike'larından).",
+    "Mutlak değerler debug (opt-level 0) profilindendir; release karşılaştırması F workstream'inin bench hattıyla yapılmalıdır.",
+    "PLAN §13 kuralına uygun: yalnızca ortalama değil p50/p95/p99 raporlanır."
+  ]
+}
