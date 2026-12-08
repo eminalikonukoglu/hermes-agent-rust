@@ -1,0 +1,142 @@
+{"fn": "is_truthy_value", "args": [null]}
+{"fn": "is_truthy_value", "args": [null, true]}
+{"fn": "is_truthy_value", "args": [null, false]}
+{"fn": "is_truthy_value", "args": [""]}
+{"fn": "is_truthy_value", "args": [" 1 "]}
+{"fn": "is_truthy_value", "args": ["TRUE"]}
+{"fn": "is_truthy_value", "args": ["Yes"]}
+{"fn": "is_truthy_value", "args": ["on"]}
+{"fn": "is_truthy_value", "args": ["off"]}
+{"fn": "is_truthy_value", "args": ["  "]}
+{"fn": "is_truthy_value", "args": ["true "]}
+{"fn": "is_truthy_value", "args": ["\\tYES\\n"]}
+{"fn": "is_truthy_value", "args": ["\\u00a0on\\u00a0"]}
+{"fn": "is_truthy_value", "args": ["\\u001ct\\u001d"]}
+{"fn": "is_truthy_value", "args": ["\\u001ctrue\\u001e"]}
+{"fn": "is_truthy_value", "args": ["\\u001fon\\u001c"]}
+{"fn": "is_truthy_value", "args": ["\\n"]}
+{"fn": "is_truthy_value", "args": ["1 "]}
+{"fn": "is_truthy_value", "args": [0]}
+{"fn": "is_truthy_value", "args": [1]}
+{"fn": "is_truthy_value", "args": [0.0]}
+{"fn": "is_truthy_value", "args": [-0.0]}
+{"fn": "is_truthy_value", "args": [42]}
+{"fn": "is_truthy_value", "args": [1.5]}
+{"fn": "is_truthy_value", "args": [-0.5]}
+{"fn": "is_truthy_value", "args": [0, false]}
+{"fn": "is_truthy_value", "args": [0, true]}
+{"fn": "is_truthy_value", "args": [true]}
+{"fn": "is_truthy_value", "args": [false]}
+{"fn": "is_truthy_value", "args": [[]]}
+{"fn": "is_truthy_value", "args": [{}]}
+{"fn": "is_truthy_value", "args": [[0]]}
+{"fn": "is_truthy_value", "args": [[0], false]}
+{"fn": "is_truthy_value", "args": [{}, true]}
+{"fn": "is_truthy_value", "args": [["a"]]}
+{"fn": "is_truthy_value", "args": [{"a": 0}]}
+{"fn": "is_truthy_value", "args": ["0"]}
+{"fn": "is_truthy_value", "args": ["1", true]}
+{"fn": "is_truthy_value", "args": ["nope"]}
+{"fn": "is_truthy_value", "args": ["TRUE", false]}
+{"fn": "is_truthy_value", "args": ["true", false]}
+{"fn": "is_truthy_value", "args": ["1", false]}
+{"fn": "is_truthy_value", "args": [{"$num": "NaN"}]}
+{"fn": "is_truthy_value", "args": [{"$num": "Infinity"}]}
+{"fn": "is_truthy_value", "args": [{"$num": "-Infinity"}]}
+{"fn": "is_truthy_value", "args": [{"$num": "-0"}]}
+{"fn": "is_truthy_value", "args": [{"$int": "99999999999999999999999"}]}
+{"fn": "is_truthy_value", "args": [{"$int": "0"}]}
+{"fn": "is_truthy_value", "args": [{"$int": "-5"}]}
+{"fn": "is_truthy_value", "args": ["\\ud800"]}
+{"fn": "is_truthy_value", "args": ["\\ud83d\\ude00"]}
+{"fn": "is_truthy_value", "args": ["\\u0130n"]}
+{"fn": "is_truthy_value", "args": [{"$tuple": ["a"]}]}
+{"fn": "is_truthy_value", "args": [{"$tuple": []}]}
+{"fn": "is_truthy_value", "args": [{"$set": ["x"]}]}
+{"fn": "is_truthy_value", "args": [{"$set": []}]}
+{"fn": "is_truthy_value", "args": [{"$bytes": [104, 105]}]}
+{"fn": "is_truthy_value", "args": [{"$bytes": []}]}
+{"fn": "is_truthy_value", "args": [{"$path": "C:\\\\x"}]}
+{"fn": "normalize_proxy_url", "args": [null]}
+{"fn": "normalize_proxy_url", "args": [""]}
+{"fn": "normalize_proxy_url", "args": ["  "]}
+{"fn": "normalize_proxy_url", "args": ["socks://h:1"]}
+{"fn": "normalize_proxy_url", "args": ["SOCKS://h:1"]}
+{"fn": "normalize_proxy_url", "args": ["Socks://Host:1"]}
+{"fn": "normalize_proxy_url", "args": ["socks5://h:1"]}
+{"fn": "normalize_proxy_url", "args": ["socks4://h:1"]}
+{"fn": "normalize_proxy_url", "args": ["http://p:8080"]}
+{"fn": "normalize_proxy_url", "args": [" socks://x "]}
+{"fn": "normalize_proxy_url", "args": ["\\tsocks://y\\n"]}
+{"fn": "normalize_proxy_url", "args": ["socks://"]}
+{"fn": "normalize_proxy_url", "args": ["SOCKS://"]}
+{"fn": "normalize_proxy_url", "args": ["socks:h"]}
+{"fn": "normalize_proxy_url", "args": ["h"]}
+{"fn": "normalize_proxy_url", "args": ["\\u00a0socks://z\\u00a0"]}
+{"fn": "normalize_proxy_url", "args": ["soc\\u212as://x"]}
+{"fn": "normalize_proxy_url", "args": ["ssocks://h"]}
+{"fn": "normalize_proxy_url", "args": [" socks://a/b "]}
+{"fn": "normalize_proxy_url", "args": ["socks://\\u00dc\\u00d1\\u00c7"]}
+{"fn": "sanitize_no_proxy_entries", "args": [null]}
+{"fn": "sanitize_no_proxy_entries", "args": [""]}
+{"fn": "sanitize_no_proxy_entries", "args": ["   "]}
+{"fn": "sanitize_no_proxy_entries", "args": ["*"]}
+{"fn": "sanitize_no_proxy_entries", "args": [" *, "]}
+{"fn": "sanitize_no_proxy_entries", "args": ["*,[::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:8080"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[2001:db8::1]/64"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["::1/128"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["192.168.1.1"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["192.168.1.0/24"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["example.com"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::ffff:1.2.3.4]:443"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[FE80::1%eth0]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["FE80::1%eth0"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["::ffff:192.168.0.1"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1],[::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1] [::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1],[::01]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::01]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[zzz::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]junk"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["::1/"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]/x"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["example.com,[::1],other.org"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1] , 192.168.1.1\\t::1/128"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["1.2.3.4/032"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["1.2.3.4/+3"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[1.2.3.4]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1.2.3.4]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::ffff:1.2.3.04]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["  [::1]  ,  example.com"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["host1,*,host2"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[0000:0000:0000:0000:0000:0000:0000:0001]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[12345::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[1:2:3:4:5:6:7:8:9]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[1:2:3:4:5:6:7:8]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[1:2:3:4:5:6:1.2.3.4]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[ff::ff]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[GG::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::]:80"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:999999999999999999999"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:abc"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["1.2.3.4/25"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["2001:DB8::1/32"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["2001:db8::1/033"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["fe80::/10"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["::/0"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["a/1"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["::1/\\u0662\\u0664"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["1.2.3.4/\\u0662\\u0664"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1], [::1] ,::1/128"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["x\\u00a0y"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["\\u000b[::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["a\\nb\\rc\\fd"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]\\u00a0[::1]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1],::1"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:,[::2]"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["no_proxy, [::2]:443"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[::1]:0"]}
+{"fn": "sanitize_no_proxy_entries", "args": ["[0::1]"]}
