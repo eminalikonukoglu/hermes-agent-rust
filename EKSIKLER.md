@@ -35,14 +35,14 @@
 
 **Sahip crate'ler:** `hermes-plugins`
 
-- [ ] `docs/adr/0004-plugin-isolation-wasm-os-sandbox.md` + `wasm.rs` yol haritası yorumlarını oku
-- [ ] WASM motoru seçimi: `wasmtime` (feature `wasm`, crate-local pin). Windows-GNU'da derlenmiyorsa `wasmi` (yorumlanan, saf Rust) fallback'i — kararı ve gerekçesini `wasm.rs` modül doc'una yaz
-- [ ] `WasmPluginHost`: yükleme, fuel/instruction limit, zaman aşımı, bellek limiti
-- [ ] Host fonksiyon seti: tool çağrı sözleşmesi (serialize request/response), manifest `permissions` → host import'ları **deny-by-default** eşlemesi
-- [ ] Güvenlik: ağ/dosya erişimi varsayılan yok; sadece açık izinli host call'lar; untrusted kod için OS-level izolasyon notu (ADR 0004)
-- [ ] Örnek WASM plugin test fixture'ı (wat/küçük wasm) + compat testleri (PLAN §12 "compatibility test suite" tohumu)
-- [ ] Fail-closed: süre/aşım, trap ve desteklenmeyen durumların ayrı hata türleri
-- [ ] `wasm` feature kapalıyken mevcut stub davranışı korunur (geriye uyumlu test)
+- [x] `docs/adr/0004-plugin-isolation-wasm-os-sandbox.md` + `wasm.rs` yol haritası yorumlarını oku
+- [x] WASM motoru seçimi: `wasmtime` (feature `wasm`, crate-local pin). Windows-GNU'da derlenmiyorsa `wasmi` (yorumlanan, saf Rust) fallback'i — kararı ve gerekçesini `wasm.rs` modül doc'una yaz
+- [x] `WasmPluginHost`: yükleme, fuel/instruction limit, zaman aşımı, bellek limiti
+- [x] Host fonksiyon seti: tool çağrı sözleşmesi (serialize request/response), manifest `permissions` → host import'ları **deny-by-default** eşlemesi
+- [x] Güvenlik: ağ/dosya erişimi varsayılan yok; sadece açık izinli host call'lar; untrusted kod için OS-level izolasyon notu (ADR 0004)
+- [x] Örnek WASM plugin test fixture'ı (wat/küçük wasm) + compat testleri (PLAN §12 "compatibility test suite" tohumu)
+- [x] Fail-closed: süre/aşım, trap ve desteklenmeyen durumların ayrı hata türleri
+- [x] `wasm` feature kapalıyken mevcut stub davranışı korunur (geriye uyumlu test)
 
 ## C — Learning loop tamamı + Scheduler cron (`phase3/c-learning-cron`)
 

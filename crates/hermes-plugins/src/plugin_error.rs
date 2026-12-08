@@ -15,6 +15,10 @@ pub enum PluginError {
     /// Uzak transport/protokol arızası.
     #[error("uzak bağlantı hatası: {0}")]
     Remote(#[from] RemoteError),
+    /// WASM plugin host arızası (yükleme/limit/trap — ayrıntı
+    /// [`crate::wasm::WasmError`] varyantlarındadır).
+    #[error("wasm plugin hatası: {0}")]
+    Wasm(#[from] crate::wasm::WasmError),
     /// Çağrılan tool manifest'te bildirilmedi.
     #[error("tool bulunamadı: '{name}'")]
     UnknownTool {
