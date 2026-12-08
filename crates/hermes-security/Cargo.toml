@@ -19,7 +19,7 @@ tokio = { workspace = true, features = ["fs", "io-util"] }
 tracing = { workspace = true }
 # Audit zinciri (tamper-evident) SHA-256 özeti için; docs/05 §8.6 "sha256:"
 # digest sözleşmesiyle hizalı. Sürüm crate-local pin (kök Cargo.toml yasak).
-sha2 = "=0.10.9"
+sha2 = "=0.11.3"
 
 [dev-dependencies]
 # Audit immutability entegrasyon testlerinde geçici dizin için.
