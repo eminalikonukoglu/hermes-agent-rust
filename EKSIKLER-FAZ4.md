@@ -1,0 +1,95 @@
+# HERMES RUST — Eksikler Panosu (Phase 4 Kampanyası)
+
+> **Tarih:** 2026-12-08
+> **Kaynak:** [PLAN.md](PLAN.md) §15 Phase 4 + §13 (benchmark laboratuvarı) + §14 (production kalitesi), Phase 3 agent'larının entegratör notları, [BENCHMARKS.md](BENCHMARKS.md) debug-profil notu.
+> **Başlangıç:** Phase 3 merge'li (`8c13ae3`, 1430 test / 0 hata); Phase 4 öncesi baz çizgi bu.
+
+## Kurallar (Phase 3 dersleriyle sertleştirilmiş)
+
+- Her agent **yalnız kendi crate'lerine** dokunur; kök `Cargo.toml`, `base-hermes/`, `.github/`, `PLAN.md`, `ROADMAP.md`, `README.md`, `CHANGELOG.md` yasak. Yeni bağımlılık = crate-local pin.
+- **Özel CARGO_HOME ZORUNLU** (kilit açlığı dersi) — her shell'de, TÜM cargo komutlarından önce:
+  ```powershell
+  $env:CARGO_HOME = "<worktree>\.cargo-home"
+  $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
+  $env:PATH = "$env:LOCALAPPDATA\hermes-rust-toolchain\mingw64\bin;$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained;$env:PATH"
+  ```
+- **Sabır disiplini:** build/test komutları zincirlenmez; bir komut çalıştırılır ve sonucu **en az 15 dk** beklenir (ön planda). "Takılı" görünen build fingerprint taraması olabilir; erken kesme/kill yok. `cargo check` → sonra `cargo test` sırası.
+- Her madde: implementasyon + **offline test** + `cargo clippy -p <crate> --all-targets -- -D warnings` temiz + `cargo fmt -p <crate>` + kendi branch'ine commit (`phase4(<harf>): ...`) + bu dosyada işaretle.
+- `Cargo.lock` commit edilmez (entegratör ana lock'ta birleştirir). Benchmark koşum sonuçları hariç üretilen büyük ikililer commit'e girmez.
+- Benchmark'sız performans iddiası yok (PLAN §21.5); kod yorumları Türkçe.
+
+---
+
+## F — Profil + release benchmark + karşılaştırma hattı (`phase4/f-profile`)
+
+**Sahip:** `hermes-runtime` (benches/CLI), `BENCHMARKS.md`, `scripts/`
+
+- [ ] **Release profil benchmark yenilemesi** — BENCHMARKS.md'deki debug-profil notunu kapat: `cargo bench` (bench profili, opt-level 3) ile 4 criterion bench + CLI protokolü sessiz makinede (diğer agentların derlemesi azalırken) yeniden koş; ölçüm tarih/profil etiketiyle BENCHMARKS.md'ye işle
+- [ ] **Senaryo 6 — 1 saat kesintisiz çalışma**: mock provider ile uzun koşu; RAM (working set) ve latency stabilitesi örneklemesi; rapor çıktısı (sürümlenebilir JSON)
+- [ ] **Senaryo 7 — Provider timeout + fallback**: wiremock ile kesinti senaryoları (timeout, 5xx, yarı-yanıt); fallback zinciri davranış ölçümü
+- [ ] **Senaryo 10 — Cancellation ve recovery**: iptal + recovery yolunun gecikme profili
+- [ ] **Karşılaştırma protokolü**: base-hermes (Python) ile karşılaştırma hattı — aynı makine/model/prompt/veri şeması; koşum betiği (`scripts/bench-compare.ps1`), şema doğrulaması ve sonuç tablosu üreticisi (koşumun kendisi manuel; hattı hazır teslim et)
+- [ ] `hermes bench --compare` sözleşmesi (protokol çıktısını okuyup tablo üretir)
+- [ ] Profiling altyapısı: `--profile profiling` (debuginfo + opt) custom profili + flamegraph uyumlu örnekleme notu (Windows alternatifleri dahil, doc)
+- [ ] BENCHMARKS.md'yi yeni koşularla güncelle (yöntem, tarih, profil, makine etiketleri tam)
+
+## G — Security audit + fault injection + stress (`phase4/g-audit-stress`)
+
+**Sahip:** `hermes-security`, `hermes-storage`
+
+- [ ] `docs/` kaynaklarını oku (PLAN §14 tablosu + ilgili ADR); boşluk listesi çıkar
+- [ ] **Audit log immutability**: audit olaylarına sonradan yazma/düzenleme girişimlerinin reddedildiği testler (append-only doğrulama)
+- [ ] **Secret redaction taraması**: audit/log çıktılarında token/anahtar sızıntısı yakalayan kara-liste testleri (tool args, provider hata gövdeleri, gateway mesajları örnekleri)
+- [ ] **Resource quotas**: CPU/RAM/token kotası enforcement testleri (PLAN §14 "Resource" satırı) — güvenlik crate'i politika düzeyinde
+- [ ] **Policy engine stress**: büyük politika seti (10K kural) altında karar throughput + bellek sabitliği
+- [ ] **Fault injection — storage**: hata enjekte eden test store (disk dolu, I/O hatası, lock timeout) → transaction rollback garantileri, fail-closed davranış
+- [ ] **Crash recovery**: yarım-yazma/power-cut simülasyonu (transaction ortasında abort) → checkpoint/session recovery bütünlüğü
+- [ ] **Senaryo 4 — 1000 session persistence** (PLAN §13): toplu kayıt/okuma yük profili, p50/p95/p99
+- [ ] Cargo-deny/denetim notu: yeni bağımlılıkların lisans/advisory etkisi (docs'ta karar notu; CI işi entegratörde)
+
+## H — OTLP + telemetri taşıyıcıları (`phase4/h-otlp`)
+
+**Sahip:** `hermes-observability`
+
+- [ ] `docs/` + mevcut `otlp.rs` stub sözleşmesini oku; export yüzeyini tasarla
+- [ ] `opentelemetry` + `opentelemetry-otlp` crate-local pin (feature `otlp`, default kapalı — ağır bağımlılık); sürüm uyumu karar notu
+- [ ] **Exporter trait** arkasında OTLP gerçeklemesi + offline **mock exporter** testleri (gerçek ağ yok)
+- [ ] **Metric export**: p50/p95/p99 histogram snapshot'larının OTLP metric'lerine çevrimi
+- [ ] **Trace export**: tracing span'larının OTLP span'a dönüşümü (tool dispatch/agent loop örnekleri)
+- [ ] Resource/service-name env yapılandırması + **sampling oranı**
+- [ ] Batch exporter: flush/shutdown garantileri, kuyruk taşması davranışı (drop vs block kararı + test)
+- [ ] Feature kapalıyken stub davranışı korunur (geriye uyumlu test); feature açıkken derleme doğrulaması (`cargo check -p hermes-observability --features otlp`)
+
+## I — WASM derinleştirme + plugin ekosistemi (`phase4/i-wasm-plus`)
+
+**Sahip:** `hermes-plugins`
+
+- [ ] `wasm.rs` "bilinen sınırlar" bölümünü oku; async köprü planını tasarla
+- [ ] **Async host köprüsü**: senkron invoke içinde host I/O'su → `tokio::task::block_in_place` + oneshot tabanlı köprü; deadlock güvenliği testleri
+- [ ] **Gerçek Rust→wasm32 örnek plugin hattı**: workspace DIŞI örnek plugin projesi (`crates/hermes-plugins/tests/example-plugin/`, kendi `Cargo.toml` + `[workspace]` boş tablo) + derleme betiği (`wasm32-unknown-unknown` hedef); ABI v0 uyumlu çıktı üretir
+- [ ] Compat testi: gerçek derlenmiş plugin'i host'a yükle + tool çağrısı döngüsü (fixture'ların yerini gerçek modül alabilmeli)
+- [ ] **Compat suite genişletme** (PLAN §12): manifest sürüm uyumu, izin ihlali (beyan edilmemiş import), fuel tükenmesi, bellek limiti, çıktı boyutu sınırı — matris testi
+- [ ] **Release/LTO link doğrulaması**: `cargo check --release --features wasm` (+ LTO notu; link başarısızsa karar doc'una işlenir)
+- [ ] `hermes plugin install` sözleşmesi: registry'den manifest doğrulama + kurulum akışının crate-side API'si (gerçek CLI entegratörde)
+- [ ] Plugin çağrılarının **fuel/token muhasebesi** tool budget'ına bağlanması (PLAN §12 "fuel/token accounting")
+
+## J — Çapraz entegrasyon: tools CAS + gateway derinleştirme (`phase4/j-crosscut`)
+
+**Sahip:** `hermes-tools`, `hermes-gateway`
+
+- [ ] `docs/adr/0007` + D'nin entegratör notlarını oku (EKSIKLER.md Phase 3 bölümü altındaki notlar)
+- [ ] **hermes-tools ↔ VersionLedger CAS**: paylaşılan dosya yazmalarında `hermes-multiagent::conflict::VersionLedger` kullanımı; **claim alımı `hermes-scheduler::ClaimRegistry`'den** + dispatch sırasında kira otomatik yenileme (deadline'a göre — ADR 0007 sözleşmesi); conflict'te `ConflictDetected` → tool hataya dönüştürülür
+- [ ] **Gateway Discord — Resume/oturum yenileme**: op7 Reconnect/Resume akışı (A'nın bilinçli boşluğu), sequencenin tutulması, oturum düşerse backoff'lu yeniden bağlanma
+- [ ] **Gateway Discord — Interactions doğrulama**: Ed25519 imza doğrulama (HTTP interactions endpoint sözleşmesi; `ed25519-dalek` crate-local pin, offline test)
+- [ ] **Email adapter** (PLAN §11 "sonraki aşama" listesi): SMTP giden + IMAP poll giden-gelen iskeleti; fake SMTP sunucu ile offline test; feature `email`
+- [ ] REST gideni `ReliableOutboundSender` sarma kararını gözden geçir (A'nın kutu-notu; gerekçeyle uygula veya doc'la)
+- [ ] Platform başına **ileti tekrar-koruma** (idempotency): aynı mesajın çift tesliminde dedupe anahtarı
+- [ ] Tüm yeni davranışlar için offline testler + golden'lar
+
+---
+
+## Entegrasyon (entegratör yapar)
+
+- Merge sırası: bitirme sırasına göre; her merge sonrası ilgili crate'lerin testleri main'de doğrulanır.
+- Kapanışta: tam workspace test + clippy -D warnings + fmt + `cargo check --features wasm/otlp` spot-check'leri + Cargo.lock birleştirme + PLAN/ROADMAP/README/CHANGELOG güncellemesi + push.
+- CI'ya nightly bench eklenmesi: agent önerisi entegratör notu olarak toplanır, `.github/` değişikliği entegratörün.
