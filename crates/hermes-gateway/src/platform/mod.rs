@@ -39,10 +39,16 @@
 //!
 //! # Kalan boşluklar (sonraki kampanyalar)
 //!
-//! * Discord interactions (`POST /interactions`) + Ed25519 doğrulaması.
-//! * Platform medya indirme (dosya-id sözde-adreslerinin gerçeğe çevrilmesi).
-//! * Idempotency anahtarları (at-least-once retry'ın çift-gönderim riski).
+//! * Platform medya indirme (dosya-id sözde-adreslerinin gerçeklere
+//!   çevrilmesi).
 //! * Slack `users.info` / Matrix profile lookup ile görünen ad zenginleştirme.
+//! * Email adapter'ına TLS/STARTTLS + AUTH (feature `email` düz-TCP iskeletle
+//!   Phase 4/J'de geldi; şifreli transport sonraki kampanya).
+//!
+//! Phase 4/J'de kapananlar: Discord interactions + Ed25519 doğrulaması
+//! (interactions.rs), idempotency anahtarları (dedupe.rs +
+//! `OutgoingMessage::idempotency_key` + ReliableOutboundSender makbuz
+//! önbelleği).
 //!
 //! # Iskelet sözleşmesi
 //!
