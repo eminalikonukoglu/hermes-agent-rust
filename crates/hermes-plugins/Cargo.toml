@@ -28,12 +28,24 @@ reqwest = { version = "0.12", default-features = false, features = [
     "json",
     "rustls-tls",
 ] }
+# WASM motoru (feature "wasm"): wasmtime 51.x — crate-yerel sabitleme
+# (workspace tablosunda yok; root DOKUNULMAZ). Varsayılan feature'lar kapalı:
+# yalnızca cranelift JIT + runtime yeterli; component-model/wasi faz 4 işi.
+# Windows-GNU uyumluluğu notu: wasm.rs modül doc'undaki motor kararına bak.
+wasmtime = { version = "51", default-features = false, features = [
+    "runtime",
+    "cranelift",
+], optional = true }
 
 [features]
-# WASM plugin host yolu haritası Phase 3'te wasmtime ile açılır; bu feature
-# şimdilik yalnızca stub modülü derlemeye sokar (build maliyeti ödenmez).
+# WASM plugin host: feature açıkken gerçek wasmtime host'u, kapalıyken
+# her yüklemeyi `PluginError::Unsupported` ile reddeden stub derlenir.
 default = []
-wasm = []
+wasm = ["dep:wasmtime"]
+
+[dev-dependencies]
+# WAT fixture'ları (testlerde metin → wasm baytkodu; yalnızca test derlemesi).
+wat = "1"
 
 [lints]
 workspace = true

@@ -11,8 +11,10 @@
 //!   registry dizini taraması/kurulumu (`hermes plugin list/install`).
 //! - [`remote`] — manifest URL → HTTP JSON tool çağrıları (mock
 //!   transport ile offline test edilebilir).
-//! - [`wasm`] — `feature = "wasm"` altında yol haritası + stub (wasmtime
-//!   bağlantısı Phase 3'e bilinçli olarak bırakıldı).
+//! - [`wasm`] — WASM plugin host: `feature = "wasm"` açıkken gerçek
+//!   wasmtime host'u (fuel/epoch/bellek limitleri, izin eşlemesi, tool
+//!   ABI v0); feature kapalıyken her yüklemeyi `Unsupported` ile reddeden
+//!   stub derlenir (modül her zaman vardır).
 //!
 //! Bağımlılık yönü: **plugins → security** (tek yönlü; security
 //! plugins'i bilmez).
@@ -23,7 +25,6 @@ pub mod plugin;
 pub mod plugin_error;
 pub mod registry;
 pub mod remote;
-#[cfg(feature = "wasm")]
 pub mod wasm;
 
 pub use manifest::{
@@ -37,6 +38,8 @@ pub use registry::{
     install_manifest, require_installed, scan_registry_dir,
 };
 pub use remote::{RemoteError, RemotePluginClient, RemoteTransport, ReqwestTransport, url_host};
+#[cfg(feature = "wasm")]
+pub use wasm::{FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin, WasmPluginHost};
 
 /// Test yardımcıları (yalnızca test derlemelerinde): geçici dizin + `must`.
 #[cfg(test)]
