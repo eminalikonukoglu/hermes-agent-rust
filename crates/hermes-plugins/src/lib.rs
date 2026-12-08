@@ -13,8 +13,9 @@
 //!   transport ile offline test edilebilir).
 //! - [`wasm`] — WASM plugin host: `feature = "wasm"` açıkken gerçek
 //!   wasmtime host'u (fuel/epoch/bellek limitleri, izin eşlemesi, tool
-//!   ABI v0); feature kapalıyken her yüklemeyi `Unsupported` ile reddeden
-//!   stub derlenir (modül her zaman vardır).
+//!   ABI v0, [`wasm::AsyncHostBridge`] async yetki köprüsü); feature
+//!   kapalıyken her yüklemeyi `Unsupported` ile reddeden stub derlenir
+//!   (modül her zaman vardır).
 //!
 //! Bağımlılık yönü: **plugins → security** (tek yönlü; security
 //! plugins'i bilmez).
@@ -39,7 +40,10 @@ pub use registry::{
 };
 pub use remote::{RemoteError, RemotePluginClient, RemoteTransport, ReqwestTransport, url_host};
 #[cfg(feature = "wasm")]
-pub use wasm::{FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin, WasmPluginHost};
+pub use wasm::{
+    AsyncBridgeHost, AsyncHostBridge, FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin,
+    WasmPluginHost,
+};
 
 /// Test yardımcıları (yalnızca test derlemelerinde): geçici dizin + `must`.
 #[cfg(test)]

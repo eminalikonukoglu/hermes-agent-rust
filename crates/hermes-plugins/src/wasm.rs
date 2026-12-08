@@ -86,14 +86,20 @@
 //! sunduğu katman "yetki modeli" katmanıdır (ADR 0004 kararının 1. maddesi
 //! + WASM yürütme izolasyonu); OS katmanının yerine geçmez.
 //!
-//! ## Bilinen sınırlar (faz 4 işi)
+//! ## Bilinen sınırlar (faz 4 güncel durumu)
 //!
-//! - Yürütme senkrondur; async yürütücü kısa süre bloke olabilir (fuel +
-//!   epoch zaten üst sınır koyar). `spawn_blocking` sarımı faz 4.
+//! - Yürütme senkrondur; async yürütücü `block_in_place` ile kısa süre
+//!   bloke olabilir (fuel + epoch zaten üst sınır koyar). **Async host
+//!   köprüsü** artık vardır: gömücü [`AsyncHostBridge`] port'unu
+//!   uygular ve [`WasmPluginHost::with_async_bridge`] ile takar; köprü
+//!   çok-iş-parçacıklı runtime gerektirir, aksi hâlde fail-closed
+//!   ret (bkz. [`bridge_async`] modül doc'u — tasarım planı orada).
 //! - Yetki import'larının kalıcı audit yazımı `PluginContext::audit_event`
 //!   async olduğundan runtime varken tokio task'ı, yoksa `tracing` ile
 //!   yapılır (fail-open log; PLAN §5 audit disiplini korunur).
 //! - Lifecycle export'ları (`on_init`/`on_shutdown`) henüz ABI'de yok.
+//! - Onay akışı (`RequireApproval`) senkron ve async köprü modlarında
+//!   da REDDedilir (fail-closed); await'li onay faz 5 işidir.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ortak tipler (feature'dan bağımsız; her iki derleme modunda da vardır)
@@ -1057,6 +1063,29 @@ mod imp {
             self
         }
 
+        /// **Async yetki köprüsü** takar: [`AsyncHostBridge`] port'unu
+        /// [`AsyncBridgeHost`] adaptörüyle senkron host import
+        /// yüzeyine çevirir (bkz. [`bridge_async`] modül doc'u).
+        ///
+        /// `call_timeout` host I/O beklemesini sınırlar (deadlock
+        /// güvenliği); WASM limitlerinden bağımsızdır. Çalışma koşulu:
+        /// çok-iş-parçacıklı tokio runtime; aksi hâlde çağrılar
+        /// fail-closed hata zarfıyla reddedilir (panik/kilitlenme yok).
+        #[must_use]
+        pub fn with_async_bridge(
+            bridge: Arc<dyn crate::wasm::AsyncHostBridge>,
+            call_timeout: Option<Duration>,
+        ) -> Self {
+            let adapter = match call_timeout {
+                Some(limit) => crate::wasm::AsyncBridgeHost::with_call_timeout(bridge, limit),
+                None => crate::wasm::AsyncBridgeHost::new(bridge),
+            };
+            Self {
+                limits: WasmLimits::default(),
+                bridge: Arc::new(adapter),
+            }
+        }
+
         /// Yapılandırılmış limitler.
         #[must_use]
         pub const fn limits(&self) -> &WasmLimits {
@@ -1193,6 +1222,11 @@ mod imp {
     impl HostBridge for DenyBridge {}
 }
 
+#[cfg(feature = "wasm")]
+mod bridge_async;
+
+#[cfg(feature = "wasm")]
+pub use bridge_async::{AsyncBridgeHost, AsyncHostBridge};
 #[cfg(feature = "wasm")]
 pub use imp::{WasmPlugin, WasmPluginHost};
 

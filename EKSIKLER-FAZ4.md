@@ -64,8 +64,8 @@
 
 **Sahip:** `hermes-plugins`
 
-- [ ] `wasm.rs` "bilinen sınırlar" bölümünü oku; async köprü planını tasarla
-- [ ] **Async host köprüsü**: senkron invoke içinde host I/O'su → `tokio::task::block_in_place` + oneshot tabanlı köprü; deadlock güvenliği testleri
+- [x] `wasm.rs` "bilinen sınırlar" bölümünü oku; async köprü planını tasarla *(plan `wasm/bridge_async.rs` modül doc'unda: problem → tasarım → deadlock analizi → iptal güvenliği → sözleşme notları)*
+- [x] **Async host köprüsü**: senkron invoke içinde host I/O'su → `tokio::task::block_in_place` + oneshot tabanlı köprü; deadlock güvenliği testleri *(7 test: multi-thread round-trip, hata zarfı, current-thread fail-closed, runtime-yok fail-closed, köprü zaman aşımı, çağıran-abort sağkalımı, eşzamanlı çağrı izolasyonu; `WasmPluginHost::with_async_bridge`)*
 - [ ] **Gerçek Rust→wasm32 örnek plugin hattı**: workspace DIŞI örnek plugin projesi (`crates/hermes-plugins/tests/example-plugin/`, kendi `Cargo.toml` + `[workspace]` boş tablo) + derleme betiği (`wasm32-unknown-unknown` hedef); ABI v0 uyumlu çıktı üretir
 - [ ] Compat testi: gerçek derlenmiş plugin'i host'a yükle + tool çağrısı döngüsü (fixture'ların yerini gerçek modül alabilmeli)
 - [ ] **Compat suite genişletme** (PLAN §12): manifest sürüm uyumu, izin ihlali (beyan edilmemiş import), fuel tükenmesi, bellek limiti, çıktı boyutu sınırı — matris testi
