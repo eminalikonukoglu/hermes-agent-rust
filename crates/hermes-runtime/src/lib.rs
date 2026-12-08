@@ -38,6 +38,11 @@ pub mod tool_runtime;
 
 pub mod bench;
 pub use bench::{BenchParams, BenchReport, ScenarioResult, run_all, run_scenario};
+// Phase 4 "F": senaryo 6/7/10 + karşılaştırma protokolü yüzeyleri.
+pub use bench::cancellation::{CancellationParams, CancellationReport, run_cancellation_scenario};
+pub use bench::compare::{CompareSide, compare_table};
+pub use bench::fallback::{FallbackParams, FallbackReport, run_fallback_scenario};
+pub use bench::stability::{StabilityParams, StabilityReport, run_stability_scenario};
 
 pub use checkpoint::{FileCheckpointStore, SqliteCheckpointStore, build_checkpoint_store};
 pub use config::{

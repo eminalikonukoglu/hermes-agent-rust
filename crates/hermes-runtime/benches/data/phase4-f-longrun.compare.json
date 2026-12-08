@@ -1,0 +1,23 @@
+{
+  "schema": "hermes-bench-compare/v1",
+  "side": "rust",
+  "generated_at_utc": "2026-12-08T14:35:31Z",
+  "profile": "release",
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cores": 28
+  },
+  "scenarios": [
+    {
+      "id": "longrun_turn",
+      "unit": "ms/op",
+      "samples": 6700,
+      "p50": 2.9833,
+      "p95": 299.38100000000003,
+      "p99": 707.2171000000001,
+      "mean": 109.29249734328351,
+      "lower_is_better": true
+    }
+  ]
+}

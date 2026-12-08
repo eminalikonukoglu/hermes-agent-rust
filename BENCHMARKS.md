@@ -77,7 +77,7 @@
 
 **Koşu ortamı:** Windows / x86_64 · 28 mantıksal çekirdek · Rust 1.100.1
 (`stable-x86_64-pc-windows-gnu`) · **profil: debug** (ölçüm masrafı
- minimumda; Phase 4 release koşusu ile yenilenecek) · koşu zamanı
+minimumda; Phase 4 "F" release koşusuyla §7'de yenilendi) · koşu zamanı
 2026-12-08T00:19:20Z · tek makine, offline (mock provider/tool, bellek-içi
 SQLite, gerçek ağ yok).
 
@@ -116,10 +116,12 @@ aynı operasyonları ölçtüğü için aynı mertebeyi gösterir (fark: örnekl
 penceresi ve tekilleştirme). Yayın protokolü CLI tablosudur; criterion
 regresyon takibi içindir.
 
-**Kapsam notu:** Senaryo 4 (1.000 session persistence) ve 6–10 (long-running,
-fallback, karma yük, cancellation) Phase 4'te `benchmarks/` diziniyle gelir.
-Karşılaştırma tablosu (HERMES RUST ↔ Python Hermes) Python tarafı ölçümü
-gelene kadar **doldurulmaz** — aşağıdaki iskelet bilinçli olarak boştur:
+**Kapsam notu:** Senaryo 6/7/10 Phase 4 "F" iş akışıyla §7'de yayınlandı
+(release profili). Senaryo 4 (1.000 session persistence) G iş akışındadır
+(persistence yük profili; crates/hermes-storage); 8–9 (karma yük) sonraki
+iş akışlarındadır. Karşılaştırma tablosu (HERMES RUST ↔ Python Hermes)
+Python tarafı ölçümü gelene kadar **doldurulmaz** — aşağıdaki iskelet
+bilinçli olarak boştur:
 
 | Metrik | Yön | HERMES RUST | Referans | Fark |
 | --- | --- | --- | --- | --- |
@@ -136,3 +138,120 @@ gelene kadar **doldurulmaz** — aşağıdaki iskelet bilinçli olarak boştur:
 4. Connection pooling → 5. Serialization → 6. Database query optimizasyonu →
 7. Lock contention → 8. Cache effectiveness → 9. Memory layout →
 10. Backpressure ve bounded queues.
+
+## 7. Sonuçlar — Phase 4 "F" release kümesi (PLAN §13 senaryo 1–3/5 + 6/7/10)
+
+**Koşu ortamı:** Windows / x86_64 · 28 mantıksal çekirdek · Rust 1.100.1
+(`stable-x86_64-pc-windows-gnu`) · **profil: release** (opt-level 3,
+`lto="thin"`; koşum binary'si `codegen-units=16` env override ile derlendi —
+yürütme duvarı notu BENCHMARKS §7 başına ve docs/16 §5'e taşınır) · koşum
+zamanı 2026-12-08T13:06–13:32Z · tek makine, offline (mock provider/tool,
+bellek-içi SQLite, gerçek ağ yok).
+
+**Yük dürüstlük notu:** her koşumun başında gözlenen `cargo,rustc` süreç
+sayısı 3–4 idi ve bunlar düşük CPU'lu (atil/bekleyen) süreçlerdi — ölçüm
+pencerelerinde fiilî derleme yükü yoktu. Criterion koşumunda tek seferlik
+transient arıza (1. deneme 1,1 dk'da sessiz ölüm) sonrası 2. deneme
+tamamlandı; derleme artımlıdır, ölçüme karışmaz.
+
+**Komutlar:** `hermes bench [--fault|--cancel|--longrun] --json/--markdown/
+--compare-json` (release binary, `target\release\hermes.exe`) +
+`cargo bench -p hermes-runtime`. Ham çıktılar
+`crates/hermes-runtime/benches/data/phase4-f-*.json/.md` (+ `.compare.json`
+protokol tarafı, `hermes-bench-compare/v1`) altında sürümlenir.
+
+### 7.1 Klasik beşli (CLI, release; koşum 2026-12-08T13:06:51Z)
+
+| Senaryo | Operasyon | Örnek | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| tool_dispatch (§13-1) | tek tool çağrısı, tam executor hattı (ms/op) | 100 | 0.005 | 0.005 | 0.019 |
+| queue_tool_calls (§13-2) | paylaşımlı tool kuyruğu, 10 paralel agent (ms/op) | 1000 | 0.014 | 0.027 | 0.085 |
+| queue_messages (§13-5) | 1.000 küçük JSON mesaj pompası (ms/batch) | 10 | 0.661 | 0.716 | 0.716 |
+| memory_recall (§13-8 tohumu) | hibrit retrieval, bellek-içi SQLite (ms/op) | 200 | 0.379 | 0.767 | 0.847 |
+| dag_orchestration (§13-3 tohumu) | 110 düğümlük DAG döngüsü (ms/cycle) | 50 | 0.180 | 0.189 | 0.291 |
+
+**Toplu akış throughput'u (aynı koşudan):** queue_tool_calls ~438.000
+tool call/s (§5 debug koşusu ~305.000 → ×1,44); queue_messages ~1.497.000
+mesaj/s (§5 ~347.000 → ×4,31). Debug→release oranları yönelticidir; profiller
+farklı derleme seçenekleri taşır.
+
+### 7.2 Criterion mikro-bench (bench profili, opt-level 3; medyan değerler)
+
+| Bench | time (medyan) | §5 debug medyanı | Oran |
+| --- | --- | --- | --- |
+| tool_dispatch/echo_call | 1.980 µs/call | 11.85 µs | ×6,0 |
+| queue_tool_calls/agent_batch_100 | 185.6 µs/100 çağrı | 1.002 ms | ×5,4 |
+| queue_messages/pump_1000 | 639.0 µs/1000 mesaj | 3.466 ms | ×5,4 |
+| memory_recall/hybrid_retrieve | 737.2 µs/query | 1.802 ms | ×2,4 |
+| dag_orchestration/wave_cycle_100_plus_chain_10 | 207.6 µs/cycle | 661.6 µs | ×3,2 |
+
+Örneklem: sample_size 10, warm-up 300 ms, measurement 1 s. Outlier
+istatistikleri: her bench'te ≤2/10 mild; tek "high severe" outlier istatistiğidir,
+regresyon değildir (baseline karşılaştırması profiller arası olduğundan
+yöneltici okunur — criterion summary
+`benches/data/phase4-f-criterion-summary.txt`).
+
+### 7.3 Senaryo 7 — provider timeout + fallback zinciri (koşum 13:07:08Z; 10 koşum/durum)
+
+| Durum | Tespit p50 (ms) | Failover p50 (ms) | Deneme (p50) | Kurtaran koşum |
+| --- | --- | --- | --- | --- |
+| timeout (asılı birincil hedef; istemci bütçesi 250 ms → `Timeout` sınıfı) | 259.532 | 253.194 | 2.0 | 10/10 |
+| server_5xx (anlık 5xx → `Server` sınıfı; bir sonraki hedefe geçiş) | 0.000 | 0.001 | 2.0 | 10/10 |
+| network_refused (bağlantı reddi → `Network` sınıfı) | 0.000 | 0.001 | 2.0 | 10/10 |
+| half_stream (akış açıldı, olaylar aktı, bağlantı koptu) | 0.001 | 0.001 | 1.0 | 0/10 (failover yok sözleşmesi) |
+
+> Sağlıklı temel p50: 0,000 ms (mock echo). `half_stream`'de orta-akış
+> failover P0'da yapılmaz (docs/04 §4.3); hata akış öğesi olarak yüzeye
+> akar — zincir denemesi 1 kalır. Sözleşme, gerçek `CompatibleTransport`
+> üzerinde `tests/provider_faults_wiremock.rs` ile ayrıca doğrulanır
+> (5xx→Server, bağlantı reddi→Network, asılı istek→istemci bütçesi,
+> yarı-yanıt→hata öğesi).
+
+### 7.4 Senaryo 10 — iptal + kurtarma (koşum 13:07:35Z; 5 probe, asılı 5 sn, iptal anı 100 ms)
+
+| Metrik | Değer |
+| --- | --- |
+| İptal gecikmesi p50/p95/p99 (ms) | 0.085 / 0.243 / 0.243 |
+| TurnCancelled event (5/5 probe) | true ×5 |
+| Checkpoint yeniden yükleme (ms) | 7.267 (başarılı) |
+| Restart tamamlanma (ms) | 6.194 (tamamlandı) |
+
+### 7.5 Senaryo 6 — uzun koşu stabilitesi
+
+**Tam koşum (1 saat, 3600 sn / 500 ms tick; koşum başlangıcı
+2026-12-08T14:35:31Z; ~60,1 dk; koşum öncesi 5 `cargo,rustc` süreci —
+tümü CPU≈0 atil, fiilî derleme yükü YOK: sessiz pencere):**
+
+| Metrik | Değer (1 saat) | Pilot (300 sn) |
+| --- | --- | --- |
+| Örnek / turn tamamlandı/hata | 6700 · 6700/0 | 447 · 447/0 |
+| Turn gecikmesi p50 (ms) | 2.983 | 164.119 |
+| Turn gecikmesi p95 (ms) | 299.381 | 1.289.922 |
+| Turn gecikmesi p99 (ms) | 707.217 | 1.995.863 |
+| İlk yarı p50 → ikinci yarı p50 (ms) | 3.350 → 2.997 | 237.183 → 86.262 |
+| Latency drift (iki-yarı p50, %) | −10.531 | −63.631 |
+| Working set ilk/son/max (MB) | 6.9 / 7.4 / 7.4 | 6.9 / 6.9 / 6.9 |
+| Working set büyüme (MB/saat) | +0.543 | +0.468 |
+| Checkpoint yazım hatası | 0 | 0 |
+
+> **Okuma:** steady-state turn p50 ~3 ms (pilotun 164 ms'lik p50'si ilk
+> turların ısınma etkisiydi; 1 saatlik pencerede ısınma örnekler içinde
+> erir). Kuyruk (p95 ~0,3 sn, p99 ~0,7 sn) checkpoint dosya yazımlarının
+> dosya-sistemi/AV etkileşimini taşır; turn başına yeni checkpoint dosyası
+> yazılır (`longrun-N` oturumları) — kalıcılık bütünlüğü için kasıtlıdır.
+> **Bellek: working set 6,9 → 7,4 MB (+0,543 MB/saat; 6.700 turda
+> plato) — sızıntı sinyali YOK.** Drift −%10,5: ikinci yarı p50 birinci
+> yarıdan hafif düşük (ısınma sonrası oturma); regressif büyüme sinyali YOK.
+> Hiçbir tur hata ile kapanmadı ve checkpoint hatası üretmedi — 1 saat
+> kesintisiz çalışma sözleşmesi sağlanır.
+
+### 7.6 Karşılaştırma protokolü (`hermes-bench-compare/v1`)
+
+Rust tarafı protokol JSON'ları her koşumla üretildi (`--compare-json`):
+`phase4-f-classic.compare.json`, `phase4-f-fallback.compare.json`,
+`phase4-f-cancel.compare.json` (+ longrun pilot/tam koşum). `profile:
+"release"` etiketli; `notes` alanı boşken şemaya göre atlanır
+(`skip_serializing_if`). Python (base-hermes) tarafı ölçümü gelene kadar
+karşılaştırma tablosu **doldurulmaz** — §5'teki iskelet disiplini aynen
+geçerlidir; `hermes bench --compare RUST.json PYTHON.json` hattı hazırdır
+(docs/16 §3).

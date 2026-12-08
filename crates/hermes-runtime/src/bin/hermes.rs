@@ -11,8 +11,12 @@
 //!   Varsayılan adres `127.0.0.1:4096`; auth `HERMES_API_TOKEN` ile,
 //!   upstream `HERMES_PROVIDER_*` env'leriyle seçilir (bkz. [`serve`]).
 //! - `hermes models` — aktif provider/model/tool yüzeyini raporlar.
-//! - `hermes bench` — PLAN §13 senaryo 1–5 ilk küme ölçüm hattı; p50/p95/p99
-//!   ve çalışma ortamı notu taşıyan JSON + markdown rapor üretir
+//! - `hermes bench` — PLAN §13 ölçüm hattı: klasik senaryo 1–5 kümesi;
+//!   Phase 4 "F" modları `--longrun` (senaryo 6: uzun koşu stabilite),
+//!   `--fault` (senaryo 7: provider timeout + fallback zinciri), `--cancel`
+//!   (senaryo 10: iptal + kurtarma) ve `--compare` (base-hermes
+//!   karşılaştırma protokolü v1 okuyucusu). p50/p95/p99 ve çalışma ortamı
+//!   notu taşıyan JSON + markdown rapor üretir
 //!   ([`hermes_runtime::bench`]; protokol BENCHMARKS.md'de).
 
 use std::path::PathBuf;
@@ -71,6 +75,9 @@ enum Command {
     /// Aktif provider/model/tool yüzeyini gösterir.
     Models,
     /// PLAN §13 ilk küme benchmark raporu üretir (JSON + markdown).
+    /// Mod bayrakları: `--longrun` (senaryo 6), `--fault` (senaryo 7),
+    /// `--cancel` (senaryo 10), `--compare` (protokol okuyucu; koşum yok).
+    /// Hiçbiri verilmezse klasik beş senaryo koşar.
     Bench {
         /// JSON raporun yazılacağı yol.
         #[arg(long)]
@@ -81,6 +88,37 @@ enum Command {
         /// Kısa profil (CI/test ölçeği; küçük örnek sayıları).
         #[arg(long)]
         brief: bool,
+
+        /// Senaryo 6 — uzun koşu stabilite profili (`--seconds`/`--interval-ms`).
+        #[arg(long)]
+        longrun: bool,
+        /// Senaryo 6 toplam süresi (saniye; standart 3600).
+        #[arg(long)]
+        seconds: Option<u64>,
+        /// Senaryo 6 örnekleme tick aralığı (ms; standart 500).
+        #[arg(long)]
+        interval_ms: Option<u64>,
+        /// Senaryo 6'da checkpoint'i kapatır (yalnız loop gecikmesi ölçülür).
+        #[arg(long)]
+        no_checkpoint: bool,
+
+        /// Senaryo 7 — provider timeout + fallback zinciri ölçümü.
+        #[arg(long)]
+        fault: bool,
+
+        /// Senaryo 10 — iptal + kurtarma profili.
+        #[arg(long)]
+        cancel: bool,
+
+        /// Karşılaştırma protokolü okuyucusu: `--compare RUST.json PYTHON.json`
+        /// (koşum YAPMAZ; protokol v1 doğrulaması + markdown tablo).
+        #[arg(long, num_args = 2, value_names = ["RUST_JSON", "PYTHON_JSON"])]
+        compare: Option<Vec<String>>,
+
+        /// Koşum sonucunu ayrıca karşılaştırma protokolü (v1) JSON'u olarak
+        /// yazar (`hermes bench --compare`'ın RUST tarafı girdisi).
+        #[arg(long)]
+        compare_json: Option<PathBuf>,
     },
 }
 
@@ -112,7 +150,30 @@ async fn main() -> anyhow::Result<()> {
             json,
             markdown,
             brief,
-        } => cmd_bench(json, markdown, brief).await,
+            longrun,
+            seconds,
+            interval_ms,
+            no_checkpoint,
+            fault,
+            cancel,
+            compare,
+            compare_json,
+        } => {
+            cmd_bench(
+                json,
+                markdown,
+                brief,
+                longrun,
+                seconds,
+                interval_ms,
+                no_checkpoint,
+                fault,
+                cancel,
+                compare,
+                compare_json,
+            )
+            .await
+        }
     }
 }
 
@@ -255,15 +316,131 @@ fn phase_name(phase: hermes_agent::TurnPhase) -> &'static str {
     }
 }
 
-/// `hermes bench`: PLAN §13 ilk küme ölçüm hattını koşar ve rapor üretir.
+/// `hermes bench`: PLAN §13 ölçüm hattı.
 ///
-/// JSON rapor ham örnekleri taşır (`--json <yol>`); markdown rapor ya
-/// `--markdown <yol>`'a yazılır ya da stdout'a basılır (varsayılan).
+/// Mod çözümü:
+/// - `--compare` verilirse **okuma modu**: iki protokol JSON'u doğrulanır ve
+///   tablo stdout'a basılır (koşum yapılmaz; diğer bayraklarla birlikte
+///   verilmesi hatadır).
+/// - Aksi halde yalnız bir koşum modu seçilebilir (`--longrun`/`--fault`/
+///   `--cancel`); hiçbiri seçilmezse klasik beş senaryo koşar.
+///
+/// Tüm koşum modlarında `--json`/`--markdown` ham raporu, `--compare-json`
+/// protokol (v1) tarafını yazar (RUST tarafı girdisi).
+#[allow(clippy::too_many_arguments)] // clap CLI yüzeyi birebir yansıtılır
 async fn cmd_bench(
     json: Option<PathBuf>,
     markdown: Option<PathBuf>,
     brief: bool,
+    longrun: bool,
+    seconds: Option<u64>,
+    interval_ms: Option<u64>,
+    no_checkpoint: bool,
+    fault: bool,
+    cancel: bool,
+    compare: Option<Vec<String>>,
+    compare_json: Option<PathBuf>,
 ) -> anyhow::Result<()> {
+    // --- Okuma modu: karşılaştırma protokolü -----------------------------
+    if let Some(paths) = compare {
+        anyhow::ensure!(
+            paths.len() == 2,
+            "--compare iki yol bekler: RUST.json PYTHON.json (verilen: {})",
+            paths.len()
+        );
+        anyhow::ensure!(
+            !longrun && !fault && !cancel && compare_json.is_none() && !brief,
+            "--compare yalnız okuma modudur; koşum bayraklarıyla birlikte verilmez"
+        );
+        let rust_text = std::fs::read_to_string(&paths[0])
+            .with_context(|| format!("RUST tarafı okunamadı: {}", paths[0]))?;
+        let python_text = std::fs::read_to_string(&paths[1])
+            .with_context(|| format!("PYTHON tarafı okunamadı: {}", paths[1]))?;
+        let rust_side = hermes_runtime::bench::compare::CompareSide::parse(&rust_text)
+            .with_context(|| format!("RUST tarafı doğrulamadı: {}", paths[0]))?;
+        let python_side = hermes_runtime::bench::compare::CompareSide::parse(&python_text)
+            .with_context(|| format!("PYTHON tarafı doğrulamadı: {}", paths[1]))?;
+        let table = hermes_runtime::bench::compare::compare_table(&rust_side, &python_side)?;
+        print!("{table}");
+        return Ok(());
+    }
+
+    // --- Mod seçimi ------------------------------------------------------
+    let mode_count = usize::from(longrun) + usize::from(fault) + usize::from(cancel);
+    anyhow::ensure!(
+        mode_count <= 1,
+        "--longrun, --fault ve --cancel aynı anda seçilemez (yalnız bir ölçüm modu)"
+    );
+
+    // --- Senaryo 6: uzun koşu -------------------------------------------
+    if longrun {
+        let mut params = if brief {
+            hermes_runtime::bench::stability::StabilityParams::brief()
+        } else {
+            hermes_runtime::bench::stability::StabilityParams::standard()
+        };
+        if let Some(value) = seconds {
+            params.duration_secs = value;
+        }
+        if let Some(value) = interval_ms {
+            params.tick_ms = value;
+        }
+        params.checkpoint = !no_checkpoint;
+
+        let report = hermes_runtime::bench::stability::run_stability_scenario(params)
+            .await
+            .context("senaryo 6 (uzun koşu) arızası")?;
+        write_compare_side(compare_json.as_ref(), &report.to_compare_json()?);
+        write_report_outputs(
+            json.as_ref(),
+            markdown.as_ref(),
+            &report.to_json()?,
+            &report.to_markdown(),
+        )?;
+        return Ok(());
+    }
+
+    // --- Senaryo 7: fallback zinciri --------------------------------------
+    if fault {
+        let params = if brief {
+            hermes_runtime::bench::fallback::FallbackParams::brief()
+        } else {
+            hermes_runtime::bench::fallback::FallbackParams::standard()
+        };
+        let report = hermes_runtime::bench::fallback::run_fallback_scenario(params)
+            .await
+            .context("senaryo 7 (fallback) arızası")?;
+        write_compare_side(compare_json.as_ref(), &report.to_compare_json()?);
+        write_report_outputs(
+            json.as_ref(),
+            markdown.as_ref(),
+            &report.to_json()?,
+            &report.to_markdown(),
+        )?;
+        return Ok(());
+    }
+
+    // --- Senaryo 10: iptal + kurtarma ------------------------------------
+    if cancel {
+        let params = if brief {
+            hermes_runtime::bench::cancellation::CancellationParams::brief()
+        } else {
+            hermes_runtime::bench::cancellation::CancellationParams::standard()
+        };
+        let report = hermes_runtime::bench::cancellation::run_cancellation_scenario(params)
+            .await
+            .context("senaryo 10 (iptal+kurtarma) arızası")?;
+        write_compare_side(compare_json.as_ref(), &report.to_compare_json()?);
+        write_report_outputs(
+            json.as_ref(),
+            markdown.as_ref(),
+            &report.to_json()?,
+            &report.to_markdown(),
+        )?;
+        return Ok(());
+    }
+
+    // --- Klasik beş senaryo (mevcut davranış korunur) ---------------------
     let params = if brief {
         hermes_runtime::BenchParams::brief()
     } else {
@@ -272,6 +449,7 @@ async fn cmd_bench(
     let report = hermes_runtime::run_all(params)
         .await
         .context("benchmark senaryoları koşulamadı")?;
+    write_compare_side(compare_json.as_ref(), &report.to_compare_json()?);
 
     if let Some(path) = &json {
         std::fs::write(path, report.to_json()?).context("JSON rapor yazılamadı")?;
@@ -285,6 +463,40 @@ async fn cmd_bench(
         print!("{}", report.to_markdown());
     }
     Ok(())
+}
+
+/// Ham rapor çıktılarını yazar: `--markdown` yoksa markdown stdout'a basılır.
+fn write_report_outputs(
+    json: Option<&PathBuf>,
+    markdown: Option<&PathBuf>,
+    json_text: &str,
+    markdown_text: &str,
+) -> anyhow::Result<()> {
+    if let Some(path) = json {
+        std::fs::write(path, json_text).context("JSON rapor yazılamadı")?;
+        println!("JSON rapor yazıldı: {}", path.display());
+    }
+    if let Some(path) = markdown {
+        std::fs::write(path, markdown_text).context("markdown rapor yazılamadı")?;
+        println!("Markdown rapor yazıldı: {}", path.display());
+    } else {
+        print!("{markdown_text}");
+    }
+    Ok(())
+}
+
+/// Protokol tarafı JSON'unu yazar (`--compare-json`).
+fn write_compare_side(path: Option<&PathBuf>, json_text: &str) {
+    if let Some(path) = path {
+        if let Err(err) = std::fs::write(path, json_text) {
+            eprintln!(
+                "uyarı: protokol JSON yazılamadı ({}): {err}",
+                path.display()
+            );
+        } else {
+            println!("Protokol (compare v1) raporu yazıldı: {}", path.display());
+        }
+    }
 }
 
 /// `hermes serve`: OpenAI-uyumlu API'yi açar (mock ya da gerçek upstream).

@@ -1,0 +1,49 @@
+{
+  "schema": "hermes-cancel-report/v1",
+  "meta": {
+    "generated_at_epoch_ms": 1796735255333,
+    "generated_at_utc": "2026-12-08T13:07:35Z",
+    "os": "windows",
+    "arch": "x86_64",
+    "profile": "release",
+    "parallelism": 28,
+    "protocol": "nearest-rank p50/p95/p99; ortalamalar yalnız referans (PLAN §13/§21.5)"
+  },
+  "params": {
+    "probes": 5,
+    "hold_ms": 5000,
+    "cancel_after_ms": 100,
+    "checkpoint_recovery": true
+  },
+  "probes": [
+    {
+      "cancel_signal_to_return_ms": 0.21350000000000002,
+      "turn_cancelled_event": true
+    },
+    {
+      "cancel_signal_to_return_ms": 0.054200000000000005,
+      "turn_cancelled_event": true
+    },
+    {
+      "cancel_signal_to_return_ms": 0.0854,
+      "turn_cancelled_event": true
+    },
+    {
+      "cancel_signal_to_return_ms": 0.0487,
+      "turn_cancelled_event": true
+    },
+    {
+      "cancel_signal_to_return_ms": 0.2431,
+      "turn_cancelled_event": true
+    }
+  ],
+  "cancel_latency_p50_ms": 0.0854,
+  "cancel_latency_p95_ms": 0.2431,
+  "cancel_latency_p99_ms": 0.2431,
+  "recovery": {
+    "checkpoint_reloaded": true,
+    "checkpoint_reload_ms": 7.2673,
+    "restart_complete_ms": 6.1944,
+    "restart_completed": true
+  }
+}
