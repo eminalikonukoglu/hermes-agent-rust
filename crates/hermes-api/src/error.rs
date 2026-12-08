@@ -6,8 +6,9 @@
 //! {"error": {"message": "...", "type": "invalid_request_error", "code": "model_not_found"}}
 //! ```
 //!
-//! HTTP kodları: 400 (geçersiz istek), 401 (kimlik doğrulama), 404 (bilinmeyen
-//! model/rota), 500 (iç/upstream hata).
+//! HTTP kodları: 400 (geçersiz istek), 401 (kimlik doğrulama), 403 (kapsam
+//! yetkisi yok), 404 (bilinmeyen model/rota), 429 (hız sınırı), 500
+//! (iç/upstream hata). 429 yanıtı ek olarak `Retry-After` başlığı taşır.
 
 use axum::Json;
 use axum::http::StatusCode;
@@ -45,6 +46,8 @@ pub struct ApiError {
     status: StatusCode,
     /// Serilelenecek hata gövdesi.
     body: ApiErrorBody,
+    /// 429 yanıtlarda `Retry-After` saniyesi.
+    retry_after_secs: Option<u64>,
 }
 
 impl ApiError {
@@ -58,6 +61,7 @@ impl ApiError {
                 error_type: "invalid_request_error".to_string(),
                 code: None,
             },
+            retry_after_secs: None,
         }
     }
 
@@ -71,6 +75,35 @@ impl ApiError {
                 error_type: "authentication_error".to_string(),
                 code: Some("invalid_api_key".to_string()),
             },
+            retry_after_secs: None,
+        }
+    }
+
+    /// 403 — kimlik doğrulandı ama istenen kapsam yetkisi yok (RBAC).
+    #[must_use]
+    pub fn forbidden(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::FORBIDDEN,
+            body: ApiErrorBody {
+                message: message.into(),
+                error_type: "permission_error".to_string(),
+                code: Some("insufficient_permissions".to_string()),
+            },
+            retry_after_secs: None,
+        }
+    }
+
+    /// 429 — anahtar-başına hız sınırı aşıldı; `Retry-After` başlığı eklenir.
+    #[must_use]
+    pub fn rate_limited(message: impl Into<String>, retry_after_secs: u64) -> Self {
+        Self {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            body: ApiErrorBody {
+                message: message.into(),
+                error_type: "rate_limit_error".to_string(),
+                code: Some("rate_limit_exceeded".to_string()),
+            },
+            retry_after_secs: Some(retry_after_secs.max(1)),
         }
     }
 
@@ -84,6 +117,7 @@ impl ApiError {
                 error_type: "invalid_request_error".to_string(),
                 code: Some("model_not_found".to_string()),
             },
+            retry_after_secs: None,
         }
     }
 
@@ -97,6 +131,7 @@ impl ApiError {
                 error_type: "invalid_request_error".to_string(),
                 code: Some("not_found".to_string()),
             },
+            retry_after_secs: None,
         }
     }
 
@@ -110,6 +145,7 @@ impl ApiError {
                 error_type: "invalid_request_error".to_string(),
                 code: Some("method_not_allowed".to_string()),
             },
+            retry_after_secs: None,
         }
     }
 
@@ -124,7 +160,20 @@ impl ApiError {
                 error_type: "api_error".to_string(),
                 code: None,
             },
+            retry_after_secs: None,
         }
+    }
+
+    /// HTTP durum kodu (test ve handler gerekçeleri için).
+    #[must_use]
+    pub const fn status(&self) -> StatusCode {
+        self.status
+    }
+
+    /// Hata mesajı (log/denetim ve test gerekçeleri için).
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.body.message
     }
 
     /// Hata gövdesini SSE veri çerçevesine çevirir (`data: {…}\n\n`).
@@ -144,7 +193,15 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let envelope = error_envelope(&self.body);
-        (self.status, Json(envelope)).into_response()
+        let mut response = (self.status, Json(envelope)).into_response();
+        if let Some(retry_after) = self.retry_after_secs
+            && let Ok(value) = retry_after.to_string().parse::<axum::http::HeaderValue>()
+        {
+            response
+                .headers_mut()
+                .insert(axum::http::header::RETRY_AFTER, value);
+        }
+        response
     }
 }
 
@@ -200,5 +257,44 @@ mod tests {
             .unwrap();
         let value: serde_json::Value = serde_json::from_str(json_part).unwrap();
         assert_eq!(value["error"]["type"], serde_json::json!("api_error"));
+    }
+
+    /// RBAC kapsam hatası 403 + `permission_error` / `insufficient_permissions`
+    /// zarfı taşır.
+    #[tokio::test]
+    async fn forbidden_maps_to_permission_error_envelope() {
+        let err = ApiError::forbidden("kapsam yok");
+        assert_eq!(err.status(), StatusCode::FORBIDDEN);
+        let response = err.into_response();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value["error"]["type"],
+            serde_json::json!("permission_error")
+        );
+        assert_eq!(
+            value["error"]["code"],
+            serde_json::json!("insufficient_permissions")
+        );
+    }
+
+    /// Hız sınırı hatası 429 + `rate_limit_error` / `rate_limit_exceeded`
+    /// zarfı + Retry-After başlığı taşır.
+    #[tokio::test]
+    async fn rate_limited_sets_status_code_and_retry_after_header() {
+        let err = ApiError::rate_limited("hız sınırı", 30);
+        assert_eq!(err.status(), StatusCode::TOO_MANY_REQUESTS);
+        let response = err.into_response();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok()),
+            Some("30")
+        );
     }
 }
