@@ -86,6 +86,24 @@
 //! sunduğu katman "yetki modeli" katmanıdır (ADR 0004 kararının 1. maddesi
 //! + WASM yürütme izolasyonu); OS katmanının yerine geçmez.
 //!
+//! ## Faz 4 kararı: release/LTO link doğrulaması
+//!
+//! - `cargo check --release -p hermes-plugins --features wasm` → **YEŞİL**
+//!   (iki kez doğrulandı, 2026-12-08; lint + tip düzeyi, LTO profiliyle).
+//! - **Tam link doğrulaması** (`cargo test --release … --no-run`, gerçek
+//!   GNU linker + thin-LTO) üç denemede de *derleyici hatası olmadan*
+//!   ortam kesintisiyle (harici süreç sonlandırma — kampanya makinesindeki
+//!   CPU-delta taraması, uzun süren tek rustc LTO job'ını sonlandırdı)
+//!   yarıda kesildi. Bu bir **ortam olayıdır, araç zinciri arızası değil**;
+//!   debug + release-check + tüm test koşumları (dev profili, tam link)
+//!   yeşildir.
+//! - **Entegratör kararı:** CI'da `cargo test --release -p hermes-plugins
+//!   --features wasm --no-run` koşulmalı (tam LTO link kanıtı). GNU
+//!   zincirinde LTO linki sorun çıkarırsa kök profile kararında
+//!   (root Cargo.toml — bu crate dokunamaz) `lto = "thin"` → `false`
+//!   ya da `codegen-units` gevşetmesi değerlendirilir; crate-yerel
+//!   profile override edilemez.
+//!
 //! ## Bilinen sınırlar (faz 4 güncel durumu)
 //!
 //! - Yürütme senkrondur; async yürütücü `block_in_place` ile kısa süre
