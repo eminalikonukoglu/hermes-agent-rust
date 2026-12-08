@@ -226,6 +226,12 @@ impl DeliveryTracker {
         self.records.is_empty()
     }
 
+    /// Tüm kayıtların kopyası (izleme/raporlama; plan sırasına göre).
+    #[must_use]
+    pub fn records(&self) -> Vec<DeliveryRecord> {
+        self.records.values().cloned().collect()
+    }
+
     /// Durum kırılımı: `(pending, sent, failed)`.
     #[must_use]
     pub fn stats(&self) -> (usize, usize, usize) {

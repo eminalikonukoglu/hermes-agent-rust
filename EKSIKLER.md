@@ -19,17 +19,17 @@
 
 **Sahip crate'ler:** `hermes-gateway`
 
-- [ ] `docs/10-adapters.md` gateway bölümü + mevcut `adapter.rs`/`router.rs`/`delivery.rs` sözleşmelerini oku; boşluk listesi çıkar
-- [ ] Ortak platform adapter iskeleti: HTTP webhook inbound/outbound, session routing, identity resolution, message normalization (platform → `GatewayMessage`)
-- [ ] **Telegram** adapter (Bot API; webhook + long-poll; feature `telegram`)
-- [ ] **Discord** adapter (events/webhook; feature `discord`)
-- [ ] **Slack** adapter (Events API; feature `slack`)
-- [ ] **Matrix** adapter (client-server API; feature `matrix`)
-- [ ] **WhatsApp Cloud API** adapter (feature `whatsapp`)
-- [ ] Webhook + REST + WebSocket kanalları (core, feature'sız)
-- [ ] Platform başına rate limit + retry/delivery tracking entegrasyonu (`rate_limit.rs`, `reliable.rs`)
-- [ ] Her adapter için offline test: fake transport (wiremock/fake WS) + message normalization golden'ları
-- [ ] SDK yok: platform client'ları `reqwest` + serde ile elle; feature başına crate-local pin
+- [x] `docs/10-adapters.md` gateway bölümü + mevcut `adapter.rs`/`router.rs`/`delivery.rs` sözleşmelerini oku; boşluk listesi çıkar
+- [x] Ortak platform adapter iskeleti: HTTP webhook inbound/outbound, session routing, identity resolution, message normalization (platform → `GatewayMessage`)
+- [x] **Telegram** adapter (Bot API; webhook + long-poll; feature `telegram`)
+- [x] **Discord** adapter (events/webhook; feature `discord`)
+- [x] **Slack** adapter (Events API; feature `slack`)
+- [x] **Matrix** adapter (client-server API; feature `matrix`)
+- [x] **WhatsApp Cloud API** adapter (feature `whatsapp`)
+- [x] Webhook + REST + WebSocket kanalları (core, feature'sız)
+- [x] Platform başına rate limit + retry/delivery tracking entegrasyonu (`rate_limit.rs`, `reliable.rs`)
+- [x] Her adapter için offline test: fake transport (wiremock/fake WS) + message normalization golden'ları
+- [x] SDK yok: platform client'ları `reqwest` + serde ile elle; feature başına crate-local pin
 
 ## B — WASM plugin host (`phase3/b-wasm`)
 

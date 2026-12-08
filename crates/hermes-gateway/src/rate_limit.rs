@@ -72,6 +72,12 @@ impl TokenBucket {
         self.tokens
     }
 
+    /// Ortalama hız (dakikada token).
+    #[must_use]
+    pub fn per_minute(&self) -> f64 {
+        self.refill_per_ms * 60_000.0
+    }
+
     /// Kapasite.
     #[must_use]
     pub fn capacity(&self) -> f64 {

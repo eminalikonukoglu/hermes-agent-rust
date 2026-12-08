@@ -23,6 +23,7 @@ fn request(path: &str, body: serde_json::Value) -> WebhookRequest {
         path: path.into(),
         headers: vec![("content-type".into(), "application/json".into())],
         body: serde_json::to_vec(&body).unwrap(),
+        query: None,
     }
 }
 
@@ -57,6 +58,7 @@ async fn dispatcher_routes_by_prefix_reports_404_and_500() {
             path: "/hooks/a".into(),
             headers: vec![],
             body: Vec::new(),
+            query: None,
         })
         .await;
     assert_eq!(ok.status, 200);
@@ -140,6 +142,7 @@ async fn generic_webhook_verifies_hmac_signature() {
         path: "/hooks/webhook".into(),
         headers: vec![],
         body: body.clone(),
+        query: None,
     };
     assert_eq!(receiver.handle(no_sig).await.unwrap().status, 401);
 
@@ -149,6 +152,7 @@ async fn generic_webhook_verifies_hmac_signature() {
         path: "/hooks/webhook".into(),
         headers: vec![(SIGNATURE_HEADER.into(), "sha256=deadbeef".into())],
         body: body.clone(),
+        query: None,
     };
     assert_eq!(receiver.handle(bad).await.unwrap().status, 401);
 
@@ -162,6 +166,7 @@ async fn generic_webhook_verifies_hmac_signature() {
         path: "/hooks/webhook".into(),
         headers: vec![(SIGNATURE_HEADER.into(), signature)],
         body,
+        query: None,
     };
     let response = receiver.handle(good).await.unwrap();
     assert_eq!(response.status, 200);
