@@ -67,7 +67,7 @@
 - [x] Per-agent token bütçesi enforcement + concurrency limit + max depth testleri
 - [x] `hermes-api`: `/v1/responses` (SSE streaming) endpoint + `tool_choice`/`usage` muhasebesi
 - [x] `hermes-api`: API key → scope RBAC modeli (PLAN §14) + key başına rate limit
-- [ ] `hermes-acp`: `agent.rs`'i gerçek `hermes-agent` loop'una bağlama (session aç → prompt → stream → stop), bridge testleriyle
+- [x] `hermes-acp`: `agent.rs`'i gerçek `hermes-agent` loop'una bağlama (session aç → prompt → stream → stop), bridge testleriyle
 - [x] OpenAI wire uyumluluk golden testlerini genişlet (hata zarfları, SSE çerçeve biçimi)
 
 ## E — Voice backend'leri + İlk benchmark raporu (`phase3/e-bench-voice`)

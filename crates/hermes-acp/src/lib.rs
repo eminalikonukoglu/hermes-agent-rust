@@ -6,7 +6,8 @@
 //!   standart kodlar). `hermes-mcp` ile bilinçli ikizdir; gerekçesi crate
 //!   kök dokümanında.
 //! - [`types`]: ACP oturum tipleri — `initialize`, `session/new`,
-//!   `session/prompt`, `session/update` (`agent_message_chunk`, `tool_call`,
+//!   `session/prompt`, `session/cancel` (istemci iptal bildirimi),
+//!   `session/update` (`agent_message_chunk`, `tool_call`,
 //!   `tool_call_update`, `done`); hatalar standart JSON-RPC error
 //!   nesnesidir. Tel adları spec'teki `camelCase`/`snake_case` birebir.
 //! - [`transport`]: satır-JSONL taşıyıcı; [`StdioTransport`] (süreç stdio /
@@ -45,7 +46,8 @@ pub use rpc::{Incoming, RpcError, RpcId, RpcNotification, RpcParseError, RpcRequ
 pub use server::{AcpAgentServer, AcpServer, AcpUpdateSink};
 pub use transport::{InProcessTransport, StdioTransport, Transport, in_process_pair};
 pub use types::{
-    AcpContent, AgentCapabilities, ClientCapabilities, InitializeParams, InitializeResponse,
-    NewSessionParams, NewSessionResponse, PROTOCOL_VERSION, PromptBlock, PromptRequest,
-    PromptResponse, SessionUpdate, StopReason, ToolCallKind, ToolCallStatus, UpdateParams,
+    AcpContent, AgentCapabilities, CancelParams, ClientCapabilities, InitializeParams,
+    InitializeResponse, NewSessionParams, NewSessionResponse, PROTOCOL_VERSION, PromptBlock,
+    PromptRequest, PromptResponse, SessionUpdate, StopReason, ToolCallKind, ToolCallStatus,
+    UpdateParams,
 };

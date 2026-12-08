@@ -33,9 +33,9 @@ use crate::error::AcpError;
 use crate::rpc::{self, Incoming, RpcError, RpcId, RpcNotification, RpcRequest, RpcResponse};
 use crate::transport::Transport;
 use crate::types::{
-    InitializeParams, InitializeResponse, METHOD_INITIALIZE, METHOD_SESSION_NEW,
-    METHOD_SESSION_PROMPT, METHOD_SESSION_UPDATE, NewSessionParams, NewSessionResponse,
-    PromptRequest, PromptResponse, SessionUpdate, UpdateParams,
+    CancelParams, InitializeParams, InitializeResponse, METHOD_INITIALIZE, METHOD_SESSION_CANCEL,
+    METHOD_SESSION_NEW, METHOD_SESSION_PROMPT, METHOD_SESSION_UPDATE, NewSessionParams,
+    NewSessionResponse, PromptRequest, PromptResponse, SessionUpdate, UpdateParams,
 };
 
 /// Handler'ın prompt sırasında istemciye `session/update` bildirimi
@@ -180,6 +180,19 @@ pub trait AcpAgentServer: Send + Sync {
         prompt: Vec<crate::types::PromptBlock>,
         updates: AcpUpdateSink,
     ) -> Result<PromptResponse, AcpError>;
+
+    /// `session/cancel` bildirimi: istemci bu oturumdaki aktif turn'in
+    /// iptalini talep eder. ACP spec'inde bildirimdir — yanıt üretilmez;
+    /// hatalar servis döngüsünce loglanır ve döngü devam eder.
+    ///
+    /// Varsayılan uygulama yok sayar (iptali desteklemeyen ajanlar için
+    /// güvenli no-op: aktif turn kendi akışına göre tamamlanır).
+    ///
+    /// # Hatalar
+    /// Uygulama özel hata üretebilir; bu hata yalnız log'a düşer.
+    async fn cancel(&self, _session_id: &str) -> Result<(), AcpError> {
+        Ok(())
+    }
 }
 
 /// ACP ajan sunucusu: bir [`Transport`] üzerinden JSONL servis döngüsünü
@@ -216,7 +229,35 @@ impl AcpServer {
                     ));
                 }
                 Ok(Incoming::Notification(notification)) => {
-                    debug!(method = %notification.method, "ACP bildirimi kayda alındı (v0 pasif)");
+                    if notification.method == METHOD_SESSION_CANCEL {
+                        // `session/cancel`: ACP spec'inde istemci iptal
+                        // bildirimi. Params çözümlenemiyorsa bildirim sessizce
+                        // düşer (bildirimler yanıt taşımadığından telde hata
+                        // bildirme yolu yoktur; log yeterlidir).
+                        let parsed = notification
+                            .params
+                            .as_ref()
+                            .map(|raw| serde_json::from_value::<CancelParams>(raw.clone()));
+                        match parsed {
+                            Some(Ok(params)) => {
+                                if let Err(err) = handler.cancel(&params.session_id).await {
+                                    warn!(
+                                        session = %params.session_id,
+                                        error = %err,
+                                        "session/cancel işlenemedi"
+                                    );
+                                }
+                            }
+                            Some(Err(err)) => {
+                                warn!(error = %err, "session/cancel params çözümlenemedi");
+                            }
+                            None => {
+                                warn!("session/cancel bildirimi params'sız geldi");
+                            }
+                        }
+                    } else {
+                        debug!(method = %notification.method, "ACP bildirimi kayda alındı (v0 pasif)");
+                    }
                 }
                 Ok(Incoming::Response(response)) => {
                     warn!(id = ?response.id, "ACP sunucusu istemci yanıtı aldı; yok sayıldı");
@@ -632,5 +673,95 @@ mod tests {
             other => panic!("beklenmedik hata: {other:?}"),
         }
         client.shutdown();
+    }
+
+    /// Iptal kaydı tutan ajan: `session/cancel` bildirimi handler'a düşer.
+    struct CancelRecordingAgent {
+        cancelled: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait]
+    impl AcpAgentServer for CancelRecordingAgent {
+        async fn new_session(
+            &self,
+            _params: NewSessionParams,
+        ) -> Result<NewSessionResponse, AcpError> {
+            Ok(NewSessionResponse {
+                session_id: "oturum".to_owned(),
+            })
+        }
+
+        async fn prompt(
+            &self,
+            _session_id: &str,
+            _prompt: Vec<PromptBlock>,
+            updates: AcpUpdateSink,
+        ) -> Result<PromptResponse, AcpError> {
+            updates.agent_message_chunk("tamam").await?;
+            updates.done(Some(StopReason::EndTurn)).await?;
+            Ok(PromptResponse {
+                stop_reason: Some(StopReason::EndTurn),
+            })
+        }
+
+        async fn cancel(&self, _session_id: &str) -> Result<(), AcpError> {
+            self.cancelled
+                .store(true, std::sync::atomic::Ordering::Release);
+            Ok(())
+        }
+    }
+
+    /// `session/cancel` bildirimi servis döngüsünden handler'a düşer
+    /// (params'lı bildirim yönlendirmesinin dispatch-seviyesi kanıtı).
+    #[tokio::test]
+    async fn cancel_notification_routes_to_handler() {
+        use std::sync::atomic::Ordering;
+        use std::time::Duration;
+
+        let agent = Arc::new(CancelRecordingAgent {
+            cancelled: std::sync::atomic::AtomicBool::new(false),
+        });
+        let (client, _ide, _updates) = connect_pair(Arc::clone(&agent) as Arc<dyn AcpAgentServer>);
+        let session = client.new_session(None).await.unwrap();
+
+        client.cancel(&session.session_id).await.unwrap();
+
+        // Bildirim asenkron işlenir; kısa aralıklarla bekleyip doğrula.
+        let mut routed = false;
+        for _ in 0..200 {
+            if agent.cancelled.load(Ordering::Acquire) {
+                routed = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(routed, "cancel bildirimi handler'a ulaşmadı");
+        client.shutdown();
+    }
+
+    /// Params'sız/bozuk `session/cancel` bildirimi döngüyü çökertmez:
+    /// uyarı loglanır, sonraki istekler normal işlenir.
+    #[tokio::test]
+    async fn malformed_cancel_notification_is_survived() {
+        let (ide_end, agent_end) = in_process_pair(32);
+        let _server_task = AcpServer::serve(
+            Arc::new(agent_end),
+            Arc::new(ScriptedAgent {
+                chunk_text: "x".into(),
+            }),
+        );
+
+        ide_end
+            .send_line(r#"{"jsonrpc":"2.0","method":"session/cancel"}"#)
+            .await
+            .unwrap();
+        // Bildirime yanıt gelmez; döngü hayattadır — doğrulaması sonraki
+        // isteğin yanıtlanmasıdır.
+        ide_end
+            .send_line(r#"{"jsonrpc":"2.0","id":11,"method":"session/new","params":{}}"#)
+            .await
+            .unwrap();
+        let line = ide_end.read_line().await.unwrap();
+        assert!(line.contains("sessionId"));
     }
 }
