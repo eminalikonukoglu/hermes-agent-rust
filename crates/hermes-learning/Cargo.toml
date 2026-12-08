@@ -20,7 +20,7 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 # Windows/GNU zinciri pini: bkz. crates/hermes-skills/Cargo.toml notları.
-tempfile = { version = "=3.13.0", default-features = false }
+tempfile = { version = "=3.27.0", default-features = false }
 anyhow = { workspace = true }
 
 [lints]
