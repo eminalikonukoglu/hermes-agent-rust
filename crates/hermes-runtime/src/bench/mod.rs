@@ -20,8 +20,14 @@
 //! | `memory_recall` | 8'in tohumu (ilk küme) | retrieval gecikmesi |
 //! | `dag_orchestration` | 3'ün tohumu (100 paralel task) | dalga döngü süresi |
 //!
-//! Senaryo 4 (1.000 session persistence) ve 6–10 Phase 4'te `benchmarks/`
-//! diziniyle gelir (BENCHMARKS.md kapsam tablosuna bakınız).
+//! Senaryo 4 (1.000 session persistence) G iş akışındadır (persistence yük
+//! profili; crates/hermes-storage). Senaryo 6/7/10 Phase 4 "F" iş akışıyla
+//! bu modülün alt dosyalarında yaşar:
+//!
+//! - [`stability`] — senaryo 6: uzun koşu RAM + latency stabilitesi,
+//! - [`fallback`] — senaryo 7: provider timeout + fallback zinciri ölçümü,
+//! - [`cancellation`] — senaryo 10: iptal + kurtarma gecikme profili,
+//! - [`compare`] — base-hermes karşılaştırma protokolü (v1) okuyucusu/tablo.
 //!
 //! # Kapsam notu
 //!
@@ -46,6 +52,14 @@ use serde::Serialize;
 
 use crate::mock::MockTool;
 use crate::tool_runtime::RuntimeToolRuntime;
+
+// ---------------------------------------------------------------------------
+// Phase 4 senaryo modülleri (PLAN §13 senaryo 6/7/10 + karşılaştırma)
+// ---------------------------------------------------------------------------
+
+pub mod cancellation;
+pub mod fallback;
+pub mod stability;
 
 /// Ölçüm yöntemi etiketi (rapor meta'sına işlenir).
 pub const PROTOCOL_LABEL: &str =
@@ -400,7 +414,9 @@ pub fn percentiles_of(samples: &[f64]) -> anyhow::Result<(f64, f64, f64)> {
     ))
 }
 
-fn mean_of(samples: &[f64]) -> f64 {
+/// Örnek kümesinin ortalaması (yalnız referans; PLAN §21.5 — tek başına
+/// yayınlanmaz). compare.rs protokol üreticisi ortak kullanır.
+pub(crate) fn mean_of(samples: &[f64]) -> f64 {
     if samples.is_empty() {
         return 0.0;
     }

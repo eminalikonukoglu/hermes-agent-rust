@@ -101,7 +101,7 @@ impl Runtime {
     pub fn from_config(config: RuntimeConfig) -> anyhow::Result<Self> {
         let gateway = build_gateway(&config);
         let tool_runtime = build_tool_runtime(&config)?;
-        Ok(Self::assemble(config, gateway, tool_runtime))
+        Ok(Self::assemble(config, gateway, tool_runtime, None))
     }
 
     /// Önceden kurulmuş portlarla runtime kurar (testler, ileri seviye
@@ -112,14 +112,30 @@ impl Runtime {
         gateway: RuntimeModelGateway,
         tool_runtime: RuntimeToolRuntime,
     ) -> Self {
-        Self::assemble(config, gateway, tool_runtime)
+        Self::assemble(config, gateway, tool_runtime, None)
     }
 
-    /// Ortak montaj hattı.
+    /// [`Runtime::from_parts`] ile aynı; checkpoint store'u AÇIK enjekte
+    /// edilir (`None`: checkpoint kapalı). Senaryo/bench kompozisyonu
+    /// içindir: `HERMES_DB` env'i devreye girmez, store davranışı
+    /// deterministiktir (senaryo 6/10 — PLAN §13).
+    #[must_use]
+    pub fn from_parts_with_checkpoints(
+        config: RuntimeConfig,
+        gateway: RuntimeModelGateway,
+        tool_runtime: RuntimeToolRuntime,
+        checkpoints: Option<Arc<dyn CheckpointStore>>,
+    ) -> Self {
+        Self::assemble(config, gateway, tool_runtime, Some(checkpoints))
+    }
+
+    /// Ortak montaj hattı. `checkpoint_override` verilirse env/config
+    /// çözümü atlanır ve verilen store kullanılır.
     fn assemble(
         config: RuntimeConfig,
         gateway: RuntimeModelGateway,
         tool_runtime: RuntimeToolRuntime,
+        checkpoint_override: Option<Option<Arc<dyn CheckpointStore>>>,
     ) -> Self {
         let context = config
             .system_prompt
@@ -127,15 +143,19 @@ impl Runtime {
             .map_or_else(SystemPromptContext::hermes_default, |prefix| {
                 SystemPromptContext::new(prefix.clone())
             });
-        // Checkpoint store: HERMES_DB verilirse SQLite, yoksa dosya store'u;
-        // ikisi de yoksa checkpoint kapalı. Store kurulamazsa checkpoint
-        // kapatılır (uyarı loglanır; turn sonuçları etkilenmez).
-        let checkpoints = match build_checkpoint_store(&config, std::env::var("HERMES_DB").ok()) {
-            Ok(store) => store,
-            Err(err) => {
-                tracing::warn!("checkpoint store kurulamadı, checkpoint kapalı: {err:#}");
-                None
-            }
+        // Checkpoint store: override verilirse onu kullan; yoksa HERMES_DB
+        // env'i doluysa SQLite, değilse config checkpoint_dir'i (dosya
+        // store'u); ikisi de yoksa checkpoint kapalı. Store kurulamazsa
+        // checkpoint kapatılır (uyarı loglanır; turn sonuçları etkilenmez).
+        let checkpoints = match checkpoint_override {
+            Some(explicit) => explicit,
+            None => match build_checkpoint_store(&config, std::env::var("HERMES_DB").ok()) {
+                Ok(store) => store,
+                Err(err) => {
+                    tracing::warn!("checkpoint store kurulamadı, checkpoint kapalı: {err:#}");
+                    None
+                }
+            },
         };
 
         Self {
@@ -182,6 +202,27 @@ impl Runtime {
     /// Loop içsel tutarlılık hatası verdiğinde (normalde turn hata event'iyle
     /// kapanır; `Err` programlama hatası sinyalidir).
     pub async fn run_turn(&self, session_id: &str, user_text: &str) -> anyhow::Result<TurnReport> {
+        self.run_turn_cancellable(session_id, user_text, CancellationToken::new())
+            .await
+    }
+
+    /// [`Runtime::run_turn`] ile aynı akış; iptal token'ı DIŞARIDAN verilir
+    /// (senaryo 10 — PLAN §13: iptal + kurtarma profili). Mevcut `run_turn`
+    /// davranışı değişmez: taze token'la buraya delege eder.
+    ///
+    /// İptal semantiği: agent loop güvenli noktalarda ve model çağrısı
+    /// sırasında (`tokio::select!`) token'ı denetler; iptal edilen turn
+    /// `TurnCancelled` event'iyle kapanır ve checkpoint yine yazılır
+    /// (kısmi transcript kalıcılığı docs/03 §6.7 sözleşmesidir).
+    ///
+    /// # Hatalar
+    /// [`Runtime::run_turn`] ile aynı.
+    pub async fn run_turn_cancellable(
+        &self,
+        session_id: &str,
+        user_text: &str,
+        cancel: CancellationToken,
+    ) -> anyhow::Result<TurnReport> {
         // 1) Plan (hata turn'i engellemez: plansız loop koşar).
         let planned = match self.planner.plan(user_text).await {
             Ok(plan) => {
@@ -206,7 +247,7 @@ impl Runtime {
 
         // 3) Bütçe ve iptal.
         let mut budget = BudgetLedger::new(self.config.max_iterations, None);
-        let cancel = CancellationToken::new();
+        // `cancel` artık çağıranın token'ı; run_turn taze token kurar.
 
         // 4) Loop.
         let gateway: Arc<dyn hermes_agent::ModelGateway> = self.gateway.clone();

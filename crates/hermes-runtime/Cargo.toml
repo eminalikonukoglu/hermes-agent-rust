@@ -72,6 +72,17 @@ hermes-observability = { path = "../hermes-observability" }
 hermes-memory = { path = "../hermes-memory" }
 hermes-scheduler = { workspace = true }
 
+# Senaryo 7 (PLAN §13): fallback zinciri ölçümü — FallbackChain +
+# hata sınıflandırması. Workspace üyesi; [workspace.dependencies] tablosunda
+# satırı yok — crate-local path pin (observability/memory konvansiyonu).
+hermes-providers = { path = "../hermes-providers" }
+
+# Senaryo 6 (PLAN §13-6): süreç RAM (working set) örneklemesi. Safe API —
+# workspace `unsafe_code = forbid` kuralı yüzünden doğrudan FFI yerine bu
+# crate: Windows'ta GetProcessMemoryInfo/WorkingSetSize, Linux/macOS'ta RSS.
+# Sürüm sabit `=` pin (crate-local bağımlılık disiplini).
+memory-stats = "=1.2.0"
+
 [dev-dependencies]
 # `hermes serve` entegrasyon testleri: gerçek HTTP üzerinden healthz/auth/
 # completions doğrulaması (loopback + ephemeral port; harici ağ YOK).
@@ -83,6 +94,12 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 # pin (workspace tablosunda yok). CI dostu ölçek: bench dosyaları
 # sample_size(10) + 1 sn measurement_time ile yapılandırılır.
 criterion = "0.5"
+
+# Senaryo 7 sözleşme testleri: gerçek `CompatibleTransport`'ın arıza
+# eşlemesi (5xx, bağlantı reddi, asılı istek, yarı-yanıt) wiremock ile
+# offline doğrulanır (gerçek ağ YOK). Crate-local `=` pin — provider
+# compatible/anthropic/gateway test desenindeki wiremock 0.6 çizgisi.
+wiremock = "=0.6.5"
 
 # Bench ölçümlerinde mesaj serileştirme doğrulaması için std dışına çıkmıyoruz
 # (serde_json yukarıda regular dep).
