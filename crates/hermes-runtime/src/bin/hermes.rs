@@ -1,5 +1,5 @@
-//! `hermes` ikilisi: `run`, `serve`, `models` alt komutları (PLAN §18 "CLI:
-//! Clap"; Gün 7 demosu).
+//! `hermes` ikilisi: `run`, `serve`, `models`, `bench` alt komutları (PLAN §18
+//! "CLI: Clap"; Gün 7 demosu).
 //!
 //! - `hermes run "görev"` — tek turn; config'te `base_url` yoksa **offline**
 //!   mock provider ile çalışır ve event akışını adım adım basar.
@@ -11,6 +11,9 @@
 //!   Varsayılan adres `127.0.0.1:4096`; auth `HERMES_API_TOKEN` ile,
 //!   upstream `HERMES_PROVIDER_*` env'leriyle seçilir (bkz. [`serve`]).
 //! - `hermes models` — aktif provider/model/tool yüzeyini raporlar.
+//! - `hermes bench` — PLAN §13 senaryo 1–5 ilk küme ölçüm hattı; p50/p95/p99
+//!   ve çalışma ortamı notu taşıyan JSON + markdown rapor üretir
+//!   ([`hermes_runtime::bench`]; protokol BENCHMARKS.md'de).
 
 use std::path::PathBuf;
 
@@ -67,6 +70,18 @@ enum Command {
     },
     /// Aktif provider/model/tool yüzeyini gösterir.
     Models,
+    /// PLAN §13 ilk küme benchmark raporu üretir (JSON + markdown).
+    Bench {
+        /// JSON raporun yazılacağı yol.
+        #[arg(long)]
+        json: Option<PathBuf>,
+        /// Markdown raporun yazılacağı yol; verilmezse stdout'a basılır.
+        #[arg(long)]
+        markdown: Option<PathBuf>,
+        /// Kısa profil (CI/test ölçeği; küçük örnek sayıları).
+        #[arg(long)]
+        brief: bool,
+    },
 }
 
 #[tokio::main]
@@ -93,6 +108,11 @@ async fn main() -> anyhow::Result<()> {
         Command::Run { task } => cmd_run(config, &task).await,
         Command::Serve { bind } => cmd_serve(&bind).await,
         Command::Models => cmd_models(&config).await,
+        Command::Bench {
+            json,
+            markdown,
+            brief,
+        } => cmd_bench(json, markdown, brief).await,
     }
 }
 
@@ -233,6 +253,38 @@ fn phase_name(phase: hermes_agent::TurnPhase) -> &'static str {
         Phase::Failed => "failed",
         Phase::Cancelled => "cancelled",
     }
+}
+
+/// `hermes bench`: PLAN §13 ilk küme ölçüm hattını koşar ve rapor üretir.
+///
+/// JSON rapor ham örnekleri taşır (`--json <yol>`); markdown rapor ya
+/// `--markdown <yol>`'a yazılır ya da stdout'a basılır (varsayılan).
+async fn cmd_bench(
+    json: Option<PathBuf>,
+    markdown: Option<PathBuf>,
+    brief: bool,
+) -> anyhow::Result<()> {
+    let params = if brief {
+        hermes_runtime::BenchParams::brief()
+    } else {
+        hermes_runtime::BenchParams::standard()
+    };
+    let report = hermes_runtime::run_all(params)
+        .await
+        .context("benchmark senaryoları koşulamadı")?;
+
+    if let Some(path) = &json {
+        std::fs::write(path, report.to_json()?).context("JSON rapor yazılamadı")?;
+        println!("JSON rapor yazıldı: {}", path.display());
+    }
+    if let Some(path) = &markdown {
+        std::fs::write(path, report.to_markdown()).context("markdown rapor yazılamadı")?;
+        println!("Markdown rapor yazıldı: {}", path.display());
+    }
+    if markdown.is_none() {
+        print!("{}", report.to_markdown());
+    }
+    Ok(())
 }
 
 /// `hermes serve`: OpenAI-uyumlu API'yi açar (mock ya da gerçek upstream).

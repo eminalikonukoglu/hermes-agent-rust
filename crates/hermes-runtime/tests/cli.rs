@@ -7,6 +7,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use serde_json::Value;
+
 /// Benzersiz geçici çalışma dizini (CLI'in checkpoint/config yazımları izole).
 fn temp_cwd(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -251,6 +253,125 @@ fn tools_flag_unknown_set_fails_loudly() {
     assert!(
         combined.contains("yasak"),
         "hatalı set adı raporlanmalı: {combined}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+// ------------------------------------------------------------------
+// `hermes bench` — PLAN §13 ilk küme (JSON + markdown rapor e2e)
+// ------------------------------------------------------------------
+
+/// `bench --brief`: JSON + markdown dosya yollarıyla koşar ve çıktıyı doğrular.
+#[test]
+fn bench_subcommand_writes_json_and_markdown_reports() {
+    let cwd = temp_cwd("bench-files");
+    let json_path = cwd.join("bench.json");
+    let md_path = cwd.join("bench.md");
+    let (stdout, stderr, code) = run_binary(
+        &cwd,
+        &[
+            "bench",
+            "--brief",
+            "--json",
+            json_path.to_str().unwrap(),
+            "--markdown",
+            md_path.to_str().unwrap(),
+        ],
+    );
+
+    assert_eq!(
+        code,
+        Some(0),
+        "bench koşusu başarılı olmalı. stderr: {stderr}"
+    );
+    assert!(
+        stdout.contains("JSON rapor yazıldı"),
+        "JSON yolu raporlanmalı: {stdout}"
+    );
+    assert!(
+        stdout.contains("Markdown rapor yazıldı"),
+        "markdown yolu raporlanmalı: {stdout}"
+    );
+
+    // JSON: 5 senaryo, yüzdelikler tutarlı, ham örnek dolu, meta taşınır.
+    let content = std::fs::read_to_string(&json_path).unwrap();
+    let report: Value = serde_json::from_str(&content).unwrap();
+    let scenarios = report["scenarios"].as_array().unwrap();
+    assert_eq!(scenarios.len(), 5, "5 senaryo raporlanmalı");
+    let ids: Vec<&str> = scenarios
+        .iter()
+        .map(|scenario| scenario["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        vec![
+            "tool_dispatch",
+            "queue_tool_calls",
+            "queue_messages",
+            "memory_recall",
+            "dag_orchestration"
+        ]
+    );
+    for scenario in scenarios {
+        let p50 = scenario["p50_ms"].as_f64().unwrap();
+        let p95 = scenario["p95_ms"].as_f64().unwrap();
+        let p99 = scenario["p99_ms"].as_f64().unwrap();
+        assert!(p50 > 0.0, "p50 pozitif olmalı: {scenario:?}");
+        assert!(
+            p95 >= p50 && p99 >= p95,
+            "yüzdelik sırası bozuk: {scenario:?}"
+        );
+        assert!(
+            !scenario["samples"].as_array().unwrap().is_empty(),
+            "ham örnek taşınmalı"
+        );
+    }
+    assert_eq!(report["meta"]["profile"].as_str().unwrap(), "debug");
+    assert!(
+        report["meta"]["generated_at_utc"]
+            .as_str()
+            .unwrap()
+            .ends_with('Z')
+    );
+
+    // Markdown: tablo + senaryo adları.
+    let markdown = std::fs::read_to_string(&md_path).unwrap();
+    assert!(markdown.contains("| Senaryo | Operasyon | Örnek | p50 | p95 | p99 |"));
+    assert!(markdown.contains("tool_dispatch"));
+    assert!(markdown.contains("memory_recall"));
+    assert!(markdown.contains("Yöntem:"));
+
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// `bench --brief` markdown yolu verilmezse tabloyu stdout'a basar.
+#[test]
+fn bench_subcommand_prints_markdown_to_stdout_by_default() {
+    let cwd = temp_cwd("bench-stdout");
+
+    let (stdout, stderr, code) = run_binary(&cwd, &["bench", "--brief"]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert!(
+        stdout.contains("## hermes bench raporu"),
+        "rapor başlığı basılmalı: {stdout}"
+    );
+    assert!(stdout.contains("dag_orchestration"));
+
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// Geçersiz JSON yolu CLI hatası üretir (fail-closed yazım davranışı).
+#[test]
+fn bench_json_write_failure_is_reported() {
+    let cwd = temp_cwd("bench-badpath");
+    // Var olmayan dizin → yazım hatası, exit 1.
+    let (stdout, stderr, code) =
+        run_binary(&cwd, &["bench", "--brief", "--json", "yok-dizin/out.json"]);
+    assert_ne!(code, Some(0), "yazılamayan yol hata vermeli");
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        combined.contains("JSON rapor yazılamadı"),
+        "hata bağlamı raporlanmalı: {combined}"
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
