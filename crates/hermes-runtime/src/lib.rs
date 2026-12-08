@@ -36,6 +36,9 @@ pub mod runtime;
 pub mod serve;
 pub mod tool_runtime;
 
+pub mod bench;
+pub use bench::{BenchParams, BenchReport, ScenarioResult, run_all, run_scenario};
+
 pub use checkpoint::{FileCheckpointStore, SqliteCheckpointStore, build_checkpoint_store};
 pub use config::{
     ApprovalMode, ProviderSelection, RuntimeConfig, TOOL_SET_NAMES, ToolSet, parse_tool_sets,

@@ -61,12 +61,47 @@ toml = "0.9"
 # API sunucusu (hermes serve): OpenAI-uyumlu router + auth (PLAN §2).
 hermes-api = { workspace = true }
 
+# `hermes bench` hattı (PLAN §13 ilk küme): senaryolar crate içinde yaşar
+# (CLI + criterion aynı operasyonları koşar; tek kaynak). Crate-local path
+# pin'leri — workspace tablosunda yer yoktur, entegratör taşımaya karar verir.
+# - observability: nearest-rank p50/p95/p99 histogram fasadı (ölçüm protokolü)
+# - memory: memory recall senaryosu (bellek-içi SQLite; rusqlite 0.43 shared
+#   build hermes-storage ile aynı, ek C derlemesi YOK)
+# - scheduler: TaskDAG orkestrasyon senaryosu (plan_to_dag taşıyıcısı)
+hermes-observability = { path = "../hermes-observability" }
+hermes-memory = { path = "../hermes-memory" }
+hermes-scheduler = { workspace = true }
+
 [dev-dependencies]
 # `hermes serve` entegrasyon testleri: gerçek HTTP üzerinden healthz/auth/
 # completions doğrulaması (loopback + ephemeral port; harici ağ YOK).
 # rustls: windows-gnu zincirinde native-tls gerektirmez (crate-local pin
 # konvansiyonu; bkz. hermes-skills winapi-util pini).
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# Criterion mikro-bench'ler (benches/*.rs; harness=false). Sürüm crate-local
+# pin (workspace tablosunda yok). CI dostu ölçek: bench dosyaları
+# sample_size(10) + 1 sn measurement_time ile yapılandırılır.
+criterion = "0.5"
+
+# Bench ölçümlerinde mesaj serileştirme doğrulaması için std dışına çıkmıyoruz
+# (serde_json yukarıda regular dep).
+
+[[bench]]
+name = "dispatch"
+harness = false
+
+[[bench]]
+name = "queue"
+harness = false
+
+[[bench]]
+name = "memory_recall"
+harness = false
+
+[[bench]]
+name = "dag_orchestration"
+harness = false
 
 [lints]
 workspace = true
