@@ -37,15 +37,15 @@
 
 **Sahip:** `hermes-security`, `hermes-storage`
 
-- [ ] `docs/` kaynaklarını oku (PLAN §14 tablosu + ilgili ADR); boşluk listesi çıkar
-- [ ] **Audit log immutability**: audit olaylarına sonradan yazma/düzenleme girişimlerinin reddedildiği testler (append-only doğrulama)
-- [ ] **Secret redaction taraması**: audit/log çıktılarında token/anahtar sızıntısı yakalayan kara-liste testleri (tool args, provider hata gövdeleri, gateway mesajları örnekleri)
-- [ ] **Resource quotas**: CPU/RAM/token kotası enforcement testleri (PLAN §14 "Resource" satırı) — güvenlik crate'i politika düzeyinde
-- [ ] **Policy engine stress**: büyük politika seti (10K kural) altında karar throughput + bellek sabitliği
-- [ ] **Fault injection — storage**: hata enjekte eden test store (disk dolu, I/O hatası, lock timeout) → transaction rollback garantileri, fail-closed davranış
-- [ ] **Crash recovery**: yarım-yazma/power-cut simülasyonu (transaction ortasında abort) → checkpoint/session recovery bütünlüğü
-- [ ] **Senaryo 4 — 1000 session persistence** (PLAN §13): toplu kayıt/okuma yük profili, p50/p95/p99
-- [ ] Cargo-deny/denetim notu: yeni bağımlılıkların lisans/advisory etkisi (docs'ta karar notu; CI işi entegratörde)
+- [x] `docs/` kaynaklarını oku (PLAN §14 tablosu + ilgili ADR); boşluk listesi çıkar
+- [x] **Audit log immutability**: audit olaylarına sonradan yazma/düzenleme girişimlerinin reddedildiği testler (append-only doğrulama)
+- [x] **Secret redaction taraması**: audit/log çıktılarında token/anahtar sızıntısı yakalayan kara-liste testleri (tool args, provider hata gövdeleri, gateway mesajları örnekleri)
+- [x] **Resource quotas**: CPU/RAM/token kotası enforcement testleri (PLAN §14 "Resource" satırı) — güvenlik crate'i politika düzeyinde
+- [x] **Policy engine stress**: büyük politika seti (10K kural) altında karar throughput + bellek sabitliği
+- [x] **Fault injection — storage**: hata enjekte eden test store (disk dolu, I/O hatası, lock timeout) → transaction rollback garantileri, fail-closed davranış
+- [x] **Crash recovery**: yarım-yazma/power-cut simülasyonu (transaction ortasında abort) → checkpoint/session recovery bütünlüğü
+- [x] **Senaryo 4 — 1000 session persistence** (PLAN §13): toplu kayıt/okuma yük profili, p50/p95/p99
+- [x] Cargo-deny/denetim notu: yeni bağımlılıkların lisans/advisory etkisi (docs'ta karar notu; CI işi entegratörde)
 
 ## H — OTLP + telemetri taşıyıcıları (`phase4/h-otlp`)
 
