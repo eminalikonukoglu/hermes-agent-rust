@@ -9,9 +9,60 @@ description = "Tracing, metrik ve OpenTelemetry entegrasyonu."
 [dependencies]
 tracing = { workspace = true }
 serde_json = { workspace = true }
-# crate-local (workspace kökünde sabitlenmedi): yalnız fmt + env-filter
-# yeterlidir; OTLP/OSRP taşıyıcıları Phase 4'te opsiyonel feature'la gelir.
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+# Hata tipleri (workspace tablosunda zaten var; yeni bağımlılık değil).
+thiserror = { workspace = true }
+# Crate-local (workspace kökünde sabitlenmedi): yalnız fmt + env-filter +
+# registry (Layer/LookupSpan) yeterlidir; OTLP taşıyıcıları opsiyonel
+# feature'la gelir.
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+    "fmt",
+    "env-filter",
+    "registry",
+] }
+
+# ---------------------------------------------------------------------------
+# OTLP taşıyıcıları — feature "otlp" (default KAPALI; ağır bağımlılık ağacı).
+# Sürüm uyum kararı notu ve gerekçeler: src/otlp.rs modül belgesindeki
+# "Sürüm uyum karar notu" bölümü. Crate-local `=` pin'dir (kök Cargo.toml
+# DOKUNULMAZ).
+#
+# Ağaç kasıtlı olarak minimaldir: yalnız protobuf tip üreteci + kodlayıcı +
+# senkron HTTP istemcisi. `opentelemetry`/`opentelemetry_sdk`/
+# `opentelemetry-otlp` bilinçli olarak ÇEKİLMEZ (modül belgesi "iz tarafı
+# tasarım kararı": SpanExporter future grafiğinin kodgen'i kısıtlı
+# derleme ortamında tekrarlanabilir süreç ölümlerine yol açtı; tel formatı
+# yine resmî OTLP/protobuf'dır).
+# ---------------------------------------------------------------------------
+# Protobuf mesaj tipleri (tonic/prost üretimi): hem iz hem metrik sinyali.
+# tonic transport çekilmez; yalnız prost mesaj yapıları üretilir.
+opentelemetry-proto = { version = "=0.33.1", default-features = false, features = [
+    "gen-tonic-messages",
+    "trace",
+    "metrics",
+], optional = true }
+# Mesajların encode/decode'u için doğrudan bağımlılık; 0.14 ailesi
+# opentelemetry-proto 0.33.1 ile aynı prost ağacını paylaşır.
+prost = { version = "0.14", default-features = false, features = [
+    "derive",
+    "std",
+], optional = true }
+# Senkron HTTP istemci (iz + metrik POST'u ortak). TLS kasıtlı olarak
+# kapalı: varsayılan senaryo yerel collector (http://) hedefler; https
+# gerektiğinde bu pin'e rustls feature'ı eklenir.
+reqwest = { version = "0.13", default-features = false, features = [
+    "blocking",
+], optional = true }
+
+[features]
+default = []
+# OTLP taşırıcıları: feature açıkken gerçek OTLP/HTTP-protobuf göndericiler,
+# kapalıyken yalnız çekirdek taşıma modeli (mock/blackhole/batch) derlenir —
+# Phase 3 stub sözleşmesi korunur.
+otlp = [
+    "dep:opentelemetry-proto",
+    "dep:prost",
+    "dep:reqwest",
+]
 
 [lints]
 workspace = true

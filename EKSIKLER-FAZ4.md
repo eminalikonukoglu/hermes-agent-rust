@@ -51,14 +51,14 @@
 
 **Sahip:** `hermes-observability`
 
-- [ ] `docs/` + mevcut `otlp.rs` stub sözleşmesini oku; export yüzeyini tasarla
-- [ ] `opentelemetry` + `opentelemetry-otlp` crate-local pin (feature `otlp`, default kapalı — ağır bağımlılık); sürüm uyumu karar notu
-- [ ] **Exporter trait** arkasında OTLP gerçeklemesi + offline **mock exporter** testleri (gerçek ağ yok)
-- [ ] **Metric export**: p50/p95/p99 histogram snapshot'larının OTLP metric'lerine çevrimi
-- [ ] **Trace export**: tracing span'larının OTLP span'a dönüşümü (tool dispatch/agent loop örnekleri)
-- [ ] Resource/service-name env yapılandırması + **sampling oranı**
-- [ ] Batch exporter: flush/shutdown garantileri, kuyruk taşması davranışı (drop vs block kararı + test)
-- [ ] Feature kapalıyken stub davranışı korunur (geriye uyumlu test); feature açıkken derleme doğrulaması (`cargo check -p hermes-observability --features otlp`)
+- [x] `docs/` + mevcut `otlp.rs` stub sözleşmesini oku; export yüzeyini tasarla
+- [x] `opentelemetry-proto` + `prost` + `reqwest` crate-local pin (`opentelemetry-otlp` çekildi: SpanExporter kodgen'i derleyicide tekrarlanabilir ölümler yaptı — her iki sinyal de doğrudan protobuf'a geçildi) (feature `otlp`, default kapalı — ağır bağımlılık); sürüm uyumu karar notu
+- [x] **Exporter trait** arkasında OTLP gerçeklemesi + offline **mock exporter** testleri (gerçek ağ yok)
+- [x] **Metric export**: p50/p95/p99 histogram snapshot'larının OTLP metric'lerine çevrimi
+- [x] **Trace export**: tracing span'larının OTLP span'a dönüşümü (tool dispatch/agent loop örnekleri)
+- [x] Resource/service-name env yapılandırması + **sampling oranı**
+- [x] Batch exporter: flush/shutdown garantileri, kuyruk taşması davranışı (drop vs block kararı + test)
+- [x] Feature kapalıyken stub davranışı korunur (geriye uyumlu test); feature açıkken derleme doğrulaması (`cargo check -p hermes-observability --features otlp`)
 
 ## I — WASM derinleştirme + plugin ekosistemi (`phase4/i-wasm-plus`)
 
