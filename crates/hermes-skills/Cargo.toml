@@ -23,7 +23,7 @@ walkdir = "2"
 # değildir. winapi-util 0.1.8, klasik import decl'li windows-sys 0.52'yi
 # kullanır; GNU ld self-contained import kitaplıklarıyla doğrudan bağlanır.
 [target.'cfg(windows)'.dependencies]
-winapi-util = "=0.1.8"
+winapi-util = "=0.1.11"
 
 [dev-dependencies]
 # Not (Windows/GNU linker zinciri): tempfile 3.20+ `getrandom` default
