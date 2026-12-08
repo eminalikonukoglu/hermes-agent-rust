@@ -1014,11 +1014,11 @@ Her şeyi aynı anda geliştirmeye çalışma. Önce çalışan bir ürün, sonr
 - [x] JSON schema validation — `validate.rs` şema-lite (tam jsonschema crate geçişi Phase 2 hook'u hazır)
 - [x] İlk filesystem tool — `hermes-tool-filesystem` (read/write/edit/list/search + allowlist + e2e test)
 
-### Gün 7 — İlk demo ❌
+### Gün 7 — İlk demo ✅
 
 - [x] CLI çalıştır — `hermes` binary'si canlı (`crates/hermes-runtime/Cargo.toml`'da `[[bin]] name = "hermes"`; `run`/`serve`/`models` alt komutları çalışıyor)
-- [ ] İlk agent task'ını tamamla — başlanmadı
-- [ ] İlk benchmark raporunu oluştur — başlanmadı
+- [x] İlk agent task'ını tamamla — CLI kancaları gerçek agent loop'a bağlı; kanıt: `hermes-runtime/tests/cli.rs` + `tests/integration.rs` e2e koşuları
+- [x] İlk benchmark raporunu oluştur — `hermes bench` CLI + 4 criterion bench; `BENCHMARKS.md` gerçek ölçümlerle dolduruldu (p50/p95/p99, PLAN §13 senaryo 1–5 ilk küme; 2026-12-08)
 
 ---
 

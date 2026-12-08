@@ -5,6 +5,48 @@ projede SemVer kullanılır. Tüm kayıtlar PLAN.md fazlarına referanslıdır.
 
 ## [Unreleased]
 
+### Added — Phase 3 kampanyası (2026-12-07/08, 5 paralel iş akışı)
+
+- **Gateway platform adaptörleri** (`hermes-gateway`): `PlatformAdapter` trait +
+  `ChannelHub` (identity→policy→router), **Telegram** (webhook + long-poll),
+  **Discord** (Gateway WS: Hello→Identify→heartbeat→MESSAGE_CREATE),
+  **Slack** (`v0:{ts}:{body}` HMAC + replay penceresi), **Matrix** (`/sync`
+  long-poll + echo filtresi), **WhatsApp Cloud API** (fail-closed doğrulama,
+  X-Hub-Signature-256), webhook/REST/WS kanalları; tüm göndericiler
+  `ReliableOutboundSender` + platform bucket'ları; 7 normalizasyon golden'ı
+  (152 test).
+- **Learning loop tamamı** (`hermes-learning`): review fork sözleşmesi +
+  deterministik `HeuristicReviewer`, curator (geçiş matrisi, dry-run,
+  30g/90g eşikleri), skill lifecycle (**fail-closed rollback** + JSONL
+  denetim izi, ApprovalMode default Queue) (62 test).
+- **Scheduler cron** (`hermes-scheduler`): vixie-cron parser (5 alan,
+  `@daily/@hourly/@weekly`, dom/dow OR, DST paritesi), at-most-once iş
+  deposu + tetik→TaskDAG köprüsü, `TriggerRegistry` (81 test).
+- **Multi-agent ileri** (`hermes-multiagent`): `LeaseGuardian` heartbeat
+  gözcüsü (3 eksik ≈45 sn), optimistic locking (`VersionLedger` CAS +
+  `ConflictDetected`), global kapı + per-agent bütçe izolasyonu (56 test).
+- **API derinleştirme** (`hermes-api`): `/v1/responses` (SSE,
+  `sequence_number`, `[DONE]` yok), `tool_choice` + `usage` muhasebesi,
+  RBAC scope modeli (`ApiKey` constant-time eşleşme) + key başına rate
+  limit (401→403→429 + `Retry-After`) (80 test).
+- **ACP** (`hermes-acp`): `session/cancel` bildirimi + aktif turn iptal
+  token'ı (39 test).
+- **WASM plugin host** (`hermes-plugins`, `wasm` feature): gerçek
+  **wasmtime 51** motoru (Windows-GNU'da ampirik derlendi), fuel +
+  duvar-saat zaman aşımı + bellek limanı, **Tool ABI v0**, deny-by-default
+  izin eşlemesi (`hermes:net`/`hermes:fs` ↔ manifest), 10 WAT fixture +
+  20 gerçek-host compat testi; feature kapalıyken stub davranışı korunur
+  (58+40 test).
+- **Voice backend'leri** (`hermes-voice`): Whisper-uyumlu HTTP STT
+  (`/v1/audio/transcriptions`), HTTP TTS (`/v1/audio/speech` → wav/pcm),
+  çıktı doğrulama (fail-closed) + chunked streaming pipeline
+  (`CancellationToken` her bekleme noktasında) (47 test).
+- **Benchmark hattı** (`hermes-runtime`): `bench.rs` senaryo operasyonları
+  tek kaynak + 4 criterion bench + `hermes bench` CLI (`--json/--markdown/
+  --brief`); nearest-rank p50/p95/p99. `BENCHMARKS.md` gerçek ölçümlerle
+  dolduruldu (PLAN §13 senaryo 1–5 ilk küme; debug profili, Phase 4'te
+  release yenilemesi planlı).
+
 ### Fixed
 
 - `hermes serve` stub'ı gerçek API sunucusuna bağlandı: `hermes-api` Axum

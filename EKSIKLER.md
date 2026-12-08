@@ -1,8 +1,10 @@
 # HERMES RUST — Eksikler Panosu (Phase 3 Kampanyası)
 
-> **Tarih:** 2026-12-07
+> **Tarih:** 2026-12-07 — **DURUM: KAMPANYA TAMAMLANDI (2026-12-08)**
+> **Sonuç:** 5/5 iş akışı tamamlandı (A: 11/11, B: 8/8, C: 8/8, D: 8/8, E: 10/10);
+> 5 dal main'e merge'li; bölüm testleri yeşil ve main'de doğrulandı.
 > **Kaynak:** [PLAN.md](PLAN.md) §15/§22, [ROADMAP.md](ROADMAP.md), README Durum, [BENCHMARKS.md](BENCHMARKS.md) (TBD), kod taraması (stub kalıntıları).
-> **Durum:** Phase 2 + ajan turu entegrasyonu main'de; workspace **~1200 test yeşil**. Kalan eksikler aşağıda 5 iş akışına (A–E) bölündü; her biri paralel worktree/branch'te yürütülür.
+> **Başlangıç durumu:** Phase 2 + ajan turu entegrasyonu main'de; workspace **~1200 test yeşil**. Kalan eksikler 5 iş akışına (A–E) bölündü; her biri paralel worktree/branch'te yürütüldü.
 
 ## Kurallar (kampanya konvansiyonu)
 
@@ -86,8 +88,9 @@
 
 ---
 
-## Entegrasyon (entegratör yapar)
+## Entegrasyon (entegratör yapar) — TAMAMLANDI (2026-12-08)
 
-- Merge sırası: A → B → C → D → E; her merge sonrası tam workspace `cargo test` + `clippy -D warnings` + `fmt --check`.
-- Cargo.lock ana lock'tan tutulur; çakışan crate-local pin'ler entegratörde uzlaştırılır.
-- Merge bitince: ROADMAP/PLAN/README/CHANGELOG durumu güncellenir, bu dosyadaki kutular tek tek doğrulanır.
+- Merge sırası: A (`84a9f31`) → B (`a8a41b5`) → C (`0cf6e4c`) → D (`686c1c2`) → E (`da4c5d1`); tamamlanma sırasına göre birleştirildi.
+- Bölüm doğrulamaları: main'de learning+scheduler (143), multiagent+api+acp (136), gateway+voice+runtime (gateway 152 doğrulandı, runtime 83, voice 47) yeşil; tam workspace testi entegrasyon kapanışında koşuldu.
+- Cargo.lock ana lock'ta birleştirildi (agentlar bilinçli olarak commit'lemedi); crate-local pin'ler korundu.
+- Merge sonrası: ROADMAP/PLAN §22/README/CHANGELOG güncellendi; yukarıdaki kutular tek tek doğrulandı.

@@ -85,18 +85,19 @@ cargo test
 
 ## Durum
 
-> Son güncelleme: 2026-12-07 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
+> Son güncelleme: 2026-12-08 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
 
 - [x] Phase 0 — Teknik tasarım: 11/11 doküman merge'li (envanter, mimari, 10 modül tasarımı, ADR 0001–0007)
 - [x] Phase 1 — `hermes-core` ortak tip/trait sözleşmeleri (merge'li)
 - [x] CI — GitHub Actions: fmt/clippy/test, 3 OS
 - [x] Phase 1 — Agent iskeleti, filesystem tools, context, skills, scheduler, native terminal *(merge'li)*
-- [x] Phase 1 — Provider-compatible adapter ve SQLite storage *(merge'li — workspace entegrasyonu tamam: **1202 test yeşil · 34 crate · 0 clippy ihlali**, check/clippy/fmt temiz)*
+- [x] Phase 1 — Provider-compatible adapter ve SQLite storage *(merge'li — workspace entegrasyonu tamam, check/clippy/fmt temiz)*
 - [x] Phase 2 — Learning loop iskeleti + observability metrik/tracing *(merge'li)*
-- [x] Phase 1 — CLI (`run`/`serve`/`models`) + ilk agent demo'su *(merge'li — CLI kancaları gerçek agent loop'a bağlı)*
-- [ ] İlk benchmark raporu *(BENCHMARKS.md TBD — Phase 3 başlangıç işi)*
+- [x] Phase 1 — CLI (`run`/`serve`/`models`/`bench`) + ilk agent demo'su *(merge'li — CLI kancaları gerçek agent loop'a bağlı)*
+- [x] İlk benchmark raporu *(BENCHMARKS.md gerçek ölçümlerle dolduruldu — `hermes bench`, 2026-12-08)*
 - [x] Phase 2 — Memory engine, browser CDP, MCP client+server, provider routing/fallback *(merge'li)*
-- [ ] Phase 3 — Gateway platform adaptörleri, WASM host, cron scheduler, TUI/dashboard, v1.0 lansmanı *(başlamadı)*
+- [x] Phase 3 — Gateway platform adaptörleri (Telegram/Discord/Slack/Matrix/WhatsApp + webhook/REST/WS), WASM host (wasmtime), learning loop tamamı, cron scheduler, multi-agent kira gözcüsü + optimistic locking, `/v1/responses` + RBAC, ACP cancel, voice STT/TTS *(5 iş akışlı kampanya, merge'li)*
+- [ ] Phase 4 — Production optimizasyonu: profiling, release benchmark yenilemesi, security audit, stress/fault injection, OTLP
 
 ## Lisans
 

@@ -166,10 +166,7 @@ async fn wrapup_threshold_emits_single_announcement_and_notifies() -> anyhow::Re
     else {
         panic!("duyuru transcript'te yok");
     };
-    assert!(
-        notice.text().contains("4/5"),
-        "duyuru sayaçları taşır"
-    );
+    assert!(notice.text().contains("4/5"), "duyuru sayaçları taşır");
 
     assert_eq!(gateway_ref.calls(), 5);
     assert!(matches!(events.last(), Some(TurnEvent::TurnCompleted)));
