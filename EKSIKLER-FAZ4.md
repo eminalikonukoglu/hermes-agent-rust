@@ -25,12 +25,12 @@
 **Sahip:** `hermes-runtime` (benches/CLI), `BENCHMARKS.md`, `scripts/`
 
 - [ ] **Release profil benchmark yenilemesi** — BENCHMARKS.md'deki debug-profil notunu kapat: `cargo bench` (bench profili, opt-level 3) ile 4 criterion bench + CLI protokolü sessiz makinede (diğer agentların derlemesi azalırken) yeniden koş; ölçüm tarih/profil etiketiyle BENCHMARKS.md'ye işle
-- [ ] **Senaryo 6 — 1 saat kesintisiz çalışma**: mock provider ile uzun koşu; RAM (working set) ve latency stabilitesi örneklemesi; rapor çıktısı (sürümlenebilir JSON)
-- [ ] **Senaryo 7 — Provider timeout + fallback**: wiremock ile kesinti senaryoları (timeout, 5xx, yarı-yanıt); fallback zinciri davranış ölçümü
-- [ ] **Senaryo 10 — Cancellation ve recovery**: iptal + recovery yolunun gecikme profili
-- [ ] **Karşılaştırma protokolü**: base-hermes (Python) ile karşılaştırma hattı — aynı makine/model/prompt/veri şeması; koşum betiği (`scripts/bench-compare.ps1`), şema doğrulaması ve sonuç tablosu üreticisi (koşumun kendisi manuel; hattı hazır teslim et)
-- [ ] `hermes bench --compare` sözleşmesi (protokol çıktısını okuyup tablo üretir)
-- [ ] Profiling altyapısı: `--profile profiling` (debuginfo + opt) custom profili + flamegraph uyumlu örnekleme notu (Windows alternatifleri dahil, doc)
+- [x] **Senaryo 6 — 1 saat kesintisiz çalışma**: mock provider ile uzun koşu; RAM (working set) ve latency stabilitesi örneklemesi; rapor çıktısı (sürümlenebilir JSON)
+- [x] **Senaryo 7 — Provider timeout + fallback**: wiremock ile kesinti senaryoları (timeout, 5xx, yarı-yanıt); fallback zinciri davranış ölçümü
+- [x] **Senaryo 10 — Cancellation ve recovery**: iptal + recovery yolunun gecikme profili
+- [x] **Karşılaştırma protokolü**: base-hermes (Python) ile karşılaştırma hattı — aynı makine/model/prompt/veri şeması; koşum betiği (`scripts/bench-compare.ps1`), şema doğrulaması ve sonuç tablosu üreticisi (koşumun kendisi manuel; hattı hazır teslim et)
+- [x] `hermes bench --compare` sözleşmesi (protokol çıktısını okuyup tablo üretir)
+- [x] Profiling altyapısı: `--profile profiling` (debuginfo + opt) custom profili + flamegraph uyumlu örnekleme notu (Windows alternatifleri dahil, doc)
 - [ ] BENCHMARKS.md'yi yeni koşularla güncelle (yöntem, tarih, profil, makine etiketleri tam)
 
 ## G — Security audit + fault injection + stress (`phase4/g-audit-stress`)
