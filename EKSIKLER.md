@@ -23,7 +23,7 @@
 - [x] Ortak platform adapter iskeleti: HTTP webhook inbound/outbound, session routing, identity resolution, message normalization (platform → `GatewayMessage`)
 - [x] **Telegram** adapter (Bot API; webhook + long-poll; feature `telegram`)
 - [ ] **Discord** adapter (events/webhook; feature `discord`)
-- [ ] **Slack** adapter (Events API; feature `slack`)
+- [x] **Slack** adapter (Events API; feature `slack`)
 - [ ] **Matrix** adapter (client-server API; feature `matrix`)
 - [ ] **WhatsApp Cloud API** adapter (feature `whatsapp`)
 - [ ] Webhook + REST + WebSocket kanalları (core, feature'sız)
