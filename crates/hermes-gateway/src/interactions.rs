@@ -160,9 +160,8 @@ impl RecentInteractions {
     /// Yeni kayıt mı? (`true` = ilk kez; kayıt her durumda aklanır.)
     fn observe(&mut self, id: &str, now: SystemTime) -> bool {
         // Süresi dolan kayıtlar budanır.
-        self.entries.retain(|(_, seen)| {
-            now.duration_since(*seen).unwrap_or_default() <= DUPLICATE_TTL
-        });
+        self.entries
+            .retain(|(_, seen)| now.duration_since(*seen).unwrap_or_default() <= DUPLICATE_TTL);
         let is_new = !self.entries.iter().any(|(seen, _)| seen == id);
         if is_new {
             self.entries.push_back((id.to_owned(), now));
@@ -289,7 +288,7 @@ pub fn interaction_to_incoming(payload: &Value) -> Result<IncomingMessage, Gatew
     let user_id = payload
         .pointer("/member/user/id")
         .and_then(Value::as_str)
-        .or_else(|| payload.get("user").and_then(Value::as_str))
+        .or_else(|| payload.pointer("/user/id").and_then(Value::as_str))
         .ok_or_else(|| GatewayError::Other("interaction kullanıcı kimliği eksik".into()))?
         .to_owned();
     let command = payload
@@ -378,8 +377,7 @@ impl WebhookReceiver for DiscordInteractions {
                 }
             }
             _ => Ok(WebhookResponse::ok(
-                json!({ "accepted": false, "reason": "unsupported interaction type" })
-                    .to_string(),
+                json!({ "accepted": false, "reason": "unsupported interaction type" }).to_string(),
             )),
         }
     }
@@ -390,19 +388,17 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use ed25519_dalek::SigningKey;
+    use crate::adapter::InboundSource;
+    use ed25519_dalek::{Signer, SigningKey};
     use serde_json::json;
 
     /// RFC 8032 §7.1 TEST 1 anahtar çifti (golden vektör kaynaklı).
-    const TEST1_SEED_HEX: &str =
-        "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
-    const TEST1_PUB_HEX: &str =
-        "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+    const TEST1_SEED_HEX: &str = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    const TEST1_PUB_HEX: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
     const TEST1_SIG_HEX: &str = "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b";
 
     /// RFC 8032 §7.1 TEST 3: 2 baytlık `af82` mesajı.
-    const TEST3_PUB_HEX: &str =
-        "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025";
+    const TEST3_PUB_HEX: &str = "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025";
     const TEST3_MSG_HEX: &str = "af82";
     const TEST3_SIG_HEX: &str = "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a";
 
@@ -486,10 +482,7 @@ mod tests {
     /// TEST 1 tohumundan imzalayıcı kurar (uçtan uca testlerin üretici
     /// tarafı; doğrulayıcı ayrıca golden vektörle sabitlenir).
     fn signing_key() -> SigningKey {
-        let seed: [u8; 32] = decode_hex(TEST1_SEED_HEX)
-            .unwrap()
-            .try_into()
-            .unwrap();
+        let seed: [u8; 32] = decode_hex(TEST1_SEED_HEX).unwrap().try_into().unwrap();
         SigningKey::from_bytes(&seed)
     }
 
@@ -513,6 +506,16 @@ mod tests {
         }
     }
 
+    /// Şimdiki unix saniyesi (tazelik penceresi gerçek saate göre işlediği
+    /// için mutlu-yol testleri güncel damga kullanır; pencere ±300 sn).
+    fn unix_now() -> String {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            .to_string()
+    }
+
     /// Payload'ı TEST 1 anahtarıyla imzalayan istek kurucusu.
     fn signed_request(payload: &Value, timestamp: &str) -> WebhookRequest {
         signed_body(payload.to_string().as_bytes(), timestamp)
@@ -527,7 +530,7 @@ mod tests {
     #[tokio::test]
     async fn ping_handshake_accepts_signed_ping() {
         let interactions = interactions();
-        let request = signed_request(&json!({ "type": 1 }), "1800000000");
+        let request = signed_request(&json!({ "type": 1 }), &unix_now());
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.status, 200);
         assert_eq!(response.body, r#"{"type":1}"#);
@@ -538,8 +541,7 @@ mod tests {
     #[tokio::test]
     async fn application_command_pushes_normalized_message() {
         let source = Arc::new(PushInboundSource::new("discord", 8));
-        let interactions =
-            DiscordInteractions::new(Arc::clone(&source), TEST1_PUB_HEX).unwrap();
+        let interactions = DiscordInteractions::new(Arc::clone(&source), TEST1_PUB_HEX).unwrap();
         let payload = json!({
             "id": "990001",
             "type": 2,
@@ -554,7 +556,8 @@ mod tests {
                 ]
             }
         });
-        let request = signed_request(&payload, "1800000000");
+        let ts = unix_now();
+        let request = signed_request(&payload, &ts);
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.status, 200);
         assert_eq!(response.body, r#"{"type":5}"#);
@@ -572,8 +575,7 @@ mod tests {
     #[tokio::test]
     async fn duplicate_interaction_is_acked_without_republish() {
         let source = Arc::new(PushInboundSource::new("discord", 8));
-        let interactions =
-            DiscordInteractions::new(Arc::clone(&source), TEST1_PUB_HEX).unwrap();
+        let interactions = DiscordInteractions::new(Arc::clone(&source), TEST1_PUB_HEX).unwrap();
         let payload = json!({
             "id": "990002",
             "type": 2,
@@ -581,10 +583,11 @@ mod tests {
             "user": { "id": "U-7" },
             "data": { "id": "cmd-1", "name": "ping", "options": [] }
         });
-        let request = signed_request(&payload, "1800000000");
+        let ts = unix_now();
+        let request = signed_request(&payload, &ts);
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.body, r#"{"type":5}"#);
-        let request = signed_request(&payload, "1800000000");
+        let request = signed_request(&payload, &ts);
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.body, r#"{"type":5}"#, "ACK aynı");
 
@@ -598,7 +601,7 @@ mod tests {
     #[tokio::test]
     async fn tampered_body_is_unauthorized() {
         let interactions = interactions();
-        let mut request = signed_request(&json!({ "type": 1 }), "1800000000");
+        let mut request = signed_request(&json!({ "type": 1 }), &unix_now());
         // İmza orijinal gövdeye ait; gövdeyi değiştir → 401.
         request.body = br#"{"type": 2}"#.to_vec();
         let response = interactions.handle(request).await.unwrap();
@@ -620,19 +623,19 @@ mod tests {
     #[tokio::test]
     async fn missing_headers_unsupported_type_and_bad_body() {
         let interactions = interactions();
-        let mut request = signed_request(&json!({ "type": 1 }), "1800000000");
+        let ts = unix_now();
+        let mut request = signed_request(&json!({ "type": 1 }), &ts);
         request.headers.clear();
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.status, 401);
 
-        let request =
-            signed_request(&json!({ "type": 3, "data": {} }), "1800000000");
+        let request = signed_request(&json!({ "type": 3, "data": {} }), &ts);
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.status, 200);
         assert!(response.body.contains("accepted"));
 
         // İmza geçerli (aynı bozuk gövde imzalandı) ama gövde JSON değil → 400.
-        let request = signed_body(b"bozuk-json", "1800000000");
+        let request = signed_body(b"bozuk-json", &ts);
         let response = interactions.handle(request).await.unwrap();
         assert_eq!(response.status, 400);
     }

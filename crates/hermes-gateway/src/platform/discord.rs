@@ -157,7 +157,9 @@ impl TungsteniteConnector {
 #[async_trait]
 impl WsConnector for TungsteniteConnector {
     async fn connect(&self) -> Result<Arc<dyn crate::ws::WsChannel>, GatewayError> {
-        Ok(Arc::new(crate::ws::TungsteniteWs::connect(&self.url).await?))
+        Ok(Arc::new(
+            crate::ws::TungsteniteWs::connect(&self.url).await?,
+        ))
     }
 }
 
@@ -296,8 +298,12 @@ impl DiscordGateway {
             .clone()
             .unwrap_or_else(|| DEFAULT_GATEWAY_URL.into());
         let policy = ReconnectPolicy {
-            base_ms: config.reconnect_base_ms.unwrap_or(ReconnectPolicy::DEFAULT.base_ms),
-            max_ms: config.reconnect_max_ms.unwrap_or(ReconnectPolicy::DEFAULT.max_ms),
+            base_ms: config
+                .reconnect_base_ms
+                .unwrap_or(ReconnectPolicy::DEFAULT.base_ms),
+            max_ms: config
+                .reconnect_max_ms
+                .unwrap_or(ReconnectPolicy::DEFAULT.max_ms),
             max_attempts: config.reconnect_max_attempts,
         };
         Self {
@@ -352,7 +358,10 @@ impl DiscordGateway {
             frame = conn.recv() => frame,
         };
         let Some(Ok(hello_text)) = hello else {
-            return Ok(SessionOutcome { exit: SessionExit::Dropped, established: false });
+            return Ok(SessionOutcome {
+                exit: SessionExit::Dropped,
+                established: false,
+            });
         };
         let hello: Value = serde_json::from_str(&hello_text)?;
         if hello.get("op").and_then(Value::as_i64) != Some(10) {
@@ -552,22 +561,21 @@ impl DiscordGateway {
                 }
             };
 
-            let outcome =
-                match self
-                    .run_session_stateful(Arc::clone(&conn), cancel.clone(), &mut state)
-                    .await
-                {
-                    Ok(outcome) => outcome,
-                    Err(error) => {
-                        // Transport hatasında state korunur: yeni bağlantıda
-                        // RESUME denemesi meşrudur (Discord resume sözleşmesi).
-                        warn!(error = %error, "discord gateway oturumu hata ile bitti");
-                        SessionOutcome {
-                            exit: SessionExit::Dropped,
-                            established: false,
-                        }
+            let outcome = match self
+                .run_session_stateful(Arc::clone(&conn), cancel.clone(), &mut state)
+                .await
+            {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    // Transport hatasında state korunur: yeni bağlantıda
+                    // RESUME denemesi meşrudur (Discord resume sözleşmesi).
+                    warn!(error = %error, "discord gateway oturumu hata ile bitti");
+                    SessionOutcome {
+                        exit: SessionExit::Dropped,
+                        established: false,
                     }
-                };
+                }
+            };
 
             match outcome.exit {
                 SessionExit::Cancelled => return Ok(()),
@@ -594,9 +602,7 @@ impl DiscordGateway {
     }
 
     fn attempts_exhausted(&self, attempts: u32) -> bool {
-        self.policy
-            .max_attempts
-            .is_some_and(|max| attempts >= max)
+        self.policy.max_attempts.is_some_and(|max| attempts >= max)
     }
 
     /// Backoff beklemesi (iptal duyarlı). `false`: iptal — döngü biter.
@@ -1036,10 +1042,8 @@ mod tests {
     async fn reconnect_op7_resumes_with_tracked_sequence() {
         let (conn1, peer1) = crate::ws::MockWsChannel::pair();
         let (conn2, peer2) = crate::ws::MockWsChannel::pair();
-        let connector: Arc<dyn WsConnector> = Arc::new(MockConnector::new(vec![
-            Arc::new(conn1),
-            Arc::new(conn2),
-        ]));
+        let connector: Arc<dyn WsConnector> =
+            Arc::new(MockConnector::new(vec![Arc::new(conn1), Arc::new(conn2)]));
         let (tx, mut rx) = tokio::sync::mpsc::channel(8);
         let gateway = DiscordGateway::with_connector(connector, "BOT-TOKEN", 33_792, tx)
             .with_policy(fast_policy());
@@ -1058,7 +1062,10 @@ mod tests {
             .await
             .expect("Identify beklenir")
             .unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&sent).unwrap()["op"], json!(2));
+        assert_eq!(
+            serde_json::from_str::<Value>(&sent).unwrap()["op"],
+            json!(2)
+        );
         peer1
             .push(
                 &json!({ "op": 0, "s": 3, "t": "READY", "d": { "session_id": "sess-9" } })
@@ -1127,10 +1134,8 @@ mod tests {
     async fn invalid_session_non_resumable_falls_back_to_identify() {
         let (conn1, peer1) = crate::ws::MockWsChannel::pair();
         let (conn2, peer2) = crate::ws::MockWsChannel::pair();
-        let connector: Arc<dyn WsConnector> = Arc::new(MockConnector::new(vec![
-            Arc::new(conn1),
-            Arc::new(conn2),
-        ]));
+        let connector: Arc<dyn WsConnector> =
+            Arc::new(MockConnector::new(vec![Arc::new(conn1), Arc::new(conn2)]));
         let (tx, _rx) = tokio::sync::mpsc::channel(8);
         let gateway = DiscordGateway::with_connector(connector, "BOT-TOKEN", 33_792, tx)
             .with_policy(fast_policy());
@@ -1159,7 +1164,10 @@ mod tests {
             .await
             .expect("taze Identify beklenir")
             .unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&sent).unwrap()["op"], json!(2));
+        assert_eq!(
+            serde_json::from_str::<Value>(&sent).unwrap()["op"],
+            json!(2)
+        );
 
         cancel.cancel();
         tokio::time::timeout(Duration::from_secs(2), runner)
@@ -1174,10 +1182,8 @@ mod tests {
     async fn invalid_session_resumable_keeps_state_for_resume() {
         let (conn1, peer1) = crate::ws::MockWsChannel::pair();
         let (conn2, peer2) = crate::ws::MockWsChannel::pair();
-        let connector: Arc<dyn WsConnector> = Arc::new(MockConnector::new(vec![
-            Arc::new(conn1),
-            Arc::new(conn2),
-        ]));
+        let connector: Arc<dyn WsConnector> =
+            Arc::new(MockConnector::new(vec![Arc::new(conn1), Arc::new(conn2)]));
         let (tx, _rx) = tokio::sync::mpsc::channel(8);
         let gateway = DiscordGateway::with_connector(connector, "BOT-TOKEN", 33_792, tx)
             .with_policy(fast_policy());
@@ -1245,9 +1251,7 @@ mod tests {
         };
 
         peer1
-            .push(
-                &json!({ "op": 10, "d": { "heartbeat_interval": 1_000 } }).to_string(),
-            )
+            .push(&json!({ "op": 10, "d": { "heartbeat_interval": 1_000 } }).to_string())
             .await;
         let _identify = tokio::time::timeout(Duration::from_secs(2), peer1.recv_sent())
             .await
@@ -1260,10 +1264,7 @@ mod tests {
             .expect("gözcü oturumu düşürmeli")
             .unwrap();
         assert!(
-            result
-                .unwrap_err()
-                .to_string()
-                .contains("deneme sınırı"),
+            result.unwrap_err().to_string().contains("deneme sınırı"),
             "sınır aşımı hatası beklenirdi"
         );
     }
