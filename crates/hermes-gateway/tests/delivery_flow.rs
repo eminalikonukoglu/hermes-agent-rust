@@ -205,3 +205,98 @@ async fn per_channel_buckets_isolate() {
         .unwrap_err();
     assert!(matches!(error, GatewayError::RateLimited { .. }));
 }
+
+// --- İdempotency (Phase 4/J) -----------------------------------------------
+
+/// Aynı idempotency anahtarıyla ikinci gönderim platforma gitmez: makbuz
+/// önbelleğinden döner, çağrı sayısı 1 kalır, hız sınırı da tüketilmez.
+#[tokio::test]
+async fn same_idempotency_key_returns_cached_receipt_without_resend() {
+    // Tek token: ikinci gerçek gönderim denense RateLimited olurdu;
+    // önbellek devredeyse ikinci çağrı dokunmadan makbuz döner.
+    let sender = FlakySender::new("telegram", vec![]);
+    let reliable = ReliableOutboundSender::new(sender.clone(), TokenBucket::new(1, 0.0), POLICY);
+
+    let first = message("bir").with_idempotency_key("isel-1");
+    let receipt_one = reliable.send(first.clone()).await.unwrap();
+    let receipt_two = reliable.send(first).await.unwrap();
+
+    assert_eq!(
+        receipt_one, receipt_two,
+        "ikinci gönderim aynı makbuzu döner"
+    );
+    assert_eq!(
+        sender.calls.load(Ordering::SeqCst),
+        1,
+        "platform tek kez görülmeli"
+    );
+    assert_eq!(reliable.pending_count(), 0);
+}
+
+/// Anahtarsız mesajlar önbelleğe girmez: aynı metnin iki gönderimi iki
+/// gerçek platform çağrısıdır (v0 davranış korunur).
+#[tokio::test]
+async fn messages_without_key_are_not_deduplicated() {
+    let sender = FlakySender::new("telegram", vec![]);
+    let reliable = ReliableOutboundSender::new(sender.clone(), TokenBucket::new(5, 0.0), POLICY);
+
+    reliable.send(message("aynı")).await.unwrap();
+    reliable.send(message("aynı")).await.unwrap();
+    assert_eq!(sender.calls.load(Ordering::SeqCst), 2);
+}
+
+/// Retry yolu: kayıt pending'de beklerken aynı anahtarla bir gönderim
+/// başarıya ulaşırsa, vadesi gelen retry platforma GİTMEDEN önbellekteki
+/// makbuzla kapanır (çifte-gönderim kapanışı — flush_due sözleşmesi).
+#[tokio::test]
+async fn flush_due_closes_retry_from_receipt_cache() {
+    // script: ilk deneme 503; sonra hepsi başarı (yeniden gönderim olursa
+    // çağrı sayısı artar ve bunu yakalarız).
+    let sender = FlakySender::new("telegram", vec![Some(503)]);
+    let reliable = reliable(sender.clone());
+
+    assert!(
+        reliable
+            .send(message("kayıp olabilirdi").with_idempotency_key("isel-2"))
+            .await
+            .is_err()
+    );
+    assert_eq!(reliable.pending_count(), 1);
+
+    // Aynı anahtarla yeni bir gönderim başarılı (engine tekrar yayınladı):
+    // bu çağrı gerçekten platforma gider ve makbuzu önbelleğe düşer.
+    let receipt = reliable
+        .send(message("ikinci deneme").with_idempotency_key("isel-2"))
+        .await
+        .unwrap();
+
+    // Backoff dolunca pending retry due olur; önbellek makbuzuyla kapanır.
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let outcomes = reliable.flush_due(now_unix_ms()).await;
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(outcomes[0].outcome.as_ref().unwrap(), &receipt);
+
+    let tracker = reliable.tracker_lock().lock().unwrap();
+    let record = tracker.get(outcomes[0].id).unwrap();
+    assert_eq!(record.status, DeliveryStatus::Sent);
+    drop(tracker);
+    // Platform çağrıları: 503'ün ilk denemesi + ikinci başarılı send = 2.
+    // Retry için EK ÇAĞRI YOKTUR (önbellekten kapandı).
+    assert_eq!(sender.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(reliable.pending_count(), 0);
+}
+
+/// Anahtarsız pending retry eskisi gibi gerçekten yeniden denenir.
+#[tokio::test]
+async fn flush_due_still_retries_keyless_records() {
+    let sender = FlakySender::new("telegram", vec![Some(503)]);
+    let reliable = reliable(sender.clone());
+
+    assert!(reliable.send(message("kayıp")).await.is_err());
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let outcomes = reliable.flush_due(now_unix_ms()).await;
+    assert_eq!(outcomes.len(), 1);
+    assert!(outcomes[0].outcome.is_ok());
+    // İlk deneme + retry = 2 gerçek çağrı (idempotency devrede değil).
+    assert_eq!(sender.calls.load(Ordering::SeqCst), 2);
+}

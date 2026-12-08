@@ -27,6 +27,7 @@
 #![warn(missing_docs)]
 
 pub mod adapter;
+pub mod dedupe;
 pub mod delivery;
 pub mod error;
 pub mod identity;
@@ -50,6 +51,7 @@ pub use adapter::{
     ChannelAdapter, DeliveryOutcome, InboundSource, OutboundCommand, PushInboundSource,
     SimpleChannelAdapter, outbound_pump, poll_pump,
 };
+pub use dedupe::{MessageDeduper, fnv1a64, inbound_key};
 pub use delivery::{
     DeliveryId, DeliveryRecord, DeliveryStatus, DeliveryTracker, RetryOutcome, RetryPolicy,
     backoff_ms,

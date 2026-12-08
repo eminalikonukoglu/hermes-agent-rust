@@ -10,6 +10,7 @@
 //! tracker'a yazılır; periyodik `flush_due` görevi yeniler. Bekletme/ semaphore
 //! kararı runtime katmanının işidir.
 
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -20,6 +21,10 @@ use crate::message::OutgoingMessage;
 use crate::rate_limit::{ChannelRateLimiter, TokenBucket};
 use crate::sender::{DeliveryReceipt, OutboundSender};
 use crate::util::now_unix_ms;
+
+/// Makbuz önbelleği tavanı: idempotency anahtarlı teslimlerin receipt'leri
+/// burada yaşar; en eski FIFO düşer (bellek üst sınırı sabittir).
+const RECEIPT_CACHE_CAPACITY: usize = 4_096;
 
 /// Retry sonucu: kimlik + sonuç ikilisi.
 #[derive(Debug)]
@@ -35,8 +40,38 @@ pub struct ReliableOutboundSender {
     inner: Arc<dyn OutboundSender>,
     limiter: Mutex<ChannelRateLimiter>,
     tracker: Mutex<DeliveryTracker>,
+    /// idempotency anahtarı → teslim makbuzu (Phase 4/J): aynı anahtarın
+    /// yeniden gönderimi platforma gitmez, kayıtlı makbuz döner.
+    receipts: Mutex<ReceiptCache>,
     /// 429 gövdesi `Retry-After` vermezse kullanılan varsayım (ms).
     default_retry_after_ms: u64,
+}
+
+/// Anahtarlı makbuz defteri: `map` + FIFO sıra; kapasite taşınca en eski
+/// düşer.
+#[derive(Debug, Default)]
+struct ReceiptCache {
+    map: HashMap<String, DeliveryReceipt>,
+    order: VecDeque<String>,
+}
+
+impl ReceiptCache {
+    /// Makbuz kaydeder (varsa üzerine yazar); kapasiteyi korur.
+    fn insert(&mut self, key: String, receipt: DeliveryReceipt) {
+        if self.map.insert(key.clone(), receipt).is_none() {
+            self.order.push_back(key.clone());
+        }
+        while self.order.len() > RECEIPT_CACHE_CAPACITY {
+            if let Some(oldest) = self.order.pop_front() {
+                self.map.remove(&oldest);
+            }
+        }
+    }
+
+    /// Kayıtlı makbuz (kopya; defter değişmez).
+    fn get(&self, key: &str) -> Option<DeliveryReceipt> {
+        self.map.get(key).cloned()
+    }
 }
 
 impl std::fmt::Debug for ReliableOutboundSender {
@@ -61,6 +96,7 @@ impl ReliableOutboundSender {
             inner,
             limiter: Mutex::new(ChannelRateLimiter::with_default_bucket(default_bucket)),
             tracker: Mutex::new(DeliveryTracker::new(policy)),
+            receipts: Mutex::new(ReceiptCache::default()),
             default_retry_after_ms: 1_000,
         }
     }
@@ -93,6 +129,17 @@ impl ReliableOutboundSender {
     /// Gönderim mantığının gövdesi (inherent `send` ile trait yüzeyi aynı
     /// yolu çağırır; isim çakışmasında özyineleme riski yoktur).
     async fn send_inner(&self, message: OutgoingMessage) -> Result<DeliveryReceipt, GatewayError> {
+        // 0) İdempotency ön kapısı: aynı anahtarın makbuzu kayıtlıysa
+        //    platforma DOKUNMA — kayıtlı makbuz döner (çifte-gönderim yok;
+        //    hız sınırı da tüketilmez).
+        if let Some(key) = message.idempotency_key.as_deref()
+            && let Ok(cache) = self.receipts.lock()
+            && let Some(receipt) = cache.get(key)
+        {
+            tracing::debug!(key, "idempotency: kayıtlı makbuz döndürüldü");
+            return Ok(receipt);
+        }
+
         let channel = self.inner.channel().to_owned();
         let now = now_unix_ms();
 
@@ -111,9 +158,18 @@ impl ReliableOutboundSender {
         }
 
         // 2) Gönderim. Başarı yolundaki klon maliyeti kabul edilir: send
-        // owned sözleşmelidir ve tracker mesajı yalnız hata yolunda tutar.
+        //    owned sözleşmelidir ve tracker mesajı yalnız hata yolunda tutar.
         match self.inner.send(message.clone()).await {
-            Ok(receipt) => Ok(receipt),
+            Ok(receipt) => {
+                // Başarı makbuzu anahtarla saklanır (yeniden gönderimde
+                // platforma dokunmamak için).
+                if let Some(key) = message.idempotency_key
+                    && let Ok(mut cache) = self.receipts.lock()
+                {
+                    cache.insert(key, receipt.clone());
+                }
+                Ok(receipt)
+            }
             Err(error) => {
                 // Yalnız 429 sunucu bildirimi backoff'u baskın kılar; diğer
                 // hatalar tracker'ın kendi üstel ladder'ını izler.
@@ -143,6 +199,11 @@ impl ReliableOutboundSender {
     /// `now_ms` çağıranın saatinden gelir (testlerde sentetik, üretimde
     /// [`crate::util::now_unix_ms`]). Mutex'ler await boyunca tutulmaz:
     /// kilit altında yalnız kopyalama/outcome-yazma yapılır.
+    ///
+    /// İdempotency birleşimi: kaydın anahtarı makbuz önbelleğinde kayıtlıysa
+    /// (retry sırasında başka bir `send` aynı anahtarla başarılı olmuşsa)
+    /// yeniden GÖNDERİLMEDEN `record_sent` işaretlenir ve önbellekteki
+    /// makbuz sonuç olarak döner — çifte-gönderim kapanır.
     pub async fn flush_due(&self, now_ms: u64) -> Vec<FlushOutcome> {
         let due: Vec<crate::delivery::DeliveryRecord> = match self.tracker.lock() {
             Ok(tracker) => tracker.due(now_ms),
@@ -151,11 +212,34 @@ impl ReliableOutboundSender {
 
         let mut outcomes = Vec::with_capacity(due.len());
         for record in due {
+            // Önbellekte makbuz varsa: gönderim yok, hemen kapanış.
+            if let Some(key) = record.message.idempotency_key.as_deref()
+                && let Ok(cache) = self.receipts.lock()
+                && let Some(receipt) = cache.get(key)
+            {
+                if let Ok(mut tracker) = self.tracker.lock() {
+                    tracker.record_sent(record.id, now_ms);
+                }
+                tracing::debug!(key, "idempotency: retry önbellekten kapandı");
+                outcomes.push(FlushOutcome {
+                    id: record.id,
+                    outcome: Ok(receipt),
+                });
+                continue;
+            }
+
             let outcome = self.inner.send(record.message.clone()).await;
             if let Ok(mut tracker) = self.tracker.lock() {
                 match &outcome {
-                    Ok(_) => {
+                    Ok(receipt) => {
                         tracker.record_sent(record.id, now_ms);
+                        // Başarı makbuzunu anahtarla sakla (bir sonraki
+                        // aynı-anahtar denemesi platforma gitmesin).
+                        if let Some(key) = record.message.idempotency_key
+                            && let Ok(mut cache) = self.receipts.lock()
+                        {
+                            cache.insert(key, receipt.clone());
+                        }
                     }
                     Err(error) => {
                         let rate_after = error.retry_after().map(|d| d.as_millis() as u64);

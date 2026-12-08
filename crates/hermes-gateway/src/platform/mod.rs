@@ -71,6 +71,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::adapter::InboundSource;
+use crate::dedupe::{MessageDeduper, inbound_key};
 use crate::error::GatewayError;
 use crate::identity::{AccessPolicy, IdentityResolver, ResolvedIdentity};
 use crate::inbound::WebhookReceiver;
@@ -145,6 +146,9 @@ pub struct ChannelHub {
     mounted: RwLock<BTreeMap<String, Arc<dyn PlatformAdapter>>>,
     routed_tx: mpsc::Sender<RoutedMessage>,
     routed_rx: Mutex<Option<mpsc::Receiver<RoutedMessage>>>,
+    /// Gelen tekrar-koruma defteri (Phase 4/J; opt-in). `None` davranışı
+    /// değiştirmez — mevcut kurulumlarda dedupe kapalı gelir.
+    dedupe: Option<Arc<MessageDeduper>>,
 }
 
 impl std::fmt::Debug for ChannelHub {
@@ -174,6 +178,7 @@ impl ChannelHub {
             mounted: RwLock::new(BTreeMap::new()),
             routed_tx,
             routed_rx: Mutex::new(Some(routed_rx)),
+            dedupe: None,
         }
     }
 
@@ -181,6 +186,19 @@ impl ChannelHub {
     #[must_use]
     pub fn with_policy(mut self, policy: AccessPolicy) -> Self {
         self.policy = policy;
+        self
+    }
+
+    /// Gelen tekrar-korumayı takan builder (Phase 4/J, opt-in).
+    ///
+    /// At-least-once teslim kanallarında (webhook/long-poll/poll) platformun
+    /// aynı mesajı ikinci kez itmesi beklenir; defter bunları sessizce
+    /// düşürür. Kontrol **erişim politikasından sonra** çalışır: kimliği
+    /// doğrulanmamış trafiğin defteri doldurup meşru tekrar algısını
+    /// (kapasite/TTL eviction) bozması engellenir.
+    #[must_use]
+    pub fn with_dedupe(mut self, deduper: Arc<MessageDeduper>) -> Self {
+        self.dedupe = Some(deduper);
         self
     }
 
@@ -223,10 +241,15 @@ impl ChannelHub {
         }
     }
 
-    /// Gelen mesajı kimlik + politika + router zincirinden geçirir.
+    /// Gelen mesajı kimlik + politika + tekrar-koruma + router zincirinden
+    /// geçirir.
     ///
     /// Politika reddi sessizdir (`Ok(None)` + `warn` log; platforma hata
     /// dönmez — saldırgana keşif yüzeyi vermemek için).
+    ///
+    /// Dedupe (opt-in, [`ChannelHub::with_dedupe`]): politikayı geçen
+    /// mesajın tekrar-anahtarı defterde zaten varsa sessiz `Ok(None)`
+    /// (debug log) — engine'e ikinci kez akmaz.
     ///
     /// # Hatalar
     /// Router store hataları [`GatewayError::Storage`]; kuyruk alıcısı
@@ -241,6 +264,15 @@ impl ChannelHub {
                 channel = %incoming.channel,
                 user = %identity.canonical_user,
                 "erişim politikası reddetti; mesaj düşürüldü"
+            );
+            return Ok(None);
+        }
+        if let Some(dedupe) = &self.dedupe
+            && !dedupe.observe(&inbound_key(&incoming), crate::util::now_unix_ms())
+        {
+            tracing::debug!(
+                channel = %incoming.channel,
+                "tekrar gelen mesaj dedupe ile düşürüldü"
             );
             return Ok(None);
         }
@@ -707,5 +739,84 @@ mod tests {
         let debug = format!("{hub:?}");
         assert!(debug.contains("telegram"));
         assert!(debug.contains("slack"));
+    }
+
+    // --- İdempotency dedupe (Phase 4/J) ------------------------------------
+
+    /// Dedupe'lu hub: aynı id'li mesaj ikinci kez engine'e akmaz; farklı
+    /// id geçer. Dedupe'suz hub eski davranışını korur (opt-in sözleşmesi).
+    #[tokio::test]
+    async fn hub_dedupe_silently_drops_duplicates() {
+        let deduper = Arc::new(MessageDeduper::new(64, 60_000));
+        let hub = Arc::new(
+            ChannelHub::new(
+                SessionScope::PerChat,
+                Arc::new(InMemorySessionStore::new()),
+                Arc::new(crate::identity::DefaultIdentityResolver),
+            )
+            .with_dedupe(deduper),
+        );
+        hub.mount(Arc::new(TestAdapter::new("telegram")));
+
+        let mut routed = hub.routed().expect("ilk abonelik");
+        let first = IncomingMessage::new("telegram", "42", "ali", "merhaba").with_id("9001");
+        let duplicate = IncomingMessage::new("telegram", "42", "ali", "merhaba").with_id("9001");
+        let other = IncomingMessage::new("telegram", "42", "ali", "selam").with_id("9002");
+
+        assert!(hub.handle_incoming(first).await.unwrap().is_some());
+        assert!(
+            hub.handle_incoming(duplicate).await.unwrap().is_none(),
+            "aynı id ikinci kez engellendi"
+        );
+        assert!(
+            hub.handle_incoming(other).await.unwrap().is_some(),
+            "farklı id geçer"
+        );
+
+        // Engine'e yalnız 2 mesaj akmalı.
+        routed.recv().await.unwrap();
+        routed.recv().await.unwrap();
+        assert!(routed.try_recv().is_err());
+    }
+
+    /// Dedupe'u geçen ama politikaya takılan kullanıcıların mesajları
+    /// deftere girmez (ledger doldurma saldırısı kapısı kapalıdır).
+    #[tokio::test]
+    async fn hub_dedupe_records_only_policy_admitted_traffic() {
+        let deduper = Arc::new(MessageDeduper::new(64, 60_000));
+        let hub = Arc::new(
+            ChannelHub::new(
+                SessionScope::PerChat,
+                Arc::new(InMemorySessionStore::new()),
+                Arc::new(crate::identity::DefaultIdentityResolver),
+            )
+            .with_policy(AccessPolicy::allow_users(["telegram:ali"]))
+            .with_dedupe(deduper.clone()),
+        );
+        hub.mount(Arc::new(TestAdapter::new("telegram")));
+
+        let mut routed = hub.routed().expect("ilk abonelik");
+        // Reddedilen kullanıcı: dedupe'a hiç gitmemeli.
+        let rejected = IncomingMessage::new("telegram", "42", "saldırgan", "spam").with_id("1");
+        assert!(
+            hub.handle_incoming(rejected.clone())
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(hub.handle_incoming(rejected).await.unwrap().is_none());
+        assert_eq!(deduper.len(), 0, "reddedilen trafik deftere girmedi");
+
+        // Kabul edilen kullanıcı: deftere girer, tekrarı düşer.
+        let admitted = IncomingMessage::new("telegram", "42", "ali", "merhaba").with_id("2");
+        assert!(
+            hub.handle_incoming(admitted.clone())
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(hub.handle_incoming(admitted).await.unwrap().is_none());
+        assert_eq!(deduper.len(), 1);
+        routed.recv().await.unwrap();
     }
 }

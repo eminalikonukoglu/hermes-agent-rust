@@ -197,6 +197,13 @@ pub struct OutgoingMessage {
     /// Ekler (v0 göndericiler metin önceliklidir; ek desteği Phase 3+).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<Attachment>,
+    /// İdempotency anahtarı: aynı mantıksal mesajın tekrar gönderimlerinde
+    /// AYNI anahtar verilir; [`crate::reliable::ReliableOutboundSender`]
+    /// başarıdan sonra teslim makbuzunu önbelleğler ve aynı anahtarlı
+    /// yeniden gönderimde platforma Dokunmadan makbuzu döndürür
+    /// (at-least-once retry'ın çift-gönderim riskine kapı).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
 }
 
 impl OutgoingMessage {
@@ -213,6 +220,7 @@ impl OutgoingMessage {
             text: text.into(),
             reply_to: None,
             attachments: Vec::new(),
+            idempotency_key: None,
         }
     }
 
@@ -232,6 +240,13 @@ impl OutgoingMessage {
     #[must_use]
     pub fn with_reply_to(mut self, reply_to: impl Into<String>) -> Self {
         self.reply_to = Some(reply_to.into());
+        self
+    }
+
+    /// İdempotency anahtarı ekleyen akıcı kurucu (tekrar-güvenli gönderim).
+    #[must_use]
+    pub fn with_idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
         self
     }
 }
@@ -313,9 +328,30 @@ mod tests {
         assert_eq!(outgoing.chat_id, "42");
         assert_eq!(outgoing.text, "parça bir parça iki");
         assert!(outgoing.attachments.is_empty());
+        assert!(outgoing.idempotency_key.is_none());
         assert_eq!(
             OutgoingMessage::from_core_message("discord", "c", &Message::default()).text,
             ""
         );
+    }
+
+    /// İdempotency anahtarı: builder koyar; serde round-trip'i korur;
+    /// anahtarsız zarf JSON'da alanı taşımaz (yüzyüze uyumluluk).
+    #[test]
+    fn outgoing_idempotency_key_builder_and_serde() {
+        let keyed =
+            OutgoingMessage::new("telegram", "42", "selam").with_idempotency_key("telegram:42:9");
+        assert_eq!(keyed.idempotency_key.as_deref(), Some("telegram:42:9"));
+        let json = serde_json::to_string(&keyed).unwrap();
+        let back: OutgoingMessage = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, keyed);
+
+        let plain = OutgoingMessage::new("telegram", "42", "selam");
+        assert!(
+            !serde_json::to_string(&plain)
+                .unwrap()
+                .contains("idempotency_key")
+        );
+        assert_eq!(plain.idempotency_key, None);
     }
 }
