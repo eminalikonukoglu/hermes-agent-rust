@@ -130,7 +130,13 @@ impl Default for WasmLimits {
         Self {
             fuel: 100_000_000,
             timeout: std::time::Duration::from_secs(5),
-            max_memory_bytes: 16 * WASM_PAGE_BYTES,
+            // 256 sayfa = 16 MiB (doc ile aynı). Tarihsel not: eskiden
+            // `16 * WASM_PAGE_BYTES` (16 SAYFA = 1 MiB) yazıyordu — gerçek
+            // rustc çıktısı (ör. tests/example-plugin) en az 17 sayfa
+            // beyan eder (1 MiB wasm-ld yığını + veri) ve varsayılan
+            // limitle yüklemede MemoryLimit'e takılırdı; gerçek-modül
+            // compat testi bu birim yanlışını yakaladı (faz 4 I).
+            max_memory_bytes: 16 * 1024 * 1024,
             max_result_bytes: 1024 * 1024,
         }
     }

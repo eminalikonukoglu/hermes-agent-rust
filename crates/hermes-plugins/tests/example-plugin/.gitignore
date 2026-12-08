@@ -1,0 +1,5 @@
+/target
+# Kampanya kuralı: Cargo.lock commit edilmez (örnek projesi dahil).
+/Cargo.lock
+# Araç/betik çıktıları.
+*.log
