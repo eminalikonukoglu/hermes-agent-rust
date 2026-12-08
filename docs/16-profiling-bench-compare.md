@@ -213,7 +213,14 @@ Doğrulama kuralları (hem PS1 hem Rust okuyucu birebir uygular):
 | `fallback_timeout_failover` | 7 | ms/op | ↓ |
 | `fallback_server_5xx_failover` | 7 | ms/op | ↓ |
 | `fallback_network_failover` | 7 | ms/op | ↓ |
+| `fallback_half_stream_detect` | 7 | ms/op | ↓ |
+| `cancel_latency` | 10 | ms/op | ↓ |
 | `cancel_recovery` | 10 | ms/op | ↓ |
+
+Rust üreticisi bu eşlemeyi uygular: klasik koşum `tool_dispatch`…dag_orchestration
+beşlisini, `--longrun` `longrun_turn`, `--fault` fallback ailesini, `--cancel`
+`cancel_latency` (iptal sinyali → turn dönüşü) ve `cancel_recovery`
+(iptal sonrası sağlıklı turun tamamlanma gecikmesi) satırlarını üretir.
 
 Python tarafı bir kimliği ölçemiyorsa satır "ölçülmedi" olarak basılır
 (tablo üretimi kısmi karşılaştırmayı destekler; şema ihlali DEĞİLDİR).

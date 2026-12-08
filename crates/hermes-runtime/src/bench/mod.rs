@@ -58,6 +58,7 @@ use crate::tool_runtime::RuntimeToolRuntime;
 // ---------------------------------------------------------------------------
 
 pub mod cancellation;
+pub mod compare;
 pub mod fallback;
 pub mod stability;
 
