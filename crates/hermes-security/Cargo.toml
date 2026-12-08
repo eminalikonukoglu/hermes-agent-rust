@@ -24,6 +24,9 @@ sha2 = "=0.10.9"
 [dev-dependencies]
 # Audit immutability entegrasyon testlerinde geçici dizin için.
 tempfile = "3"
+# Karar semantiği testlerinde RiskClass referansı için (entegrasyon
+# testleri normal bağımlılıkları göremez).
+hermes-core = { workspace = true }
 
 [lints]
 workspace = true
