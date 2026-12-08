@@ -16,12 +16,12 @@ use tokio::task::JoinHandle;
 use tracing::{debug, warn};
 
 use crate::error::AcpError;
-use crate::rpc::{self, Incoming, RpcId, RpcRequest, RpcResponse};
+use crate::rpc::{self, Incoming, RpcId, RpcNotification, RpcRequest, RpcResponse};
 use crate::transport::Transport;
 use crate::types::{
-    InitializeParams, InitializeResponse, METHOD_SESSION_UPDATE, NewSessionParams,
-    NewSessionResponse, PROTOCOL_VERSION, PromptBlock, PromptRequest, PromptResponse,
-    SessionUpdate, UpdateParams,
+    CancelParams, InitializeParams, InitializeResponse, METHOD_SESSION_CANCEL,
+    METHOD_SESSION_UPDATE, NewSessionParams, NewSessionResponse, PROTOCOL_VERSION, PromptBlock,
+    PromptRequest, PromptResponse, SessionUpdate, UpdateParams,
 };
 
 /// Bekleyen istek haritası.
@@ -151,6 +151,30 @@ impl AcpClient {
         params: Option<Value>,
     ) -> Result<Value, AcpError> {
         self.request(method, params).await
+    }
+
+    /// `session/cancel` bildirimi: aktif turn'in iptalini talep eder.
+    ///
+    /// ACP spec'i gereği **bildirimdir** — yanıt beklenmez (fire-and-forget);
+    /// turn'in gerçekten iptal olup olmadığı `session/update` akışındaki
+    /// `done` damgasından (stop_reason `cancelled`) okunur.
+    ///
+    /// # Hatalar
+    /// Taşıma veya serileştirme hataları.
+    pub async fn cancel(&self, session_id: &str) -> Result<(), AcpError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(AcpError::Closed);
+        }
+        let params = CancelParams {
+            session_id: session_id.to_owned(),
+        };
+        let notification =
+            RpcNotification::new(METHOD_SESSION_CANCEL, Some(serde_json::to_value(&params)?));
+        let line = notification.to_line().map_err(|err| {
+            AcpError::Protocol(format!("cancel bildirimi serileştirilemedi: {err}"))
+        })?;
+        self.transport.send_line(&line).await?;
+        Ok(())
     }
 
     /// İstemciyi kapatır: okuyucu görevi durdurulur ve kapanış işaretlenir.

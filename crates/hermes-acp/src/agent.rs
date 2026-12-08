@@ -17,9 +17,13 @@
 //! (IDE'de yanıt görünür kalır). Oturum transcripti oturumlar arasında korunur
 //! ve her prompt önceki turn'in üzerine eklenir (çok-turlu konuşma).
 //!
-//! İptal sözleşmesi: ACP v0 prompt isteğinde istemci-iptali taşıyıcısı
-//! tanımlı değildir; her prompt kendi token'ıyla açılır ve turn sonunda
-//! düşürülür. İstemci iptali ACP `session/cancel` methoduyla Phase 3'te gelir.
+//! İptal sözleşmesi (ACP `session/cancel`): prompt açılırken turn'in
+//! CancellationToken'ı `active_turns` tablosuna kaydedilir; istemciden gelen
+//! cancel bildirimi tablodan token'ı bularak iptal eder → `run_simple_turn`
+//! (model çağrısı sırasında dahi, select üzerinden) `TurnCancelled`
+//! üretir → akış `Done { stop_reason: cancelled }` ile, prompt yanıtı
+//! `stop_reason: Cancelled` ile kapanır. Turn terminal olunca tablo kaydı
+//! düşer; aktif turn'i olmayan oturuma gelen cancel idempotentçe yok sayılır.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -46,6 +50,8 @@ pub struct HermesAcpAgent {
     tools: Arc<dyn ToolRuntime>,
     max_iterations: u32,
     sessions: Mutex<HashMap<String, Vec<Message>>>,
+    /// Oturum → aktif turn'in iptal token'ı (`session/cancel` giriş noktası).
+    active_turns: Mutex<HashMap<String, CancellationToken>>,
 }
 
 impl HermesAcpAgent {
@@ -57,6 +63,7 @@ impl HermesAcpAgent {
             tools,
             max_iterations: DEFAULT_MAX_ITERATIONS,
             sessions: Mutex::new(HashMap::new()),
+            active_turns: Mutex::new(HashMap::new()),
         }
     }
 
@@ -65,6 +72,30 @@ impl HermesAcpAgent {
     pub fn with_max_iterations(mut self, max_iterations: u32) -> Self {
         self.max_iterations = max_iterations;
         self
+    }
+
+    /// Turn token'ını aktif tabloya kaydeder (zehirlenmeli kilit toparlanır).
+    fn activate_turn(&self, session_id: &str, token: CancellationToken) {
+        match self.active_turns.lock() {
+            Ok(mut guard) => {
+                guard.insert(session_id.to_owned(), token);
+            }
+            Err(poisoned) => {
+                poisoned.into_inner().insert(session_id.to_owned(), token);
+            }
+        }
+    }
+
+    /// Turn'i aktif tablodan düşürür (terminal anı; her çıkış yolunda çağrılır).
+    fn deactivate_turn(&self, session_id: &str) {
+        match self.active_turns.lock() {
+            Ok(mut guard) => {
+                let _ = guard.remove(session_id);
+            }
+            Err(poisoned) => {
+                let _ = poisoned.into_inner().remove(session_id);
+            }
+        }
     }
 
     /// Prompt bloklarını tek user metnine birleştirir; tanınmayan bloklar
@@ -151,17 +182,28 @@ impl AcpAgentServer for HermesAcpAgent {
 
         messages.push(Message::user(Self::prompt_text(&prompt)));
 
+        // Turn iptal taşıyıcısı: `session/cancel` bildirimi bu token üzerinden
+        // etkir; turn terminal olunca tablo kaydı düşer.
+        let token = CancellationToken::new();
+        self.activate_turn(session_id, token.clone());
+
         let mut budget = BudgetLedger::new(self.max_iterations, None);
-        let cancel = CancellationToken::new();
-        let events = run_simple_turn(
+        let events = match run_simple_turn(
             Arc::clone(&self.gateway),
             Arc::clone(&self.tools),
             &mut messages,
             &mut budget,
-            cancel,
+            token,
         )
         .await
-        .map_err(|err| AcpError::Handler(format!("turn çalıştırılamadı: {err}")))?;
+        {
+            Ok(events) => events,
+            Err(err) => {
+                self.deactivate_turn(session_id);
+                return Err(AcpError::Handler(format!("turn çalıştırılamadı: {err}")));
+            }
+        };
+        self.deactivate_turn(session_id);
 
         // Event pompası: terminal ÖNCESİ eventler → SessionUpdate; terminal
         // anında önce final asistan metni (tek chunk), sonra Done damgası.
@@ -203,6 +245,24 @@ impl AcpAgentServer for HermesAcpAgent {
         }
 
         Ok(PromptResponse { stop_reason })
+    }
+
+    async fn cancel(&self, session_id: &str) -> Result<(), AcpError> {
+        let token = match self.active_turns.lock() {
+            Ok(guard) => guard.get(session_id).cloned(),
+            Err(poisoned) => poisoned.into_inner().get(session_id).cloned(),
+        };
+        match token {
+            Some(token) => {
+                token.cancel();
+                Ok(())
+            }
+            None => {
+                // Aktif turn yok: cancel bildirimi idempotenttir — sessizce
+                // yok sayılır (zamanlama yarışında istemci tarafı kırılmaz).
+                Ok(())
+            }
+        }
     }
 }
 
@@ -569,5 +629,91 @@ mod tests {
     fn unknown_prompt_blocks_become_placeholder_text() {
         let text = HermesAcpAgent::prompt_text(&[PromptBlock::text("selam"), PromptBlock::Unknown]);
         assert_eq!(text, "selam\n<bilinmeyen blok>");
+    }
+
+    /// Iptal duyarlı gateway: model çağrısı yavaş; `session/cancel` bildirimi
+    /// turn'i ortadan keser (loop, model çağrısı sırasında dahi token'ı
+    /// dinler) → akış `Done { cancelled }`, yanıt `stop_reason: cancelled`.
+    #[tokio::test]
+    async fn session_cancel_interrupts_the_active_turn() {
+        struct YavasGateway {
+            call_count: AtomicUsize,
+        }
+        #[async_trait]
+        impl ModelGateway for YavasGateway {
+            async fn complete(
+                &self,
+                _request: CompletionRequest,
+            ) -> anyhow::Result<CompletionResponse> {
+                self.call_count.fetch_add(1, Ordering::SeqCst);
+                // Uzun model çağrısı: cancel bu sürede gelirse loop'un select'i
+                // çağrıyı düşürür (iptal anında tepki).
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                Ok(final_response("asla"))
+            }
+            async fn stream(&self, _request: CompletionRequest) -> anyhow::Result<EventStream> {
+                anyhow::bail!("prototipte stream kullanılmıyor")
+            }
+        }
+
+        let gateway = Arc::new(YavasGateway {
+            call_count: AtomicUsize::new(0),
+        });
+        let gateway_ref = Arc::clone(&gateway);
+        let (client, _agent, mut updates) =
+            connect(Arc::new(HermesAcpAgent::new(gateway, Arc::new(EchoTools))));
+
+        client.initialize().await.unwrap();
+        let session = client.new_session(None).await.unwrap();
+        let sid = session.session_id.clone();
+
+        // Prompt'u arka planda beklet; turn koşarken cancel gönder.
+        let caller = Arc::clone(&client);
+        let prompt_task = tokio::spawn(async move {
+            caller
+                .prompt(&sid, vec![PromptBlock::text("uzun iş")])
+                .await
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        client.cancel(&session.session_id).await.unwrap();
+
+        let response = prompt_task.await.unwrap().unwrap();
+        assert_eq!(response.stop_reason, Some(StopReason::Cancelled));
+
+        // Akış da `Done { cancelled }` ile kapanır.
+        loop {
+            let (_, update) = updates.recv().await.unwrap();
+            if let SessionUpdate::Done { stop_reason } = update {
+                assert_eq!(stop_reason, Some(StopReason::Cancelled));
+                break;
+            }
+        }
+        // Model çağrısı bir kez başladı, iptal sonrası devam etmedi.
+        assert_eq!(gateway_ref.call_count.load(Ordering::SeqCst), 1);
+        client.shutdown();
+    }
+
+    /// Aktif turn'i olmayan oturuma cancel: idempotent no-op — ajan ve
+    /// sonraki prompt zarar görmez.
+    #[tokio::test]
+    async fn cancel_without_active_turn_is_a_noop() {
+        let gateway = Arc::new(ScriptedGateway::new(vec![final_response("normal")]));
+        let (client, _agent, mut updates) = wired_agent(gateway);
+
+        let session = client.new_session(None).await.unwrap();
+        client.cancel(&session.session_id).await.unwrap();
+        let response = client
+            .prompt(&session.session_id, vec![PromptBlock::text("selam")])
+            .await
+            .unwrap();
+        assert_eq!(response.stop_reason, Some(StopReason::EndTurn));
+
+        loop {
+            let (_, update) = updates.recv().await.unwrap();
+            if let SessionUpdate::Done { .. } = update {
+                break;
+            }
+        }
+        client.shutdown();
     }
 }

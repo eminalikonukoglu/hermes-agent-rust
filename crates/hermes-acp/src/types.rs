@@ -1,5 +1,5 @@
-//! ACP oturum tipleri: el sıkışma, `session/new`, `session/prompt` ve
-//! `session/update` güncelleme blokları.
+//! ACP oturum tipleri: el sıkışma, `session/new`, `session/prompt`,
+//! `session/cancel` ve `session/update` güncelleme blokları.
 //!
 //! Tel adları gerçek ACP spec'iyle hizalıdır: alan adları `camelCase`
 //! (`sessionId`, `sessionUpdate`), `sessionUpdate` etiket değerleri
@@ -19,6 +19,8 @@ pub const METHOD_INITIALIZE: &str = "initialize";
 pub const METHOD_SESSION_NEW: &str = "session/new";
 /// Turn başlatma methodu.
 pub const METHOD_SESSION_PROMPT: &str = "session/prompt";
+/// Aktif turn'in iptal talebi (bildirim; yanıt beklenmez).
+pub const METHOD_SESSION_CANCEL: &str = "session/cancel";
 /// İstemci → sunucu akışındaki güncelleme bildirimi.
 pub const METHOD_SESSION_UPDATE: &str = "session/update";
 
@@ -125,6 +127,17 @@ pub struct PromptRequest {
     pub session_id: String,
     /// Prompt içerik blokları.
     pub prompt: Vec<PromptBlock>,
+}
+
+/// `session/cancel` bildirimi parametreleri (istemci → ajan).
+///
+/// ACP spec'inde `session/cancel` bir **bildirimdir**: yanıt üretilmez,
+/// ajan aktif turn'i iptal edip akışı `done` damgasıyla kapatır.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CancelParams {
+    /// İptal talebi taşıyan oturum.
+    pub session_id: String,
 }
 
 /// Turn'un bitiş nedeni (gerçek ACP `stopReason` değerleri).
