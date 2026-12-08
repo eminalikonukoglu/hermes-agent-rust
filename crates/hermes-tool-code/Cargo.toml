@@ -27,7 +27,7 @@ tracing = { workspace = true }
 # raw-dylib import'ları ister; bu ortamda dlltool (GNU as) mevcut değildir
 # (bkz. hermes-skills winapi-util pini). 3.13.0 klasik import decl'li
 # windows-sys 0.52 kullanır ve GNU ld ile doğrudan bağlanır.
-tempfile = { version = "=3.13.0", default-features = false }
+tempfile = { version = "=3.27.0", default-features = false }
 
 [lints]
 workspace = true
