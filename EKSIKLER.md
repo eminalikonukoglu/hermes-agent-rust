@@ -19,8 +19,8 @@
 
 **Sahip crate'ler:** `hermes-gateway`
 
-- [ ] `docs/10-adapters.md` gateway bölümü + mevcut `adapter.rs`/`router.rs`/`delivery.rs` sözleşmelerini oku; boşluk listesi çıkar
-- [ ] Ortak platform adapter iskeleti: HTTP webhook inbound/outbound, session routing, identity resolution, message normalization (platform → `GatewayMessage`)
+- [x] `docs/10-adapters.md` gateway bölümü + mevcut `adapter.rs`/`router.rs`/`delivery.rs` sözleşmelerini oku; boşluk listesi çıkar
+- [x] Ortak platform adapter iskeleti: HTTP webhook inbound/outbound, session routing, identity resolution, message normalization (platform → `GatewayMessage`)
 - [ ] **Telegram** adapter (Bot API; webhook + long-poll; feature `telegram`)
 - [ ] **Discord** adapter (events/webhook; feature `discord`)
 - [ ] **Slack** adapter (Events API; feature `slack`)

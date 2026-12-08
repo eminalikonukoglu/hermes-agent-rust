@@ -14,6 +14,11 @@
 use hermes_core::{ContentBlock, MediaData, Message, Role};
 use serde::{Deserialize, Serialize};
 
+/// PLAN §11'deki "GatewayMessage" kavramının crate-içi adı:
+/// normalizasyon hedefi [`IncomingMessage`]'dır; takma ad doküman/
+/// entegrasyon metinlerindeki isimle eşleşmeyi korur.
+pub type GatewayMessage = IncomingMessage;
+
 /// Gelen mesajla gelen ikili/uzak içerik parçası.
 ///
 /// Yük [`hermes_core::MediaData`] sözleşmesini kullanır: satır içi base64
@@ -80,6 +85,9 @@ impl Attachment {
 ///
 /// Alanlar PLAN §11 "Message normalization" sözleşmesidir; tüm platform
 /// parser'ları ([`crate::payload`]) bu yapıyı üretir.
+///
+/// Not: PLAN §11 metninde bu tipe "GatewayMessage" denir; crate içinde
+/// [`GatewayMessage`] takma adı aynı tipi gösterir.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IncomingMessage {
     /// Kanal adı (`"telegram"`, `"discord"`, …).
@@ -234,6 +242,14 @@ mod tests {
 
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn gateway_message_alias_is_incoming() {
+        // PLAN §11 metnindeki "GatewayMessage" adı crate'te IncomingMessage
+        // olarak yaşar; takma ad entegrasyon dokümanlarıyla eşleşmeyi korur.
+        let gateway: GatewayMessage = IncomingMessage::new("telegram", "42", "u", "merhaba");
+        assert_eq!(gateway.text, "merhaba");
+    }
 
     #[test]
     fn incoming_to_core_message_text_only() {

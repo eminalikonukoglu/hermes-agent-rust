@@ -8,6 +8,16 @@ rust-version.workspace = true
 authors.workspace = true
 description = "Gateway engine: kanal adaptörleri, kimlik çözümleme, oturum yönlendirme ve mesaj normalizasyonu."
 
+[features]
+default = ["telegram", "discord", "slack", "matrix", "whatsapp"]
+# Platform adapter'ları feature-gated; payload parser'lar ve göndericiler
+# çekirdekte kalır (normalizasyon sözleşmesi feature'sız test edilebilir).
+telegram = []
+discord = []
+slack = []
+matrix = []
+whatsapp = []
+
 [dependencies]
 hermes-core = { workspace = true }
 hermes-agent = { workspace = true }
@@ -32,12 +42,23 @@ serde_json = { workspace = true }
 # yüzeyini küçük tutmak için; RFC 4231 vektörleriyle doğrulanmıştır).
 sha2 = "0.10"
 thiserror = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["net", "io-util"] }
 # Inbound pompa iptali (CancellationToken) — ADR 0002 iptal sözleşmesi.
 tokio-util = { workspace = true }
 # Yeni session kimliği üretimi (UUID v7 — zaman sıralı, kalıcı kimlik).
 uuid = { workspace = true }
 tracing = { workspace = true }
+# WebSocket kanalları (PLAN §11 "WebSocket" girişi; core feature'sız):
+# gerçek bağlantı tokio-tungstenite (rustls; native-tls yok — crate'in
+# reqwest seçimiyle aynı gerekçe). `connect`+`handshake` istemci bağlanışı,
+# `rustls-tls-webpki-roots` wss:// için yeterli. Split send/recv için
+# futures-util (0.3; tungstenite Stream/Sink soyutlamaları).
+futures-util = "0.3"
+tokio-tungstenite = { version = "0.26", default-features = false, features = [
+    "connect",
+    "handshake",
+    "rustls-tls-webpki-roots",
+] }
 
 [dev-dependencies]
 # Offline HTTP mock: gönderici sözleşme testleri GERÇEK AĞ ERİŞİMİ YAPMAZ.

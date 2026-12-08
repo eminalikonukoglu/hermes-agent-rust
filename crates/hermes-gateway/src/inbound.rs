@@ -34,6 +34,9 @@ pub struct WebhookRequest {
     pub headers: Vec<(String, String)>,
     /// Gövde baytları.
     pub body: Vec<u8>,
+    /// Sorgu dizesi (`?` sonrası ham metin; Meta/WhatsApp hub doğrulaması
+    /// gibi GET-tabanlı anlaşmalar için). HTTP katmanı vermezse `None`.
+    pub query: Option<String>,
 }
 
 impl WebhookRequest {
@@ -45,6 +48,54 @@ impl WebhookRequest {
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
     }
+
+    /// Sorgu parametresi okuma (`application/x-www-form-urlencoded`
+    /// çözümlemesi: `+` → boşluk, `%XX` çözümü; eksik sorguda `None`).
+    #[must_use]
+    pub fn query_param(&self, name: &str) -> Option<String> {
+        let query = self.query.as_deref()?;
+        for pair in query.split('&') {
+            let (key, value) = match pair.split_once('=') {
+                Some((key, value)) => (key, value),
+                None => (pair, ""),
+            };
+            if url_decode(key) == name {
+                return Some(url_decode(value));
+            }
+        }
+        None
+    }
+}
+
+/// Küçük URL-decoder: `%XX` ve `+` → boşluk; bozuk `%` dizileri ham kalır.
+fn url_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                let high = (bytes[index + 1] as char).to_digit(16);
+                let low = (bytes[index + 2] as char).to_digit(16);
+                if let (Some(high), Some(low)) = (high, low) {
+                    decoded.push((high * 16 + low) as u8);
+                    index += 3;
+                } else {
+                    decoded.push(bytes[index]);
+                    index += 1;
+                }
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
 }
 
 /// HTTP yanıtı.
