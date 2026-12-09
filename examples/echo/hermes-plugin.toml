@@ -1,0 +1,12 @@
+[plugin]
+name = "example-echo"
+version = "0.1.0"
+api_version = "1"
+description = "Minimal örnek: tek echo tool'u, import beyanı yok"
+
+[permissions]
+network = false
+filesystem = false
+
+[tools]
+enabled = ["echo"]

@@ -1,0 +1,31 @@
+[package]
+name = "example-text-utils"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "HERMES Tool ABI v0 örnek plugin'i — tam özellik: argüman doğrulama + hata sözleşmesi"
+publish = false
+
+# Bilinçli bağımsızlık: bu proje HERMES workspace'inin DIŞINDADIR
+# (boş [workspace] tablosu üst workspace'lere bağlanmayı engeller).
+# `echo`/`greeter` örneklerinin ÜZERİNE: üç tool, JSON string
+# çözümleme/kodlama (kaçış + UTF-8 skaler farkındalığı), tip
+# doğrulama ve model-dostu hata zarfları.
+[workspace]
+
+[lib]
+# cdylib: wasm32 hedefinde example_text_utils.wasm üretir;
+# rlib: aynı kaynak native hedefte unit test edilebilir.
+crate-type = ["cdylib", "rlib"]
+
+# Yalnız NATİVE testler için (host target): TOOLS_JSON'un host şema
+# ayrıştırıcısıyla uyumunu doğrular. wasm32 misafiri sıfır bağımlılıkla
+# derlenmeye devam eder (dev-dependency guest ikiliye girmez).
+[dev-dependencies]
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,14 @@
+[plugin]
+name = "greeter"
+version = "0.1.0"
+api_version = "1"
+description = "greet tool'u: hermes:plugin.log kanalını kullanan izinli yüzey örneği"
+
+# Not: `hermes:plugin.log` yetki gerektirmez (ambient yetki taşımaz).
+# Ağ/dosya import'ları için beyan + politika gerekir: docs/17-plugin-sdk.md.
+[permissions]
+network = false
+filesystem = false
+
+[tools]
+enabled = ["greet"]
