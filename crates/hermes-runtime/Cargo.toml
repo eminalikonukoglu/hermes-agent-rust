@@ -93,6 +93,7 @@ hermes-plugins = { path = "../hermes-plugins", optional = true }
 [features]
 # Plugin CLI wiring: `hermes-plugins::cli` dispatch'i bağlanır. Faz 5(l)
 # merge'i sonrası entegratör `default = ["plugin-cli"]` yapar.
+default = ["plugin-cli"]
 plugin-cli = ["dep:hermes-plugins"]
 
 [dev-dependencies]
