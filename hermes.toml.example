@@ -1,33 +1,98 @@
-# HERMES RUST — örnek çalışma zamanı yapılandırması
+# HERMES RUST — örnek çalışma zamanı yapılandırması (hermes.toml.example)
 #
-# Bu örnek, hermesi canlı bir OpenAI-uyumlu uca (GLM/"genel" model) bağlar.
 # Kullanım:
-#   1) Kopyala:  Copy-Item hermes.toml.example hermes.toml
-#   2) Anahtar:  .\scripts\run-glm.ps1 run "görev"   (token köprüsü + çalıştırma)
-#      veya manuel:  $env:HERMES_GLM_API_KEY = "<anahtar>"
-#                    cargo run -p hermes-runtime --bin hermes -- run "görev"
+#   Copy-Item hermes.toml.example hermes.toml     # (veya kopyayı düzenleyin)
+#   hermes run "ilk görevim"
 #
-# NOT: `api_key_env` anahtarın DEĞİL, anahtarı tutan env değişkeninin adıdır;
-# gizli değerler repoya girmez. Not: `hermes serve` varsayılan portu 4096'dır;
-# yerel ivmeX sunucusu bu portu kullanıyorsa `--bind 127.0.0.1:4097` ile
-# çakışmadan açın.
-
-# Hedef model kimliği (upstream'de kayıtlı model adı).
-model = "genel"
-
-# OpenAI-uyumlu API kökü; transport bunun sonuna /chat/completions ekler.
-base_url = "https://api.yapayzekamerkezi.tr/genel/v1"
-
-# Anahtarın okunacağı env değişkeni.
-api_key_env = "HERMES_GLM_API_KEY"
-
-# Tek turn'de en fazla kaç model çağrısı yapılır.
+# Dosya YOKSA da hermes çalışır: eksik alanlar aşağıdaki güvenli
+# varsayılanlara düşer, BİLİNMEYEN alanlar yoksayılır (ileriye dönük
+# uyumluluk). Tam alan referansı: docs/configuration.md
+# Komut satırı öncelik sırası: CLI bayrağı > env > bu dosya > varsayılan.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# AKTİF PROFİL: OFFLINE MOCK (varsayılan)
+# ─────────────────────────────────────────────────────────────────────────────
+# `model = "mock"` + `base_url` satırı YOK ⇒ yerel mock provider devrededir.
+# Ağ erişimi hiç yapılmaz; kutudan çıktığı gibi çalışır (demo/test/duman).
+#
+model = "mock"
+# max_iterations: tek turn'de en fazla kaç model çağrısı yapılır.
 max_iterations = 8
 
-# Tool motoru: dosya sistemi + terminal setleri workspace kökünde çalışır.
-tools_enabled = true
-workspace_root = "."
-tools = "filesystem,terminal"
+# checkpoint_dir: turn checkpoint'lerinin yazılacağı dizin (CLI çalışma
+# dizinine göredir). Farklı bir yola almak için açın:
+# checkpoint_dir = ".hermes/checkpoints"
 
+# ─────────────────────────────────────────────────────────────────────────────
+# TOOL MOTORU (varsayılan KAPALI — PLAN §14 deny-by-default)
+# ─────────────────────────────────────────────────────────────────────────────
+# tools_enabled = true yaptığınızda aşağıdaki set seçimi devreye girer.
+# Geçerli set adları: filesystem, terminal, web, code, browser
+#   - filesystem : yol allowlist'li dosya tool'ları (workspace_root kökü)
+#   - terminal   : shell (native backend)
+#   - web        : web tool'ları — egress VARSAYILAN KAPALI'dır
+#   - code       : execute_code (terminal backend'ini paylaşır)
+#   - browser    : CDP browser tool'ları (loopback keşif portu)
+# Boş/verilmemiş tools ⇒ yalnız filesystem.
+#
+# tools_enabled = true
+# workspace_root = "."            # tool'ların çalıştığı izin kökü
+# tools = "filesystem,terminal"   # virgülle ayrılmış set listesi
+
+# approval_mode: onay sink seçimi.
+#   "auto" (varsayılan): onay istekleri otomatik onaylanır; YÜKSEK riskli
+#                         çağrılarda operatöre stderr uyarısı basılır.
+#   "deny"             : tüm onay istekleri reddedilir (güvenli mod).
+# CLI: --approval-mode auto|deny   Env: HERMES_APPROVAL_MODE
+# approval_mode = "auto"
+
+# system_prompt: model'e gönderilen sistem istemini ezer; verilmeyince
+# çalışma ortamının varsayılan sistem istemi kullanılır.
+# system_prompt = "Kısa ve Türkçe yanıt veren yardımcı bir agentsın."
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GERÇEK MODELE GEÇİŞ (OpenAI-uyumlu) — TÜMÜ YORUMLU
+# ─────────────────────────────────────────────────────────────────────────────
+# OpenAI Chat Completions sözleşmesini konuşan herhangi bir uç çalışır:
+# Ollama, vLLM, OpenRouter, GLM vb. Transport, base_url sonuna
+# /chat/completions ekler.
+#
+# Örnek 1 — yerel Ollama (anahtar gerektirmez; api_key_env satırı kullanma,
+#           sil — boş/eksikken Authorization başlığı yazılmaz):
+#
+# model = "llama3.2"
+# base_url = "http://localhost:11434/v1"
+#
+# Örnek 2 — anahtarlı uzak uç (OpenAI / OpenRouter / uyumlu herhangi biri):
+#
+# model = "acemi-3.5-turbo"
+# base_url = "https://openrouter.ai/api/v1"
+# api_key_env = "OPENAI_API_KEY"
+#
+# ⚠ `api_key_env` SÖZLEŞMESİ: bu alan anahtarın DEĞİL, anahtarı tutan env
+#   değişkeninin ADIDIR. Gizli değerler config dosyasına ve repoya girmez;
+#   çalışma ortamı anahtarı env'den okur ve değeri hiçbir yere loglamaz.
+#
+# Örnek 3 — ivmeX GLM köprüsü (token deposundan anahtar çeker):
+#   .\scripts\run-glm.ps1 run "görev"
+#   (env adı: HERMES_GLM_API_KEY; örnek anahtar akışı bu betiğin içindedir)
+#
+# model = "genel"
+# base_url = "https://api.yapayzekamerkezi.tr/genel/v1"
+# api_key_env = "HERMES_GLM_API_KEY"
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# PROVIDER PROFİL SEÇİMİ (isteğe bağlı)
+# ─────────────────────────────────────────────────────────────────────────────
+# [provider] tablosu bilinen bir profil seçmenizi sağlar:
+#   kind = "anthropic" | "google" | "ollama" | "openrouter" | "openai"
+# Bilinmeyen kind, ya da alan yoksa: generic OpenAI-uyumlu davranış korunur
+# (base_url doluysa compatible transport, boşsa mock).
+#
 # [provider]
-# kind = "openai"  # bilinen profil kullanmak istersen; generic yol için bölümü boş bırak
+# kind = "openai"
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# NOT: `hermes serve` varsayılan portu 4096'dır; çakışmada
+# `hermes serve --bind 127.0.0.1:4097` ile farklı adrese bağlanın.
+# ─────────────────────────────────────────────────────────────────────────────
