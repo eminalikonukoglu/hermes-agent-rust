@@ -25,14 +25,14 @@
 
 **Sahip:** `scripts/` (yalnız ekleme), `packaging/` (yeni), `Dockerfile`+`.dockerignore`+`docker-compose.yml` (yeni), `crates/hermes-runtime/tests/release_smoke.rs` (yeni test dosyası; runtime KODUNA dokunma)
 
-- [ ] Docs okuma: mevcut CLI yüzeyi (`bin/hermes.rs` komutları), PLAN §16 repo görünümü; boşluk listesi
-- [ ] **Release smoke suit'i**: `cargo build --release` sonrası `hermes --version`, `run` (mock provider), `serve` (loopback başlat-durdur), `models`, `bench --brief` — e2e offline testler (`tests/release_smoke.rs`, release ikilisini çağırır; debug CI'da atlanabilir feature/binary-yok-skip deseni)
-- [ ] **`Dockerfile`** — multi-stage (rust builder → debian-slim runtime; glibc notu: hedef triple linux-musl yerine gnu + debian); `.dockerignore` (target/, .cargo-home/, .git/); `docker-compose.yml` (serve + checkpoint volume + config mount)
-- [ ] Docker build/smoke reçetesi doc'u (`docs/18-docker.md` — build, çalıştırma, loopback smoke adımları; gerçek build koşumu manuel olabilir ama Dockerfile söz dizimi doğrulanmalı)
-- [ ] **`packaging/windows/`**: zip paketleme betiği (release ikilisi + `hermes.toml.example` + kısa kurulum README) + SHA-256 checksum üretimi + manifest listing
-- [ ] **`scripts/release.ps1`**: uçtan uca boru hattı (clean → build --release → test → package → checksum → özet tablo; her adım `*>` log disiplinli, adım hatasında dur)
-- [ ] **CI release workflow taslağı** (`docs/release-ci-taslak.md`): 3 OS matrix + MSVC hedefi notu (yerelde MSVC yok — CI'da derlenir) + artifact yükleme; `.github/` değişikliği entegratörde
-- [ ] Sürüm politikası kararı notu: workspace `0.1.0` → `1.0.0` geçişi önerisi + semver sözleşmesi (entegratör uygular)
+- [x] Docs okuma: mevcut CLI yüzeyi (`bin/hermes.rs` komutları), PLAN §16 repo görünümü; boşluk listesi
+- [x] **Release smoke suit'i**: `cargo build --release` sonrası `hermes --version`, `run` (mock provider), `serve` (loopback başlat-durdur), `models`, `bench --brief` — e2e offline testler (`tests/release_smoke.rs`, release ikilisini çağırır; debug CI'da atlanabilir feature/binary-yok-skip deseni) — **5/5 test gerçek release ikilisinde yeşil (4.96 sn; `meta.profile=="release"` iddiası dahil); ikili yoksa SKIP + `HERMES_RELEASE_BIN` override**
+- [x] **`Dockerfile`** — multi-stage (rust builder → debian-slim runtime; glibc notu: hedef triple linux-musl yerine gnu + debian); `.dockerignore` (target/, .cargo-home/, .git/); `docker-compose.yml` (serve + checkpoint volume + config mount) — **`docker build --check` "no warnings" + `docker compose config` exit 0 (daemon'lı makinede otomatik doğrulandı); gerçek image build docs/18-docker.md §3'te manuel reçete**
+- [x] Docker build/smoke reçetesi doc'u (`docs/18-docker.md` — build, çalıştırma, loopback smoke adımları; gerçek build koşumu manuel olabilir ama Dockerfile söz dizimi doğrulanmalı)
+- [x] **`packaging/windows/`**: zip paketleme betiği (release ikilisi + `hermes.toml.example` + kısa kurulum README) + SHA-256 checksum üretimi + manifest listing — **gerçek ikiliyle koşuldu: `hermes-0.1.0-windows-x86_64.zip` (6.2 MB) + zip başına `.sha256` yan dosya; PS 5.1 `$PSScriptRoot`-param-varsayılan tuzağı giderildi**
+- [x] **`scripts/release.ps1`**: uçtan uca boru hattı (clean → build --release → test → package → checksum → özet tablo; her adım `*>` log disiplinli, adım hatasında dur) — **gerçek koşumda doğrulandı (precheck/build/smoke/package/özet; `-SkipClean -SkipTest` ile; EAP-Stop stderr patolojisi + PS 5.1 dizi-splat tuzağı koşumda yakalanıp giderildi; tam clean→test koşumu entegrasyonda önerilir)**
+- [x] **CI release workflow taslağı** (`docs/release-ci-taslak.md`): 3 OS matrix + MSVC hedefi notu (yerelde MSVC yok — CI'da derlenir) + artifact yükleme; `.github/` değişikliği entegratörde
+- [x] Sürüm politikası kararı notu: workspace `0.1.0` → `1.0.0` geçişi önerisi + semver sözleşmesi (entegratör uygular) — **docs/release-ci-taslak.md §3**
 
 ## L — Plugin SDK + örnekler (`phase5/l-sdk-examples`)
 
