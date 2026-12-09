@@ -401,18 +401,23 @@ fn check_cdp_port_env(env: &dyn Fn(&str) -> Option<String>) -> Check {
 }
 
 /// Uç nokta yerel mi? (localhost / 127.x / [::1] / ::1 barındırıcı adları)
+///
+/// IPv6 köşeli biçemi (`http://[::1]:4096`) ayrıca çözülür: port kırpma
+/// `:` bölmesi köşeli parantez öncesi yapılır.
 #[must_use]
 fn is_local_endpoint(url: &str) -> bool {
     let Some(host_part) = url.split("://").nth(1) else {
         return false;
     };
-    let host = host_part.split('/').next().unwrap_or(host_part);
-    let host = host.rsplit('@').next().unwrap_or(host); // userinfo kırp
-    let host = host.split(':').next().unwrap_or(host); // port kırp
-    host.eq_ignore_ascii_case("localhost")
-        || host.starts_with("127.")
-        || host == "[::1]"
-        || host == "::1"
+    let authority = host_part.split(['/', '?', '#']).next().unwrap_or(host_part);
+    let authority = authority.rsplit('@').next().unwrap_or(authority); // userinfo kırp
+    if let Some(rest) = authority.strip_prefix('[') {
+        // IPv6: "[::1]:4096" → "::1"
+        let host = rest.split(']').next().unwrap_or(rest);
+        return host == "::1" || host.eq_ignore_ascii_case("localhost");
+    }
+    let host = authority.split(':').next().unwrap_or(authority); // port kırp
+    host.eq_ignore_ascii_case("localhost") || host.starts_with("127.") || host == "::1"
 }
 
 #[cfg(test)]
