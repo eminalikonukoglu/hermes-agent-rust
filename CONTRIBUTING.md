@@ -23,6 +23,21 @@ geliştirme ortamı, worktree workflow'u ve kod/bağımlılık kuralları.
   `as.exe`, raw-dylib import'lar için gereklidir; yoksa `cargo check`
   çalışır, `cargo test` link hatası verir.
 - **Linux/macOS:** betik gerekmez; standart `cargo` akışı yeterlidir.
+- **Paralel worktree izolasyonu (isteğe bağlı):** aynı makinede birden çok
+  worktree'da derleme çalıştırıyorsanız her worktree'ya ayrı bir
+  `CARGO_HOME` verin (`$env:CARGO_HOME = "<worktree>\.cargo-home"`); böylece
+  paket kilidi çekişmesi ve hedef dizin çakışmaları yaşanmaz. Tek
+  worktree'da çalışıyorsanız gerek yoktur.
+- **Uzun koşum çıktısı disiplini:** `cargo build/test/bench` gibi uzun
+  komutların çıktısını doğrudan konsol yerine **dosyaya** yazıp sonunu
+  okuyun — Windows konsolunda borulu (`| Select-String` gibi) uzun
+  koşumlar aracı kapanınca bloke olabiliyor (denenmiş ders). PowerShell
+  karşılığı:
+
+  ```powershell
+  cargo test --workspace *> test-sonuc.log; "EXIT=$LASTEXITCODE"
+  Get-Content test-sonuc.log -Tail 40
+  ```
 
 ## 2. Worktree workflow'u
 
@@ -48,9 +63,14 @@ Kurallar:
 
 - **Yalnız kendi worktree'ünde çalış.** `main`'e ve diğer worktree'lere
   doğrudan dokunma; merge, plan sahibinin koordinasyonunda yapılır.
+- **Paylaşılan kök dosyalar** (kök `Cargo.toml`, `README.md`, `CHANGELOG.md`,
+  `PLAN.md`, `ROADMAP.md`, `.github/`, `base-hermes/`) koordinatör/entegratör
+  katmanında değişir; iş dalında istek olarak not edilir, doğrudan
+  düzenlenmez.
 - **Push yasak** (depolara yazma yalnız koordinatörde); yerel commit + rapor yeterlidir.
-- **Commit formatı:** `phase<N>(<issue>): <özet>` — gövde Türkçe, madde
-  madde değişiklik özeti; PLAN/docs referanslarını belirt.
+- **Commit formatı:** `phase<N>(<harf>): <özet>` — harf, o fazın iş akışı
+  kimliğidir (ör. Phase 5 için `phase5(o): lansman kiti …`). Gövde Türkçe,
+  madde madde değişiklik özeti; PLAN/docs referanslarını belirt.
 - **`base-hermes/` referans klonu salt-okunurdur** — feature inventory ve
   davranış paritesi için kaynak; asla değiştirilmez, asla derlenmez.
 - Biten iş: test + clippy + fmt temiz, sonra koordinatöre rapor (değişen
@@ -82,8 +102,11 @@ Kurallar:
 - **Yorum/doc dili Türkçe**, teknik terimler İngilizce kalabilir; docstring'ler
   sözleşmeyi (PLAN/docs § numarası) referans gösterebilir.
 - **Biçim:** `cargo fmt` (`max_width = 100`); göndermeden önce
-  `cargo fmt --all --check` temiz olmalı.
-- **Lint:** `cargo clippy --workspace --all-targets -- -D warnings` temiz olmalı.
+  `cargo fmt --all --check` temiz olmalı. İş dalında yalnız kendi
+  crate'leriniz için de koşabilirsiniz: `cargo fmt -p <crate>`.
+- **Lint:** `cargo clippy --workspace --all-targets -- -D warnings` temiz
+  olmalı; iş dalında hızlı tur için crate kapsamı da geçerlidir:
+  `cargo clippy -p <crate> --all-targets -- -D warnings`.
 - **Testler:** her crate bağımsız test edilebilir (`cargo test -p <crate>`).
   Deterministik test tercih edilir: saat/dizüstü ortam bağımlılığı yerine
   enjekte edilen girdiler; `Determinizm: aynı girdiden aynı çıktı`.
@@ -91,12 +114,29 @@ Kurallar:
   bağımlı olamaz (PLAN §2 "kritik tasarım kararı"); bağımlılık yönü
   [ARCHITECTURE.md](ARCHITECTURE.md) grafiğiyle uyumlu olmalıdır.
 
-## 5. PR / değişiklik checklist
+## 5. PR / değişiklik akışı ve checklist
+
+Akış (öneri — entegratör onayıyla işletilir):
+
+1. İş dalında çalışın (§2 worktree düzeni); mantıksal gruplar hâlinde
+   `phase<N>(<harf>):` commit'leri atın.
+2. `git merge main --ff-only` ile main'in son hâlini alın; çatışma varsa
+   önce koordinatöre haber verin.
+3. Yeşil üçlü: `cargo test --workspace` + `clippy -D warnings` + `fmt
+   --check` (`*>` dosya disipliniyle, §1).
+4. Koordinatöre kısa rapor: değişen dosyalar, test özeti, kalan riskler.
+   Merge sırası bitirme sırasına göre belirlenir; her merge sonrası ilgili
+   crate'lerin testleri main'de yeniden doğrulanır.
+
+PR / değişiklik checklist:
 
 - [ ] Worktree'ye başlarken `git merge main --ff-only` yapıldı.
-- [ ] Yeni bağımlılıklar crate-local ve gerekçeli.
+- [ ] Yeni bağımlılıklar crate-local ve gerekçeli; `Cargo.lock` commit edilmedi.
 - [ ] `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`,
       `cargo test --workspace` yeşil.
 - [ ] Yeni public API'ler dokümanlı; davranış sözleşmeleri PLAN/docs/ADR ile hizalı.
-- [ ] Benchmark sayısı yazılmadı (önce [BENCHMARKS.md](BENCHMARKS.md) protokolü).
-- [ ] Commit mesajı `phase<N>(<issue>): …` formatında.
+- [ ] Benchmark sayısı yazılmadı (önce [BENCHMARKS.md](BENCHMARKS.md) protokolü;
+      sonuçlar yalnız sürümlenmiş koşum çıktısıyla yayınlanır).
+- [ ] Commit mesajı `phase<N>(<harf>): …` formatında.
+- [ ] Paylaşılan kök dosyalara dokunulmadıysa not eklendi; dokunulması
+      gerekiyorsa koordinatör onayı raporda belirtildi.
