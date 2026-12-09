@@ -93,8 +93,7 @@ yanına kanıt bırakır.
 | Sürüm | Destek |
 | --- | --- |
 | 1.0.x | güvenlik düzeltmeleri alınır (lansmandan itibaren) |
-| 0.1.x | güvenlik düzeltmeleri alınır (v1.0'a kadar) |
-| < 0.1.0 | desteklenmez |
+| < 1.0.0 | desteklenmez |
 
 Kullanıcılar her zaman son küçük sürümün (latest patch) son yamasını
 kullanmalıdır; güvenlik düzeltmeleri SemVer gereği yalnız en son

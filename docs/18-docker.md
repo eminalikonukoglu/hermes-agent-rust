@@ -85,7 +85,7 @@ docker compose down                  # volume korunur; silmek için down -v
 docker build -t hermes-agent:local .
 
 # 1) Sürüm çıktısı
-docker run --rm hermes-agent:local --version          # hermes 0.1.0 …
+docker run --rm hermes-agent:local --version          # hermes 1.0.0 (profil=release) …
 
 # 2) Offline mock turn (config'siz → mock provider)
 docker run --rm hermes-agent:local run "duman görevi"  # MOCK: … + turn tamamlandı
