@@ -1,14 +1,14 @@
 # Topluluk şablonları — entegratöre not
 
-Bu dizin, GitHub topluluk şablonlarının **taslaklarını** taşır. Hedef
-konum (entegratör birleştirmesinde):
+Bu dizin, GitHub topluluk şablonlarının **kaynaklarını** taşır. Hedef
+konumlar (entegratör birleştirmesinde **uygulandı**):
 
-| Bu dizindeki dosya | Depoda gitmesi gereken yer |
-| --- | --- |
-| `ISSUE_TEMPLATE-bug.md` | `.github/ISSUE_TEMPLATE/bug_report.md` |
-| `ISSUE_TEMPLATE-feature.md` | `.github/ISSUE_TEMPLATE/feature_request.md` |
-| `ISSUE_TEMPLATE-security-report.md` | `.github/ISSUE_TEMPLATE/` içine **KOYULMAZ** — güvenlik bildirimi public issue DEĞİLDİR; içerik SECURITY.md + private advisory akışında kalır (dosya yalnız şablon kaynağıdır) |
-| `PULL_REQUEST_TEMPLATE.md` | `.github/PULL_REQUEST_TEMPLATE.md` (kök düzey) |
+| Kaynak dosya | Depodaki yeri | Durum |
+| --- | --- | --- |
+| `ISSUE_TEMPLATE-bug.md` | `.github/ISSUE_TEMPLATE/bug_report.md` | ✅ taşındı (git mv) |
+| `ISSUE_TEMPLATE-feature.md` | `.github/ISSUE_TEMPLATE/feature_request.md` | ✅ taşındı (git mv) |
+| `ISSUE_TEMPLATE-security-report.md` | `.github/ISSUE_TEMPLATE/` içine **KOYULMAZ** — güvenlik bildirimi public issue DEĞİLDİR; içerik SECURITY.md + private advisory akışında kalır (dosya yalnız şablon kaynağıdır) | ✅ kaynak olarak burada kaldı |
+| `PULL_REQUEST_TEMPLATE.md` | `.github/PULL_REQUEST_TEMPLATE.md` | ✅ taşındı (git mv) |
 
 Kurallar:
 

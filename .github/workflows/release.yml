@@ -1,0 +1,56 @@
+# Release workflow — docs/release-ci-taslak.md §2'den yerleştirildi.
+# Bir v* tag'i üç OS'ta release ikilisi + paket + SHA-256 üretir.
+# İlk tag öncesi kuru koşum: Actions sekmesinden "Run workflow" ile
+# aynı job'ları tagsız tetikleyip artifact'leri inceleyebilirsin.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu,  pkg: tar }
+          - { os: macos-latest,  target: aarch64-apple-darwin,      pkg: tar }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc,   pkg: zip }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable        # rust-toolchain.toml piniyla uyumlu
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt + clippy (yalnız Linux'ta tek kez)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: build (release)
+        run: cargo build --release -p hermes-runtime --bin hermes
+      # Release ikilisi bir önceki adımda üretildiği için smoke suit'i
+      # gerçek ikiliyi dener (debug koşumlarında SKIP basar — bilinçli).
+      - name: release smoke suit
+        run: cargo test -p hermes-runtime --test release_smoke
+      - name: paket (Windows)
+        if: matrix.pkg == 'zip'
+        shell: pwsh
+        run: packaging/windows/package.ps1 -Tag windows-x86_64-msvc
+      - name: paket (Linux/macOS — ikili + checksum)
+        if: matrix.pkg == 'tar'
+        run: |
+          mkdir -p dist && cp target/release/hermes dist/
+          cp hermes.toml.example LICENSE dist/
+          (cd dist && shasum -a 256 hermes hermes.toml.example LICENSE > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hermes-${{ matrix.target }}
+          path: |
+            target/dist/*
+            dist/*
+          retention-days: 14
