@@ -46,7 +46,7 @@ serde_json = { workspace = true }
 # HMAC-SHA256 imza (GenericWebhookSender). `hmac` crate'i eklemek yerine
 # RFC 2104 adımları sha2 üzerinden elle uygulanır (crate-local bağımlılık
 # yüzeyini küçük tutmak için; RFC 4231 vektörleriyle doğrulanmıştır).
-sha2 = "0.10"
+sha2 = "0.11"
 # Discord interactions Ed25519 doğrulaması (RFC 8032; yalnız doğrulama —
 # imzalama anahtarı üretime girmez). `discord` feature'ına bağlı; crate-local
 # pin (workspace tablosuna dokunulmaz).
