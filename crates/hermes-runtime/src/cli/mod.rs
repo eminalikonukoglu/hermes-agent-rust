@@ -73,12 +73,28 @@ pub enum ConfigOrigin {
     Defaulted,
 }
 
+/// Kök help'in kapanış bloğu: exit kod sözleşmesi + tanılama işareti.
+pub const EXIT_CODE_HELP: &str = "Exit kodları:
+  0  başarı
+  2  kullanım hatası (söz dizimi, bayrak kombinasyonu, adres/port)
+  3  config hatası (okuma/ayrıştırma/geçersiz env değeri)
+  4  provider/çalıştırma hatası (turn arızası, upstream)
+  5  iç hata (beklenmeyen arıza)
+
+Ortam denetimi: hermes doctor (tamamen çevrimdışı)
+İlk kurulum:    hermes.toml.example + docs/quickstart.md";
+
 /// Komut satırı arayüzü.
 #[derive(Debug, Parser)]
 #[command(
     name = "hermes",
     version = version::version_text(),
-    about = "HERMES RUST — native agent runtime CLI"
+    about = "HERMES RUST — native agent runtime CLI",
+    long_about = "HERMES RUST — native agent runtime CLI
+
+Offline mock provider ile ağsız çalışır; gerçek sağlayıcıya geçiş \
+`hermes.toml` içindeki `base_url` + `api_key_env` ile tek adımdır.",
+    after_help = EXIT_CODE_HELP
 )]
 pub struct Cli {
     /// Yapılandırma dosyası (TOML); verilmezse `hermes.toml` denenir.
@@ -107,22 +123,43 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Tek agent turn'i çalıştırır (Gün 7 demosu; offline mock ile çalışır).
+    #[command(after_help = "Örnekler:
+  hermes run \"Bildirim sistemini derle\"          # offline mock provider
+  hermes run --approval deny \"görev\"             # güvenli mod (onay yok)
+  hermes run --tools filesystem,terminal \"görev\" # tool motoru açık
+  hermes run --config yer/hermes.toml \"görev\"    # açık config")]
     Run {
         /// Çalıştırılacak görev metni.
         task: String,
     },
     /// API sunucusu: OpenAI-uyumlu `hermes-api` router'ını dinler.
+    #[command(after_help = "Örnekler:
+  hermes serve                              # 127.0.0.1:4096 (mock backend)
+  hermes serve --bind 127.0.0.1:8080        # farklı port (çakışmada önerilir)
+  HERMES_API_TOKEN=gizli hermes serve       # Bearer auth zorunlu mod
+Uçlar: POST /v1/chat/completions · GET /v1/models · GET /healthz")]
     Serve {
         /// Dinlenecek adres (`host:port`); varsayılan 127.0.0.1:4096.
         #[arg(long, default_value = "127.0.0.1:4096")]
         bind: String,
     },
     /// Aktif provider/model/tool yüzeyini gösterir.
+    #[command(after_help = "Örnekler:
+  hermes models                    # config'siz: mock/offline yüzey
+  hermes models --tools filesystem # tool registry yüzeyini de gösterir
+Tanılama için: hermes doctor")]
     Models,
     /// PLAN §13 ilk küme benchmark raporu üretir (JSON + markdown).
     /// Mod bayrakları: `--longrun` (senaryo 6), `--fault` (senaryo 7),
     /// `--cancel` (senaryo 10), `--compare` (protokol okuyucu; koşum yok).
     /// Hiçbiri verilmezse klasik beş senaryo koşar.
+    #[command(after_help = "Örnekler:
+  hermes bench --brief                          # kısa profil (CI ölçeği)
+  hermes bench --json rapor.json --md rapor.md  # dosyalara yaz
+  hermes bench --longrun --seconds 60           # senaryo 6: uzun koşu
+  hermes bench --fault                          # senaryo 7: fallback zinciri
+  hermes bench --cancel                         # senaryo 10: iptal+kurtarma
+  hermes bench --compare rust.json py.json      # protokol v1 okuyucu")]
     Bench {
         /// JSON raporun yazılacağı yol.
         #[arg(long)]
@@ -167,11 +204,27 @@ pub enum Command {
     },
     /// Çevrimdışı ortam tanılama: config/env/checkpoint/OS raporu + en kötü
     /// kaleme göre exit kodu (Phase 5 N). Ağ erişimi YAPMAZ.
+    #[command(after_help = "Örnekler:
+  hermes doctor                       # cwd'deki hermes.toml + gerçek env
+  hermes doctor --config yer.toml     # açık config dosyası
+Denetlenen kalemler: sürüm/OS, config bulunurluğu+şeması, model/base_url,
+api_key_env (ADLI env tanımlı mı — değer ASLA basılmaz), checkpoint dizini
+yazılabilirliği, HERMES_APPROVAL_MODE / HERMES_CDP_PORT geçerliliği.
+Çıkış: her kalem [OK]/[UYARI]/[HATA]; exit kodu en kötü HATA kalemidir.")]
     Doctor,
     /// Plugin yönetimi (`list|install|info|remove|new`): argümanlar birebir
     /// `hermes-plugins::cli::dispatch`'e iletilir (faz 5 L sözleşmesi;
     /// tek çağrı noktası). `--help` bu alt komutta L'nin kullanım özetine
     /// düşer (trailing argüman aktarımı).
+    #[command(after_help = "Örnekler:
+  hermes plugin list                            # kurulu pluginler
+  hermes plugin install echo.toml               # yerel manifest kurulumu
+  hermes plugin install https://.../echo.json   # uzak manifest (http transport)
+  hermes plugin info echo                       # ayrıntılar
+  hermes plugin remove echo                     # kaldırma
+  hermes plugin new hello-plugin                # SDK iskeleti (derleme talimatıyla)
+Registry dizini: HERMES_PLUGIN_DIR env'i ya da .hermes/plugins; --registry ile
+komut başına geçersiz kılınır.")]
     Plugin {
         /// Dispatch'e iletilen ham argümanlar: `list`, `install <kaynak>
         /// [--force]`, `info <ad>`, `remove <ad>`, `new <ad> [...]`.

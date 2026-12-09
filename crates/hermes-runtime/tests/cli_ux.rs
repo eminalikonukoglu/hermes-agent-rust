@@ -229,12 +229,43 @@ fn first_run_hint_mentions_doctor_and_quickstart() {
 #[test]
 fn help_renders_all_core_subcommands() {
     let help = Cli::command().render_help().to_string();
-    for name in ["run", "serve", "models", "bench"] {
+    for name in ["run", "serve", "models", "bench", "doctor", "plugin"] {
         assert!(
             help.contains(name),
             "help '{name}' alt komutunu listelemeli"
         );
     }
+}
+
+#[test]
+fn every_subcommand_help_has_examples_block() {
+    // Help cilası sözleşmesi: tüm alt komutlarda tutarlı `Örnekler:` bloğu.
+    let mut root = Cli::command();
+    for name in ["run", "serve", "models", "bench", "doctor", "plugin"] {
+        let help = root
+            .find_subcommand_mut(name)
+            .unwrap_or_else(|| panic!("'{name}' alt komutu help ağacında yok"))
+            .render_help()
+            .to_string();
+        assert!(
+            help.contains("Örnekler:"),
+            "'{name}' help'inde Örnekler bloğu yok:\n{help}"
+        );
+    }
+}
+
+#[test]
+fn root_help_documents_exit_contract() {
+    let help = Cli::command().render_help().to_string();
+    assert!(
+        help.contains("Exit kodları:"),
+        "exit sözleşmesi help'te: {help}"
+    );
+    assert!(help.contains("2  kullanım hatası"));
+    assert!(help.contains("3  config hatası"));
+    assert!(help.contains("4  provider"));
+    assert!(help.contains("5  iç hata"));
+    assert!(help.contains("hermes doctor"));
 }
 
 #[test]
