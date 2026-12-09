@@ -205,7 +205,27 @@ Aynı ad ikinci kez kurulacaksa önce `remove` ya da `overwrite=true`.
 
 ---
 
-Hâlâ takıldıysanız: `hermes doctor` (planlanan komut —
-`phase5/n-beta-quality` teslimi) ortam tanılaması verecektir; ta ki o
-komut bağlanana dek tanı için `hermes models` ve `hermes --help` çıktılarını
-sorununuzu raporlarken ekleyin.
+Hâlâ takıldıysanız: `hermes doctor` ortamı **çevrimdışı** tanılar (ağ
+erişimi YAPMAZ): sürüm/OS, config bulunurluğu+şeması, model/base_url,
+`api_key_env`'in adlı env'i tanımlı mı (değer ASLA basılmaz), checkpoint
+dizini yazılabilirliği, `HERMES_APPROVAL_MODE` / `HERMES_CDP_PORT`
+geçerliliği. Her kalem `[OK]/[UYARI]/[HATA]` imiyle basılır ve doctor'ın
+exit kodu en kötü HATA kalemidir. Config'siz koşum (boş dizinde gerçek
+çıktı; sürüm satırı release derlemeden, debug derlemede `profil=debug`
+yazar):
+
+```text
+hermes doctor — çevrimdışı ortam tanılama
+[OK]    surum: hermes 1.0.0 (profil=release) — os=windows arch=x86_64 family=windows
+[UYARI] config: hermes.toml bulunamadı — varsayılan (mock/offline) profil; örnek: hermes.toml.example, rehber: docs/quickstart.md
+[OK]    model: model=mock
+[OK]    base_url: yok — offline mock provider
+[OK]    api_key_env: yok (kimlik doğrulamasız/mock uç)
+[OK]    checkpoint: dizin yazılabilir: .hermes/checkpoints
+[OK]    onay-modu: HERMES_APPROVAL_MODE tanımlı değil (auto)
+[OK]    cdp-port: HERMES_CDP_PORT tanımlı değil
+Özet: 7 tamam, 1 uyarı, 0 hata → exit kodu 0
+```
+
+Sorununuzu raporlarken `hermes doctor` çıktısını ekleyin; gerektiğinde
+`hermes models` ve `hermes --help` çıktıları da yardımcı olur.

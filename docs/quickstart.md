@@ -64,6 +64,11 @@ Yanıt:
 Kullanım: giriş 10 token, çıkış 8 token
 ```
 
+> Config'siz koşumda yukarıdaki stdout'a ek olarak stderr'a üç satırlık
+> ilk-açılış notu basılır (`not: 'hermes.toml' bulunamadı — varsayılan
+> (mock/offline) profil kullanılıyor.` + `hermes.toml.example` /
+> `docs/quickstart.md` / `hermes doctor` yönlendirmesi); stdout temiz kalır.
+
 Bunun anlamı:
 
 - `Plan: …` — heuristic planner görevi adımlara ayırdı; tek cümlelik görev
@@ -199,10 +204,11 @@ Notlar:
 
 | Kontrol | Beklenen |
 | --- | --- |
-| `hermes --version` | `hermes 0.1.0` (+ profil bilgisi; N iş akışıyla zenginleşir) |
+| `hermes --version` | `hermes 1.0.0 (profil=release)`; `HERMES_BUILD_COMMIT`/`HERMES_BUILD_DATE` set ise commit/tarih eklenir |
 | `hermes run "…" (config yok)` | `sağlayıcı: mock`, turn tamamlanır, `.hermes/checkpoints/` oluşur |
 | `hermes run "…" --tools filesystem` | `ToolCallStarted/Finished` event satırları; dosya `workspace_root` altında |
 | `hermes models` | Model/Sağlayıcı/Uç nokta/Yetenekler raporu |
+| `hermes doctor` (config'siz) | her kalem `[OK]/[UYARI]`; `hermes.toml bulunamadı` uyarısı, exit kodu 0 |
 | `hermes serve` + `GET /healthz` | `{"ok": true}` |
 | `hermes bench --brief` | Klasik beş senaryonun kısa profili (JSON/markdown çıktı seçenekli) |
 

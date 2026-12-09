@@ -1,12 +1,11 @@
 # Tutorial — Plugin'ler: manifest, kurulum ve WASM ABI v0
 
 > **Durum notu:** Bu doküman `phase5/m-docs` iskeletidir; API adları mevcut
-> `hermes-plugins` kodundan gelir. **`docs/17-plugin-sdk.md` (Plugin SDK
-> walkthrough, `phase5/l-sdk-examples` teslimi) tamamlandığında** SDK bölümü
-> (§6) onunla hizalanacak; `hermes plugin …` alt komutları (§5) ise
-> `phase5/n-beta-quality` wiring'iyle (planlanan komutlar) final denetimde
-> teyit edilecek. Şimdilik buradaki CLI bölümü **planlanan komut yüzeyini**
-> tarif eder.
+> `hermes-plugins` kodundan gelir. §5'teki `hermes plugin …` alt komutları
+> v1.0.0 ikilisinde **gerçek ve teyitlidir** (`plugin-cli` feature'ı
+> varsayılan açıktır; argümanlar birebir `hermes-plugins::cli::dispatch`'e
+> iletilir — tek çağrı noktası). WASM SDK walkthrough ve örnek projeler için:
+> [17-plugin-sdk.md](17-plugin-sdk.md).
 
 > **Amaç:** Hermes'e plugin yazmak/kurmak için gereken sözleşmeleri tek
 > yerde görmek: manifest şeması, üç plugin tipi, kurulum akışı, WASM tool
@@ -124,11 +123,33 @@ sözleşmesini kirletmez); ayrı operasyonel kanal taşır:
   gömücü politikasıdır — crate tarafında ölçüsüz çarpım sabiti yazılmaz
   (benchmark'sız iddia yasağı, PLAN §21.5).
 
-## 5. CLI alt komutları (planlanan yüzey)
+## 5. CLI alt komutları
 
-> **Planlanan komutlar** — `phase5/n-beta-quality` wiring'iyle birlikte
-> final denetimde teyit edilir; lib-tarafı dispatch `hermes-plugins::cli`
-> (L teslimi) üzerinden bağlanır.
+> Bu komutlar v1.0.0 ikilisinde **gerçektir**: `hermes plugin <argümanlar>`
+> argümanlarını birebir `hermes-plugins::cli::dispatch`'e iletir (L
+> sözleşmesi; tek çağrı noktası). Alt komutun kendi exit sözleşmesi vardır:
+> 0 başarı · 2 kullanım hatası · 5 operasyonel hata. Kullanım özeti
+> (`hermes plugin` argümansız çağrıldığında stderr'a düşer):
+
+```text
+kullanım: hermes plugin <komut> [argümanlar]
+
+komutlar:
+  list                      kurulu pluginleri listeler (--registry <dizin>)
+  install <kaynak>          manifest kurar: dosya yolu ya da http(s) URL (--force, --registry <dizin>)
+  info <ad>                 kurulu plugin ayrıntılarını gösterir (--registry <dizin>)
+  remove <ad>               kurulu plugini kaldırır (--registry <dizin>)
+  new <ad>                  plugin proje iskeleti üretir (--dir <dizin>, --description <metin>, --network, --filesystem)
+```
+
+Registry dizini `HERMES_PLUGIN_DIR` env'inden ya da çalışma dizini altındaki
+`.hermes/plugins`'tan çözülür; komut başına `--registry <dizin>` ile
+geçersiz kılınır. Boş registry'de `list` hata değil, bilgi basar:
+
+```text
+registry: <registry-dizini>
+kurulu plugin yok (dizin: <registry-dizini>)
+```
 
 | Komut | Lib yüzeyi | Davranış |
 | --- | --- | --- |
@@ -136,7 +157,7 @@ sözleşmesini kirletmez); ayrı operasyonel kanal taşır:
 | `hermes plugin install <kaynak>` | [`Installer::install`] | §3 akışı + uyarılar |
 | `hermes plugin info <ad>` | manifest + kayıt bilgisi | Tek plugin'in ayrıntısı |
 | `hermes plugin remove <ad>` | registry kayıt düşme | `<ad>.toml` kaldırılır |
-| `hermes plugin new` | template üreteci | İsim/izin/ABI iskeleti üretir; `.wasm` derlemez, talimatı yazar |
+| `hermes plugin new <ad>` | template üreteci | İsim/izin/ABI iskeleti üretir; `.wasm` derlemez, talimatı yazar |
 
 ## 6. WASM plugin yazmak (ABI v0)
 
