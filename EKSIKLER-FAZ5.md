@@ -1,0 +1,97 @@
+# HERMES RUST — Eksikler Panosu (Phase 5 Kampanyası — v1.0 Lansmanı)
+
+> **Tarih:** 2026-12-09
+> **Kaynak:** [PLAN.md](PLAN.md) §15 Phase 5 + §16 (repo görünümü), Phase 4 agent'larının entegratör notları, BENCHMARKS.md.
+> **Başlangıç:** Phase 4 merge'li (`3dd3e97`, 1586 test / 0 hata); Phase 5 öncesi baz çizgi bu.
+
+## Kurallar (Phase 3+4 dersleriyle kalıcı)
+
+- Her agent **yalnız kendi crate'lerine** dokunur; kök `Cargo.toml`, `base-hermes/`, `.github/`, `PLAN.md`, `ROADMAP.md`, `README.md`, `CHANGELOG.md`, `progress.md`, `hermes.toml` (diğer oturumun canlı config'i) yasak. **Yeni kök dosyaları (ör. `RELEASE-NOTES-v1.0.md`, `CONTRIBUTING.md`) eklemek serbest.**
+- **Zorunlu `*>` disiplini:** uzun cargo komutları `cargo ... *> dosya.log; "EXIT=$LASTEXITCODE"` ile DOSYAYA yönlendirilir, sonra `Get-Content -Tail` ile okunur. Pipe'lı (`| Select-String`) uzun komutlar yasak — oturum turu kapandığında okuyucu ölür ve stdout buffer sonsuza dek dolar (Phase 4'ün 3 tam donmasının kök nedeni).
+- **Özel CARGO_HOME ZORUNLU** (her shell'de, tüm cargo komutlarından önce):
+  ```powershell
+  $env:CARGO_HOME = "<worktree>\.cargo-home"
+  $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
+  $env:PATH = "$env:LOCALAPPDATA\hermes-rust-toolchain\mingw64\bin;$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained;$env:PATH"
+  ```
+- **Sabır disiplini:** build/test zincirleme yürütülmez; bir komut çalıştırılır, sonucu en az 15 dk beklenir (foreground). `cargo check` → sonra `cargo test`. Kill/yeniden başlatma yok. Ağır release derlemelerinde başka agentın derleme dalgasına denk getirme.
+- Her madde: implementasyon + **offline test** + `cargo clippy -p <crate> --all-targets -- -D warnings` temiz + `cargo fmt -p <crate>` + commit (`phase5(<harf>): ...` Türkçe) + bu dosyada işaretle.
+- `Cargo.lock` commit edilmez. Benchmark'sız performans iddiası yok (§21.5); kod yorumları Türkçe.
+- Kesişen dosyalar: `crates/hermes-runtime` ikili yüzeyi **N'de** (doctor/version/hata/exit-kod + **L'nin lib yüzeyini bağlayan plugin alt komutu**), `BENCHMARKS.md` **O'da**, `docs/` yeni dosyalar **M'de**, `scripts/` yeni dosyalar **K'da**, `examples/` **L'de**.
+
+---
+
+## K — Release altyapısı + Docker (`phase5/k-release`)
+
+**Sahip:** `scripts/` (yalnız ekleme), `packaging/` (yeni), `Dockerfile`+`.dockerignore`+`docker-compose.yml` (yeni), `crates/hermes-runtime/tests/release_smoke.rs` (yeni test dosyası; runtime KODUNA dokunma)
+
+- [ ] Docs okuma: mevcut CLI yüzeyi (`bin/hermes.rs` komutları), PLAN §16 repo görünümü; boşluk listesi
+- [ ] **Release smoke suit'i**: `cargo build --release` sonrası `hermes --version`, `run` (mock provider), `serve` (loopback başlat-durdur), `models`, `bench --brief` — e2e offline testler (`tests/release_smoke.rs`, release ikilisini çağırır; debug CI'da atlanabilir feature/binary-yok-skip deseni)
+- [ ] **`Dockerfile`** — multi-stage (rust builder → debian-slim runtime; glibc notu: hedef triple linux-musl yerine gnu + debian); `.dockerignore` (target/, .cargo-home/, .git/); `docker-compose.yml` (serve + checkpoint volume + config mount)
+- [ ] Docker build/smoke reçetesi doc'u (`docs/18-docker.md` — build, çalıştırma, loopback smoke adımları; gerçek build koşumu manuel olabilir ama Dockerfile söz dizimi doğrulanmalı)
+- [ ] **`packaging/windows/`**: zip paketleme betiği (release ikilisi + `hermes.toml.example` + kısa kurulum README) + SHA-256 checksum üretimi + manifest listing
+- [ ] **`scripts/release.ps1`**: uçtan uca boru hattı (clean → build --release → test → package → checksum → özet tablo; her adım `*>` log disiplinli, adım hatasında dur)
+- [ ] **CI release workflow taslağı** (`docs/release-ci-taslak.md`): 3 OS matrix + MSVC hedefi notu (yerelde MSVC yok — CI'da derlenir) + artifact yükleme; `.github/` değişikliği entegratörde
+- [ ] Sürüm politikası kararı notu: workspace `0.1.0` → `1.0.0` geçişi önerisi + semver sözleşmesi (entegratör uygular)
+
+## L — Plugin SDK + örnekler (`phase5/l-sdk-examples`)
+
+**Sahip:** `crates/hermes-plugins` (`sdk.rs` + lib yüzeyi), `examples/` (yeni), `docs/17-plugin-sdk.md` (yeni)
+
+- [ ] `docs/adr/0004` + I'nin Phase 4 notlarını oku (Installer, fuel kanalı, ABI v0); SDK tasarımı bunların üstüne kurulur
+- [ ] **`hermes-plugins::sdk` modülü**: plugin yazarına yüksek-seviye yüzey — manifest yardımcıları (builder), ABI v0 export şablonu (`tools()/call_tool()`), izin modeli rehberi, `deny-by-default` örnekleri; wasmi/wasmtime'dan bağımsız (yalnız sözleşme + doc; guest tarafı)
+- [ ] **`hermes-plugins::cli` modülü**: `list/install/info/remove/new` komutlarının **lib-tarafı dispatch'i** (N bunları `bin/hermes.rs`'e bağlayacak — sen argüman ayrıştırma + Installer çağrıları + çıktı biçimleme lib'de)
+- [ ] **Template üreteci**: `new` komutu için isim/izin/ABI iskeleti üretimi (offline dosya şablonları; `.wasm` derlemesi yapmaz, talimatı yazar)
+- [ ] **`examples/` dizini**: 3 örnek plugin — `echo` (minimal), `greeter` (izinli: log), `text-utils` (tam özellik: argüman doğrulama + hata sözleşmesi); her biri kendi `Cargo.toml` + boş `[workspace]`; ortak `examples/build-all.ps1`
+- [ ] Compat hattını genişlet: examples/'taki en az bir plugin `--features wasm` testinde gerçek host'a yüklenip tool çağrısıyla doğrulanır (I'nin artifact deseni; skip-if-yok korunur)
+- [ ] **`docs/17-plugin-sdk.md`**: ABI v0 walkthrough (hello-plugin'dan tam plugin'a), izin modeli, fuel/token muhasebesi, kurulum akışı, hata türleri
+- [ ] `wasm32-unknown-unknown` toolchain doğrulama + doc (`rustup target add` adımları; CI talimatı notu)
+
+## M — Tutorial + kullanıcı belgeleri (`phase5/m-docs`)
+
+**Sahip:** `docs/` (yalnız YENİ dosyalar; mevcut doc'lara dokunma)
+
+- [ ] Docs taraması: mevcut 01-18 doc'ları + README §16 hedef görünümü; tutorial'ların gerçeğe (API adları, komut çıktıları) dayanması için kod taraması
+- [ ] **`docs/quickstart.md`**: 5 dakikada ilk agent — kurulum (binary/kaynak), ilk `hermes.toml.example` satırları, `run`, `serve`, doğrulama
+- [ ] **`docs/tutorial-agent-loop.md`**: turn döngüsü, bütçe, checkpoint/restore, iptal (Phase 4 senaryo 10 verileriyle destekle)
+- [ ] **`docs/tutorial-tools.md`**: tool kaydı + policy/audit + paylaşımlı yazma CAS'i (J'nin `SharedWriteGate` sözleşmesi örneğiyle)
+- [ ] **`docs/tutorial-plugins.md`**: L'nin SDK'sına walkthrough (L bitmeden iskelet yaz; API adları son kontrolde hizala)
+- [ ] **`docs/tutorial-multiagent.md`**: TaskDAG orkestrasyonu, kira gözcüsü, optimistic locking (Phase 3/4 API'leriyle çalışan örnek akış)
+- [ ] **`docs/configuration.md`**: tam `hermes.toml` referansı (her alan + env karşılığı + varsayılan; `api_key_env` ADİ-alır-değeri-değil sözleşmesi vurgusu; kaynak: runtime config struct'ları)
+- [ ] **`docs/troubleshooting.md`** + **`docs/faq.md`**: yaygın hatalar (GNU toolchain, port çakışması, offline mock modu, checkpoint kilitlenmesi), SSS
+- [ ] Tutorial'ların tutarlılık denetimi: komut/çıktı örnekleri gerçek `hermes --help` çıktısıyla hizalanır (N'nin help cilasıyla koordinasyon notu)
+
+## N — Public beta kalite kapısı (CLI UX) (`phase5/n-beta-quality`)
+
+**Sahip:** `crates/hermes-runtime` (bin/hermes.rs + CLI modülleri + yeni testler; bench alanına dokunma)
+
+- [ ] Mevcut CLI yüzey taraması: tüm alt komutlar, hata yolları, exit kodları envanteri
+- [ ] **`hermes doctor`**: ortam tanılama — config dosyası bulunurluğu + şema kontrolü, model/base_url ayarlı mı, `api_key_env` adlı env tanımlı mı, checkpoint dizini yazılabilir mi, toolchain/OS bilgisi; **OFFLINE** (ağ erişimi yok); insaflu "tamam/uyarı/hata" raporu
+- [ ] **`--version` zenginleştirme**: crate sürümü + profil (debug/release) + opsiyonel build tarihi/commit (build-script env; yoksa atlanır)
+- [ ] **Hata mesajları cilası**: kullanıcı-dostu ipuçları — config yoksa quickstart'a yönlendirme, provider env eksikse env ADINI söyleme, port çakışmasında `--bind` önerisi; mevcut hata türlerini sarmalayan tek `friendly_error` katmanı
+- [ ] **Exit kod sözleşmesi**: 0 başarı / 2 kullanım / 3 config / 4 provider / 5 iç hata — doc + her kod için test
+- [ ] **Plugin alt komutlarının bağlanması**: `hermes plugin list|install|info|remove|new` — L'nin `hermes-plugins::cli` dispatch'ini `bin/hermes.rs`'e bağla (tek çağrı noktası; koordinasyon: L lib'i bitirmeden wiring iskeletini koy, sonra hizala)
+- [ ] Help cilası: tüm alt komutlarda tutarlı `--help` metinleri (kısa/uzun açıklamalar, örnekler)
+- [ ] İlk-açılış deneyimi: config bulunamadığında dostça yönlendirme mesajı + `doctor` önerisi; offline testler (doctor çıktı snapshot'ları, exit kodları, error sarmalayıcı) + clippy + fmt
+
+## O — Lansman kiti + benchmark final (`phase5/o-launch-kit`)
+
+**Sahip:** `BENCHMARKS.md`, `RELEASE-NOTES-v1.0.md` (yeni), `CONTRIBUTING.md` (yeni), `SECURITY.md` (yeni), `hermes.toml.example` (yeni kök dosya; diğer oturumun `hermes.toml`'undan bağımsız), `docs/community/` (yeni), `scripts/bench-compare.ps1` cilası (K'ye dokunmadan)
+
+- [ ] **BENCHMARKS.md final bakışı**: §7 tablolarının bütünlüğü (debug/release etiketleri, makine bağlamı), **"bilinen sınırlar"** bölümü (I/O etkisi, checkpoint p95/p99, tek-CGU LTO yenilemesi entegratör penceresinde), base-hermes karşılaştırma bölümü iskeleti (protokol adımları; sayılar manuel koşumla gelir)
+- [ ] `scripts/bench-compare.ps1` cilası: tablo üretiminin kenar durumları (eksik taraf, boş sütun) + kullanım doc'u
+- [ ] **`RELEASE-NOTES-v1.0.md`**: fazların özeti (0→4), öne çıkan özellikler (kullanıcı diliyle), bilinen sınırlar, yükseltme notları (0.1.0 → 1.0.0)
+- [ ] **`CONTRIBUTING.md`**: geliştirme ortamı kurulumu (`scripts/dev-env.ps1`, GNU toolchain), test/clippy/fmt kuralları, commit formatı (`phase<N>(<harf>):`), PR akışı önerisi
+- [ ] **`SECURITY.md`**: sorumlu ifşa (kontakt + SLA beklentisi), desteklenen sürümler, güvenlik modeli özeti (deny-by-default, allowlist'ler, audit zinciri — Phase 4 G teslimlerine referans)
+- [ ] **`hermes.toml.example`**: tam yorumlu örnek konfigürasyon (mock provider varsayılan; OpenAI-uyumlu uca geçiş satırları yorumlu; `api_key_env` ADİ-alır sözleşmesi; kendi bağımsız örneğin — başka dosyadan kopya değil)
+- [ ] **`docs/community/`**: issue template önerileri (bug/feature/security-report) + PR şablonu taslağı (integratör `.github/`'e taşır)
+- [ ] **Launch checklist** (`docs/launch-checklist.md`): v1.0 öncesi manuel adımlar (tag, binary yükleme, Docker Hub, duyuru metni taslağı)
+- [ ] Hepsinin tutarlılık denetimi: RELEASE-NOTES ↔ README Durum ↔ BENCHMARKS sayıları çelişmez (README/CHANGELOG entegratörde güncellenir)
+
+---
+
+## Entegrasyon (entegratör yapar)
+
+- Merge sırası: bitirme sırasına göre; her merge sonrası ilgili crate'lerin testleri main'de doğrulanır.
+- Kapanışta: tam workspace test + clippy -D warnings + fmt + feature spot-check'leri (wasm/email/otlp) + Cargo.lock + sürüm numarası kararı (0.1.0 → 1.0.0 önerisi) + PLAN/ROADMAP/README/CHANGELOG güncellemesi + push.
+- Zamanlama notu: N ile L'nin plugin CLI koordinasyonu — L lib'i önce/paralel bitirir, N wiring'i hizalar; çakışma yalnız `bin/hermes.rs`'in tek çağrı noktasında.
