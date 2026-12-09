@@ -33,9 +33,11 @@
 //!   ([`crate::bench`]; protokol BENCHMARKS.md'de).
 //! - `hermes doctor` — tamamen çevrimdışı ortam tanılama (Phase 5 N).
 
+pub mod doctor;
 pub mod errors;
 pub mod version;
 
+pub use doctor::{Check, DoctorInput, DoctorReport, EnvLookup, Severity, run_doctor, worst_exit};
 pub use errors::{
     EXIT_CONFIG, EXIT_INTERNAL, EXIT_OK, EXIT_PROVIDER, EXIT_USAGE, ErrorCategory, classify_error,
     friendly_report,
@@ -163,6 +165,9 @@ pub enum Command {
         #[arg(long)]
         compare_json: Option<PathBuf>,
     },
+    /// Çevrimdışı ortam tanılama: config/env/checkpoint/OS raporu + en kötü
+    /// kaleme göre exit kodu (Phase 5 N). Ağ erişimi YAPMAZ.
+    Doctor,
 }
 
 /// CLI çalıştırır: parse → config → komut → exit kodu.
@@ -199,6 +204,11 @@ where
 
 /// Komutu seçip çalıştırır; başarıda exit kodu döner.
 async fn dispatch(cli: &Cli) -> anyhow::Result<i32> {
+    // Doctor: config yüklemeden ÇALIŞIR (bozuk config de tanılanmalıdır).
+    if matches!(cli.command, Command::Doctor) {
+        return run_doctor_command(cli);
+    }
+
     let (mut config, origin) = load_config_with_origin(cli.config.as_deref())?;
 
     // İlk-açılış: config yoksa dostça yönlendirme (stderr; stdout temiz kalır).
@@ -263,7 +273,28 @@ async fn dispatch(cli: &Cli) -> anyhow::Result<i32> {
             .await?;
             Ok(EXIT_OK)
         }
+        // Doctor dispatch() başında ele alınır (config'siz çalışmalıdır);
+        // savunmacı kalem: buraya düşerse beklenmedik durum → iç hata (5).
+        &Command::Doctor => Err(anyhow::anyhow!("doctor erken dönüş dışında çalıştırıldı")),
     }
+}
+
+/// `hermes doctor`: tanılama girdisini gerçek ortamdan kurar, raporu
+/// stdout'a basar ve önerilen exit kodunu döner.
+///
+/// `base_dir` süreç çalışma dizinidir; env okuma gerçek `std::env::var`
+/// üzerinden yapılır (değerler ASLA raporlanmaz — yalnız tanımlılık).
+fn run_doctor_command(cli: &Cli) -> anyhow::Result<i32> {
+    let base_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let input = DoctorInput {
+        config_path: cli.config.clone(),
+        base_dir,
+        env_lookup: Box::new(|name| std::env::var(name).ok()),
+        version_info: format!("{} — {}", version_line(), os_arch_line()),
+    };
+    let report = run_doctor(input);
+    println!("{}", report.text);
+    Ok(report.exit_code)
 }
 
 /// Config yükler ve kaynağını raporlar: `--config` verilmişse dosya
