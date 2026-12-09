@@ -1,0 +1,27 @@
+[package]
+name = "example-echo"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "HERMES Tool ABI v0 örnek plugin'i — minimal: import yok, tek echo tool'u"
+publish = false
+
+# Bilinçli bağımsızlık: bu proje HERMES workspace'inin DIŞINDADIR
+# (boş [workspace] tablosu üst workspace'lere bağlanmayı engeller).
+# Örnek plugin'ler `hermes plugin new` şablonuyla aynı ailede durur:
+# sıfır bağımlılıkla Tool ABI v0 (bkz. docs/17-plugin-sdk.md).
+[workspace]
+
+[lib]
+# cdylib: wasm32 hedefinde example_echo.wasm üretir;
+# rlib: aynı kaynak native hedefte unit test edilebilir.
+crate-type = ["cdylib", "rlib"]
+
+# Küçük ikili hedefi: artifact (artifact/echo.wasm) commit edilebilir
+# boyutta kalsın. no_std misafirin #[panic_handler]'ı trap üretir
+# (host'ta WasmError::Trap); ek profil stratejisi gerekmez.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

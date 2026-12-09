@@ -1,0 +1,24 @@
+[package]
+name = "example-greeter"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "HERMES Tool ABI v0 örnek plugin'i — izinli yüzeye giriş: hermes:plugin.log import'u"
+publish = false
+
+# Bilinçli bağımsızlık: bu proje HERMES workspace'inin DIŞINDADIR
+# (boş [workspace] tablosu üst workspace'lere bağlanmayı engeller).
+# `echo` minimal örneğinin ÜZERİNE BİR KATMAN: host import yüzeyi
+# (hermes:plugin.log — yetki gerektirmeyen güvenli kanal).
+[workspace]
+
+[lib]
+# cdylib: wasm32 hedefinde example_greeter.wasm üretir;
+# rlib: aynı kaynak native hedefte unit test edilebilir.
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

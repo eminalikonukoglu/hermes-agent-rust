@@ -1,0 +1,14 @@
+[plugin]
+name = "text-utils"
+version = "0.1.0"
+api_version = "1"
+description = "Metin yardımcıları: argüman doğrulama + hata sözleşmesi örneği"
+
+# Bu örnek yetki BEYAN ETMEZ: üç tool da salt hesaplama yapar (girdi →
+# çıktı; host import'u yok). İzinli örnekler için bkz. greeter/README.md.
+[permissions]
+network = false
+filesystem = false
+
+[tools]
+enabled = ["word-count", "slugify", "reverse"]
