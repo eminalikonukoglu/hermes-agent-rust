@@ -191,7 +191,7 @@ mesaj/s (CGU16 ~1.497.000 → ×1,04).
 | dag_orchestration/wave_cycle_100_plus_chain_10 | 299.8 µs/cycle | 207.6 µs | ×1,44 yavaş |
 
 Örneklem: sample_size 10, warm-up 300 ms, measurement 1 s (ham tam log:
-`benches/data/phase5-v1-tekcgu-criterion-full.log`). **Dürüst yön notu:**
+`benches/data/phase5-v1-tekcgu-criterion-full.log.txt`). **Dürüst yön notu:**
 tek-CGU, CLI release binary'sini hızlandırırken (§7.1) criterion *bench
 profili* medyanlarını CGU16 kümesine göre tekdüze yavaşlattı (×1,4–2,0).
 Bu ölçülen bir yön değişimidir: "tek-CGU her yerde hızlı" iddiası
