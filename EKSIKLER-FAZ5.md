@@ -38,14 +38,14 @@
 
 **Sahip:** `crates/hermes-plugins` (`sdk.rs` + lib yüzeyi), `examples/` (yeni), `docs/17-plugin-sdk.md` (yeni)
 
-- [ ] `docs/adr/0004` + I'nin Phase 4 notlarını oku (Installer, fuel kanalı, ABI v0); SDK tasarımı bunların üstüne kurulur
-- [ ] **`hermes-plugins::sdk` modülü**: plugin yazarına yüksek-seviye yüzey — manifest yardımcıları (builder), ABI v0 export şablonu (`tools()/call_tool()`), izin modeli rehberi, `deny-by-default` örnekleri; wasmi/wasmtime'dan bağımsız (yalnız sözleşme + doc; guest tarafı)
-- [ ] **`hermes-plugins::cli` modülü**: `list/install/info/remove/new` komutlarının **lib-tarafı dispatch'i** (N bunları `bin/hermes.rs`'e bağlayacak — sen argüman ayrıştırma + Installer çağrıları + çıktı biçimleme lib'de)
-- [ ] **Template üreteci**: `new` komutu için isim/izin/ABI iskeleti üretimi (offline dosya şablonları; `.wasm` derlemesi yapmaz, talimatı yazar)
-- [ ] **`examples/` dizini**: 3 örnek plugin — `echo` (minimal), `greeter` (izinli: log), `text-utils` (tam özellik: argüman doğrulama + hata sözleşmesi); her biri kendi `Cargo.toml` + boş `[workspace]`; ortak `examples/build-all.ps1`
-- [ ] Compat hattını genişlet: examples/'taki en az bir plugin `--features wasm` testinde gerçek host'a yüklenip tool çağrısıyla doğrulanır (I'nin artifact deseni; skip-if-yok korunur)
-- [ ] **`docs/17-plugin-sdk.md`**: ABI v0 walkthrough (hello-plugin'dan tam plugin'a), izin modeli, fuel/token muhasebesi, kurulum akışı, hata türleri
-- [ ] `wasm32-unknown-unknown` toolchain doğrulama + doc (`rustup target add` adımları; CI talimatı notu)
+- [x] `docs/adr/0004` + I'nin Phase 4 notlarını oku (Installer, fuel kanalı, ABI v0); SDK tasarımı bunların üstüne kurulur
+- [x] **`hermes-plugins::sdk` modülü**: plugin yazarına yüksek-seviye yüzey — manifest yardımcıları (builder), ABI v0 export şablonu (`tools()/call_tool()`), izin modeli rehberi, `deny-by-default` örnekleri; wasmi/wasmtime'dan bağımsız (yalnız sözleşme + doc; guest tarafı)
+- [x] **`hermes-plugins::cli` modülü**: `list/install/info/remove/new` komutlarının **lib-tarafı dispatch'i** (N bunları `bin/hermes.rs`'e bağlayacak — sen argüman ayrıştırma + Installer çağrıları + çıktı biçimleme lib'de)
+- [x] **Template üreteci**: `new` komutu için isim/izin/ABI iskeleti üretimi (offline dosya şablonları; `.wasm` derlemesi yapmaz, talimatı yazar)
+- [x] **`examples/` dizini**: 3 örnek plugin — `echo` (minimal), `greeter` (izinli: log), `text-utils` (tam özellik: argüman doğrulama + hata sözleşmesi); her biri kendi `Cargo.toml` + boş `[workspace]`; ortak `examples/build-all.ps1`
+- [x] Compat hattını genişlet: examples/'taki en az bir plugin `--features wasm` testinde gerçek host'a yüklenip tool çağrısıyla doğrulanır (I'nin artifact deseni; skip-if-yok korunur)
+- [x] **`docs/17-plugin-sdk.md`**: ABI v0 walkthrough (hello-plugin'dan tam plugin'a), izin modeli, fuel/token muhasebesi, kurulum akışı, hata türleri
+- [x] `wasm32-unknown-unknown` toolchain doğrulama + doc (`rustup target add` adımları; CI talimatı notu)
 
 ## M — Tutorial + kullanıcı belgeleri (`phase5/m-docs`)
 
