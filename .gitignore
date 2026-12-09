@@ -14,6 +14,11 @@
 .DS_Store
 Thumbs.db
 
+# Agent worktree yerelleri: crate-local CARGO_HOME + `*>` log disiplini
+# artıkları (yanlışlıkla commit'lenmemeli)
+/.cargo-home/
+*.log
+
 # Paralel geliştirme worktree'leri
 /.worktrees/
 
