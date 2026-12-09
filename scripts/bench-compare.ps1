@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     HERMES karşılaştırma protokolü (hermes-bench-compare/v1) tablo üreticisi.
@@ -20,6 +20,20 @@
 
     Çıkış kodları: 0 başarı, 1 doğrulama/şema hatası, 2 dosya erişim hatası.
 
+    Sayısal sağlamlık katmanı (şemanın sayısal maddelerinin betik tarafındaki
+    karşılığı; Rust okuyucuyla aynı amacı taşır):
+      6. machine tablosu yoksa veya machine.os/machine.arch eksikse RED.
+      7. samples tamsayı değilse RED; yüzdelikler sonlu (finite) pozitif sayı
+         olmalıdır (NaN/Infinity/sıfır/negatif RED).
+      8. lower_is_better verilmişse boolean, throughput_ops_per_sec verilmişse
+         pozitif sayı olmalıdır (aksi RED — yön/fark kat hesabı bozulmasın).
+
+    Kenar durumları: bir senaryo kimliği yalnız bir tarafta varsa diğer tarafın
+    hücreleri 'ölçülmedi' olarak basılır (kısmi karşılaştırma geçerlidir; şema
+    ihlali DEĞİLDİR — docs/16 §3.3). İki taraf arasında ortak kimlik hiç yoksa
+    tablo yine üretilir ama bir UYARI basılır. -Out için üst dizin yoksa
+    yazma denemesi yerine anlaşılır hata verilir (çıkış kodu 2).
+
 .PARAMETER Rust
     Rust tarafı protokol JSON'u (`hermes bench --compare-json` çıktısı).
 
@@ -29,8 +43,25 @@
 .PARAMETER Out
     Tablonun yazılacağı markdown dosyası; verilmezse stdout'a basılır.
 
+.NOTES
+    Protokol bağlamı: BENCHMARKS.md §8 (base-hermes karşılaştırma iskeleti ve
+    adım listesi) + docs/16 §3 (normatif metrik kimlikleri, Python tarafının
+    manuel koşum adımları, yayın disiplini). Şema: scripts/bench-compare.schema.v1.json.
+
+    PS 5.1 uyumu: dosya UTF-8 BOM taşır (BOM'suz UTF-8'i Windows PowerShell 5.1
+    ANSI sayar). 5.1'in ConvertFrom-Json'u kesirli JSON sayılarını [decimal]
+    döndürür; sayısal denetimler decimal'i kabul eder (Rust okuyucuyla parite).
+
 .EXAMPLE
     .\bench-compare.ps1 -Rust rust-side.json -Python python-side.json -Out compare-table.md
+
+.EXAMPLE
+    .\bench-compare.ps1 -Rust rust-side.json -Python python-side.json
+    # -Out verilmediği için tablo stdout'a basılır.
+
+.EXAMPLE
+    .\bench-compare.ps1 -Rust rust-side.json -Python python-side.json -Out tablo.md
+    # Kısmi karşılaştırma: bir kimlik yalnız bir taraftaysa öbür hücreler 'ölçülmedi'.
 #>
 [CmdletBinding()]
 param(
@@ -47,7 +78,10 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 function Write-Fail([string]$Message, [int]$Code) {
-    Write-Error $Message
+    # stderr'e tek satır + belgelenen çıkış kodu. Write-Error KULLANILMAZ:
+    # $ErrorActionPreference='Stop' altında terminating exception fırlatır ve
+    # `exit $Code` hiç işletilmez (çıkış kodu sözleşmesi kırılır).
+    [Console]::Error.WriteLine($Message)
     exit $Code
 }
 
@@ -88,6 +122,9 @@ function Test-SchemaFields([object]$Side, [string]$Label) {
     }
 
     $machine = Get-Field $Side 'machine'
+    if ($null -eq $machine) {
+        Write-Fail "${Label}: machine tablosu zorunludur (machine.os/machine.arch)" 1
+    }
     if ($null -eq (Get-Field $machine 'os') -or $null -eq (Get-Field $machine 'arch')) {
         Write-Fail "${Label}: machine.os ve machine.arch zorunludur" 1
     }
@@ -109,14 +146,28 @@ function Test-SchemaFields([object]$Side, [string]$Label) {
         if ([string]::IsNullOrWhiteSpace([string]$id) -or [string]::IsNullOrWhiteSpace([string]$unit)) {
             Write-Fail "${Label}: senaryo id/unit boş olamaz" 1
         }
-        if ($null -eq $samples -or $samples -lt 1) {
+        if ($null -eq $samples) {
+            Write-Fail "${Label}: '$id' samples zorunludur" 1
+        }
+        # PS 5.1'in ConvertFrom-Json'u tam sayıları [int]/[long], kesirli
+        # sayıları [decimal] gerçekler; şema integer'ı kesirli/yazı kabul etmez.
+        if (-not ($samples -is [int] -or $samples -is [long])) {
+            Write-Fail "${Label}: '$id' samples tamsayı olmalı (gelen tür: $($samples.GetType().Name))" 1
+        }
+        if ($samples -lt 1) {
             Write-Fail "${Label}: '$id' samples >= 1 olmalı" 1
         }
+        # decimal kabulü: PS 5.1'in kesirli JSON sayı gerçeklemesi (yukarıdaki not);
+        # Rust okuyucusundaki "number" karşılığıdır.
         foreach ($pair in @(@('p50', $p50), @('p95', $p95), @('p99', $p99))) {
-            if ($null -eq $pair[1] -or -not ($pair[1] -is [double] -or $pair[1] -is [int] -or $pair[1] -is [long] -or $pair[1] -is [single])) {
+            if ($null -eq $pair[1] -or -not ($pair[1] -is [double] -or $pair[1] -is [int] -or $pair[1] -is [long] -or $pair[1] -is [single] -or $pair[1] -is [decimal])) {
                 Write-Fail "${Label}: '$id' $($pair[0]) sayısal olmalı" 1
             }
-            if ([double]$pair[1] -le 0.0) {
+            $value = [double]$pair[1]
+            if ([double]::IsNaN($value) -or [double]::IsInfinity($value)) {
+                Write-Fail "${Label}: '$id' $($pair[0]) sonlu (finite) bir sayı olmalı" 1
+            }
+            if ($value -le 0.0) {
                 Write-Fail "${Label}: '$id' $($pair[0]) pozitif olmalı (gelen: $($pair[1]))" 1
             }
         }
@@ -125,6 +176,24 @@ function Test-SchemaFields([object]$Side, [string]$Label) {
         }
         if ($seenIds.ContainsKey([string]$id)) {
             Write-Fail "${Label}: senaryo id tekrarı: '$id'" 1
+        }
+
+        # Yön bayrağı: verildiyse gerçek boolean olmalı ("false" yazısı [bool]
+        # dönüşümünde $true olur → yön sessizce ters döner; bu yüzden fail-closed).
+        $direction = Get-Field $scenario 'lower_is_better'
+        if ($null -ne $direction -and $direction -isnot [bool]) {
+            Write-Fail "${Label}: '$id' lower_is_better boolean olmalı (gelen tür: $($direction.GetType().Name))" 1
+        }
+        # Toplu akış hızı: verildiyse pozitif sayı olmalı (negatif/sıfır, fark
+        # kat sütununu anlamsızlaştırır).
+        $throughput = Get-Field $scenario 'throughput_ops_per_sec'
+        if ($null -ne $throughput) {
+            if (-not ($throughput -is [double] -or $throughput -is [int] -or $throughput -is [long] -or $throughput -is [single] -or $throughput -is [decimal])) {
+                Write-Fail "${Label}: '$id' throughput_ops_per_sec sayısal olmalı" 1
+            }
+            if ([double]$throughput -le 0.0) {
+                Write-Fail "${Label}: '$id' throughput_ops_per_sec pozitif olmalı (gelen: $($throughput))" 1
+            }
         }
         $seenIds[[string]$id] = $unit
     }
@@ -153,6 +222,16 @@ function Get-MetricRow([object]$Scenario) {
 }
 
 # ---------------------------------------------------------------------------
+# 0) Çıktı hedefi kontrolü (yazma hatasını erken ve anlaşılır raporla)
+# ---------------------------------------------------------------------------
+if (-not [string]::IsNullOrWhiteSpace($Out)) {
+    $outDir = Split-Path -Parent $Out
+    if (-not [string]::IsNullOrWhiteSpace($outDir) -and -not (Test-Path -LiteralPath $outDir -PathType Container)) {
+        Write-Fail "Çıktı dizini bulunamadı: $outDir (-Out yazmadan önce dizini oluşturun)" 2
+    }
+}
+
+# ---------------------------------------------------------------------------
 # 1) Oku + doğrula
 # ---------------------------------------------------------------------------
 $rustSide = Read-ProtocolFile $Rust 'Rust'
@@ -173,6 +252,13 @@ foreach ($id in $rustUnits.Keys) {
     if ($pythonUnits.ContainsKey($id) -and $pythonUnits[$id] -cne $rustUnits[$id]) {
         Write-Fail "'$id' iki tarafta farklı birim bildiriyor (rust: $($rustUnits[$id]), python: $($pythonUnits[$id]))" 1
     }
+}
+
+# Ortak kimlik uyarısı: kesişim boşsa tablo "iki ayrı sayfalık liste" olur;
+# üretim yine geçerli ama operatöre fark katının tamamen 'ölçülmedi' olacağı söylenir.
+$commonIds = @($rustUnits.Keys | Where-Object { $pythonUnits.ContainsKey($_) })
+if ($commonIds.Count -eq 0) {
+    Write-Warning 'İki taraf arasında ortak senaryo kimliği yok; tablo üretilir ama Fark katı sütunu tamamen "ölçülmedi" olur (docs/16 §3.3 normatif kimlik listesine bakın).'
 }
 
 # ---------------------------------------------------------------------------
@@ -239,7 +325,7 @@ foreach ($id in $orderedIds) {
 }
 
 $lines.Add('')
-$lines.Add('> Yayın disiplini (BENCHMARKS.md §1): tablodaki her hücre sürümlenmiş protokol JSON\'uyla eşleşmelidir; elle yazılan sayı yayınlanmaz.')
+$lines.Add('> Yayın disiplini (BENCHMARKS.md §1): tablodaki her hücre sürümlenmiş protokol JSON''uyla eşleşmelidir; elle yazılan sayı yayınlanmaz.')
 
 $table = ($lines -join [Environment]::NewLine) + [Environment]::NewLine
 
