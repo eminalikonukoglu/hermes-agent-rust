@@ -1,0 +1,28 @@
+# Docker build bağlamını küçük tutar: derleme yalnız manifest + crates/
+# ister (bkz. Dockerfile COPY katmanları). Büyük/yerel dizinler bağlama
+# girmez — bağlam aktarımı saniyeler içinde kalır.
+/target/
+/.cargo-home/
+/.git/
+/.github/
+/.worktrees/
+/base-hermes/
+/dist/
+/.hermes/
+/crates/**/.hermes/
+
+# Yerel çalışma-dizini çıktıları ve loglar
+*.log
+*.db
+*.db-shm
+*.db-wal
+
+# Dokümantasyon ve paketleme betikleri derleme girdisi değildir
+/docs/
+/scripts/
+/packaging/
+*.md
+!LICENSE
+
+# Yerel config canlı değerler taşır (hermes.toml.example bağlamda kalır)
+hermes.toml
