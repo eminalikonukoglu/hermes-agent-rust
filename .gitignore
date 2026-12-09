@@ -17,6 +17,9 @@ Thumbs.db
 # Agent worktree yerelleri: crate-local CARGO_HOME + `*>` log disiplini
 # artıkları (yanlışlıkla commit'lenmemeli)
 /.cargo-home/
+# Agent log artiklari buraya: kok dizine degil `logs/` altina yazin
+# (kok dizinde 60+ *.log birikmesin; `*.log` zaten git-disiridir)
+/logs/
 # Python (base-hermes) ölçüm betiğinin izole venv'i (scripts/py/)
 /.venv-pybench/
 *.log
