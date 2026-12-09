@@ -85,15 +85,19 @@ kurar (profilin **kendi** `base_url` + env adı geçerli olur; config'teki
 
 - **Bilinmeyen `kind`** hata DEĞİLDİR: uyarı loglanır ve generic OpenAI-uyumlu
   yola düşülür (`base_url` doluysa compatible transport, boşsa mock).
-- **Model seçimi:** `model` alanı istekte boş kalan alanlara damgalanır
-  ([`StampingGateway`]). `"mock"` ve boş değer damgalanmaz. Dolayısıyla
-  - profil kullanıyorsanız ve `model` yazmadıysanız profilin varsayılan modeli
-    geçerli olur;
-  - profil kullanıp farklı bir model istiyorsanız `model = "…"` yazın (damga
-    üst katman kararı olarak kazanır);
-  - generic yolda (`kind` yok + `base_url` dolu) **`model` alanını açıkça
-    yazın** — generic uçta profil varsayılanı yoktur, damgasız istek boş model
-    adı taşır.
+- **Model seçimi — tüm yollarda `model` açıkça yazılır:** config `model`
+  alanı istekte boş kalan alana damgalanır ([`StampingGateway`]); `"mock"`
+  ve boş değer damgalanmaz. Profil sabitlerindeki `default_model` (tablodaki
+  son sütun) **isteklere otomatik uygulanmaz** — o alan profilin
+  kimlik/yetenek yüzeyidir ve sağlayıcı crate'lerinin testlerinde
+  referansdır. Dolayısıyla:
+  - profil kullanıyorsanız **`model = "…"` satırını mutlaka yazın**
+    (ör. `model = "gpt-4o-mini"`); yazmazsanız istek **boş model adı**
+    taşır ve uç 400 döndürebilir;
+  - `"mock"` (ya da boş) yalnız offline mock yolunda anlamlıdır —
+    `base_url` yokken `hermes run` ağa hiç çıkmaz;
+  - generic yolda `base_url` dolu + `model` yazılmamış kombinasyonu aynı
+    boş-model tuzağıdır.
 
 ## 4. `api_key_env` — AD alır, DEĞER almaz
 
@@ -243,7 +247,8 @@ approval_mode = "auto"                   # auto | deny (öncelik: CLI > env > co
 - Profil (`kind`) kullanırken `base_url` yazmaya çalışmak — profil yolu
   config `base_url`'ini yok sayar; özel uca gitmek için profilsiz generic yolu
   kullanın.
-- Generic yolda `model` yazmamak (§3) — istek boş model adı taşır.
+- **`model` satırını hiç yazmamak** (§3) — profil/generic farkı gözetmeksizin
+  istek boş model adı taşır; yalnız `base_url`'siz mock yolunda zararsızdır.
 - `tools_enabled = true` yazıp `tools`'ı boş bırakmak okunabilir; ama beklenen
   setin kaybolması çoğu zaman `workspace_root`'un yanlış olmasıdır — tool'lar
   **izin kökü altında** çalışır (`..` ve kök dışı yollar reddedilir).
