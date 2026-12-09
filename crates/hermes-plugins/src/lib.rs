@@ -4,6 +4,10 @@
 //! Katmanlar (PLAN §12):
 //!
 //! - [`manifest`] — TOML/JSON manifest sözleşmesi + doğrulama.
+//! - [`cli`] — `hermes plugin list|install|info|remove|new`
+//!   alt komutlarının **lib-tarafı dispatch'i** (argüman ayrıştırma +
+//!   Installer çağrıları + çıktı biçimleme; `bin/hermes.rs` tek çağrı
+//!   noktasıyla bağlar — faz 5 N).
 //! - [`plugin`] — [`Plugin`] trait'i, [`PluginContext`] (güvenlik
 //!   politika motoru + kotalar + onay) ve [`gated_tool_call`] kapılı
 //!   çağrı akışı; [`PluginMetricEvent`]/[`PluginMetricsSink`] fuel/token
@@ -12,6 +16,9 @@
 //!   registry dizini taraması/kurulumu (`hermes plugin list/install`).
 //! - [`remote`] — manifest URL → HTTP JSON tool çağrıları (mock
 //!   transport ile offline test edilebilir).
+//! - [`sdk`] — plugin yazarına yüksek-seviyeli SDK: [`ManifestBuilder`],
+//!   Tool ABI v0 sabitleri ([`plugin_abi`]) ve `hermes plugin new`
+//!   şablonları; motor-bağımsız (wasmi/wasmtime sözleşme katmanı).
 //! - [`wasm`] — WASM plugin host: `feature = "wasm"` açıkken gerçek
 //!   wasmtime host'u (fuel/epoch/bellek limitleri, izin eşlemesi, tool
 //!   ABI v0, [`wasm::AsyncHostBridge`] async yetki köprüsü); feature
@@ -21,14 +28,17 @@
 //! Bağımlılık yönü: **plugins → security** (tek yönlü; security
 //! plugins'i bilmez).
 
+pub mod cli;
 pub mod manifest;
 pub mod manifest_error;
 pub mod plugin;
 pub mod plugin_error;
 pub mod registry;
 pub mod remote;
+pub mod sdk;
 pub mod wasm;
 
+pub use cli::{CliEnv, CliError, dispatch, dispatch_with_transport};
 pub use manifest::{
     PluginManifest, PluginMeta, PluginPermissions, PluginTools, SUPPORTED_API_MAJOR,
 };
@@ -44,6 +54,7 @@ pub use registry::{
     scan_registry_dir,
 };
 pub use remote::{RemoteError, RemotePluginClient, RemoteTransport, ReqwestTransport, url_host};
+pub use sdk::{ManifestBuilder, abi as plugin_abi};
 #[cfg(feature = "wasm")]
 pub use wasm::{
     AsyncBridgeHost, AsyncHostBridge, FsAccessOp, HostBridge, WasmError, WasmLimits, WasmPlugin,
