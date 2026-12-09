@@ -3,9 +3,10 @@
 > **Kaynak:** [PLAN.md](PLAN.md) §13 (performans optimizasyon laboratuvarı).
 > **İlke:** "Python'dan X kat hızlı" tarzı benchmark'sız iddia **yoktur**.
 > Yalnızca bu protokolle üretilmiş, tekrar üretilebilir sonuçlar yayınlanır
-> (PLAN §21.5). İlk ölçüm kümesi Phase 3 "E" iş akışında üretildi (§5); ham
-> veri `crates/hermes-runtime/benches/data/` altında sürümlenir (repo kökü
-> `benchmarks/` dizini Phase 4'te açılacaktır; veri o zaman taşınır).
+> (PLAN §21.5). İlk ölçüm kümesi Phase 3 "E" iş akışında üretildi (§5),
+> release kümesi Phase 4 "F" ile (§7); ham veri
+> `crates/hermes-runtime/benches/data/` altında sürümlenir (kök `benchmarks/`
+> dizini açılmadı; sürümleme crate altında kaldı — Phase 4 kararı).
 
 ## 1. Ölçüm ilkeleri
 
@@ -117,11 +118,14 @@ penceresi ve tekilleştirme). Yayın protokolü CLI tablosudur; criterion
 regresyon takibi içindir.
 
 **Kapsam notu:** Senaryo 6/7/10 Phase 4 "F" iş akışıyla §7'de yayınlandı
-(release profili). Senaryo 4 (1.000 session persistence) G iş akışındadır
-(persistence yük profili; crates/hermes-storage); 8–9 (karma yük) sonraki
-iş akışlarındadır. Karşılaştırma tablosu (HERMES RUST ↔ Python Hermes)
-Python tarafı ölçümü gelene kadar **doldurulmaz** — aşağıdaki iskelet
-bilinçli olarak boştur:
+(release profili). Senaryo 4 (1.000 session persistence) profili Phase 4 "G"
+iş akışında üretildi (debug etiketli; sürümlenebilir artefakt:
+`crates/hermes-storage/tests/data/scenario4-persistence-debug.json`). Senaryo
+8'in tohumu (hibrit retrieval) klasik beşlide ölçülür; tam karma-yük profili
+(senaryo 9: browser + terminal) henüz yayınlanmadı. Karşılaştırma tablosu
+(HERMES RUST ↔ Python Hermes) Python tarafı ölçümü gelene kadar
+**doldurulmaz** — aşağıdaki iskelet bilinçli olarak boştur; protokol adımları
+§8'dedir:
 
 | Metrik | Yön | HERMES RUST | Referans | Fark |
 | --- | --- | --- | --- | --- |
@@ -255,3 +259,75 @@ Rust tarafı protokol JSON'ları her koşumla üretildi (`--compare-json`):
 karşılaştırma tablosu **doldurulmaz** — §5'teki iskelet disiplini aynen
 geçerlidir; `hermes bench --compare RUST.json PYTHON.json` hattı hazırdır
 (docs/16 §3).
+
+### 7.7 Bilinen sınırlar (okuma rehberi)
+
+Bu bölüm, §5/§7 sayılarının **dürüst yorum sınırlarını** sabitler; hiçbir
+tablodaki hücre bu sınırlar okunmadan tek başına alıntılanmaz (§1.6):
+
+1. **Mock provider ölçümüdür:** tüm koşumlar offline mock provider/tool ile
+   yapıldı; ölçülen büyüklük **motor masrafıdır** (dispatch, kuyruk, bağlam,
+   checkpoint), gerçek model/HTTP gecikmesi değildir. Gerçek uçların
+   latency'si bu tablolarla iddia edilemez.
+2. **I/O etkisi kuyrukta:** turn başına checkpoint dosyası yazılır; p95/p99
+   kuyruğunun önemli bölümü dosya-sistemi/AV etkileşimini taşır (§7.5).
+   Depolama ortamı (SSD/dizüstü/AV ürünü) değiştiğinde kuyruk sayıları kayar.
+3. **Paylaşımlı makine, yöneltilmiş oranlar:** koşum ortamı 28 mantıksal
+   çekirdekli paylaşımlı bir Windows makinesidir; mutlak sayılar koşudan
+   koşua oynar. Bu yüzden §5 (debug) ↔ §7 (release) karşılaştırmaları **oran
+   olarak yönelticidir**; profiller farklı derleme seçenekleri taşır (§7.1).
+4. **Ölçüm binary'si tek-CGU notu:** §7 koşumları `codegen-units=16` env
+   override ile derlenen binary ile yapıldı; `lto="thin"` + varsayılan CGU
+   sayısıyla yenileme entegratör release penceresine kalmıştır (docs/16 §5
+   duvar notu). Binary üretim seçimi ile çalışma zamanı davranışı arasındaki
+   yön **ölçülmeden söylenmez**; yenileme koşusu geldiğinde §7 başlığı
+   güncellenir.
+5. **Criterion örneklemesi küçük:** `sample_size 10` — criterion tablosu
+   regresyon takibi içindir; yayın protokolü CLI tablosudur (§4).
+6. **Policy karar yolu O(kural):** G'nin 10K-kural stresi doğrusal taramanın
+   taban çizgisini sabitledi (docs/phase4-g notları); 100K+ kural ölçeğine
+   çıkılacaksa yeniden ölçüm zorunludur.
+7. **Bellek gözlemi yaklaşık üst sınır:** working-set ölçümleri süreç dışı
+   örneklemedir (`PrivateMemorySize64`; workspace `unsafe_code=forbid`
+   nedeniyle allocator-sayan yöntem kullanılamaz) — mutlak değer değil,
+   **büyüme eğrisi** okunur (§7.5: 6.700 turda plato).
+8. **Senaryo 4 profili debug etiketli:** G teslimi p50/p95/p99 debug
+   profilinde üretildi; release yenilemesi ayrı koşum penceresi işidir.
+9. **1 saatlik pencere:** longrun iddiası 1 saatlik gözlemle sınırlıdır;
+   günler-ölçekli koşularda RAM/drift davranışı dışbükey değildir.
+
+---
+
+## 8. base-hermes karşılaştırma — protokol iskeleti (sayılar manuel koşumla gelir)
+
+Bu bölüm **bilinçli olarak sayısızdır**: Python (base-hermes) tarafı ölçümü
+manuel koşumla üretilir ve gelene kadar hiçbir karşılaştırma hücresi
+doldurulmaz (§1.6 tablo disiplini; uydurma sayı YOK). Normatif metrik
+kimlikleri, şema ve Python tarafı adımları docs/16 §3'tedir; buradaki iskelet
+operatöre **sırayı** sabitler:
+
+1. **Adil koşum önşartı (§1.1):** aynı makine, aynı güç planı, benzer arka
+   plan yükü; her iki taraf için koşum öncesi yük dürüstlük notu toplanır
+   (§7 başındaki `cargo,rustc` süreç sayımı kalıbı aynen uygulanır).
+2. **Rust tarafı (otomatik):**
+   `hermes bench --compare-json <yol>` — klasik beşli, `--longrun`,
+   `--fault`, `--cancel` modlarının her biri protokol JSON'u üretir
+   (docs/16 §3.4; gerçekleme `bench/compare.rs`).
+3. **Python tarafı (MANUEL):** base-hermes'in kendi ölçüm düzeniyle aynı
+   senaryolar koşulur; ham örneklerden nearest-rank p50/p95/p99 hesaplanır ve
+   `hermes-bench-compare/v1` şemasına (`side: "python"`, `machine`,
+   `profile: "CPython <sürüm>, default"`, `notes`) dökülür (docs/16 §3.5).
+   Çıktı `crates/hermes-runtime/benches/data/` altına sürümlenir.
+4. **Tablo üretimi (iki bağımsız gerçekleme, çapraz kontrol):**
+   `scripts/bench-compare.ps1 -Rust <rust>.json -Python <python>.json -Out <tablo>.md`
+   veya `hermes bench --compare <rust>.json <python>.json` (docs/16 §3.6).
+   Bir kimlik yalnız bir tarafta varsa satır `ölçülmedi` hücreleriyle basılır
+   — kısmi karşılaştırma geçerlidir, şema ihlali değildir.
+5. **Yayın:** tablo, iki tarafın sürümlenmiş protokol JSON'u ile **birlikte**
+   BENCHMARKS.md'ye girer; tablodaki her hücre sürümlenmiş çıktıyla
+   eşleşir. Fark katı tek yön raporlar: latency'de `python_p50/rust_p50`,
+   throughput'ta `rust/python`; `>1` = RUST avantajlı.
+
+Karşılaştırma tablosunun yer tutucusu §5 sonundadır (iskelet; `ölçülmedi`
+hücreleri). İlk Python koşumu geldiğinde tablo §8.1 olarak buraya, protokol
+JSON'ları `benches/data/`'ya eklenir ve bu bölüm "yayınlandı" durumuna alınır.
