@@ -1,0 +1,60 @@
+# HERMES RUST — Docker Compose (serve senaryosu)
+#
+# Kullanım:
+#   cp hermes.toml.example hermes.toml   # önce config dosyasını oluştur
+#   docker compose up -d hermes-serve
+#   docker compose logs -f hermes-serve
+#   curl http://127.0.0.1:4096/healthz
+#
+# Bileşenler (EKSIKLER-FAZ5 §K):
+# - serve: OpenAI-uyumlu API, 0.0.0.0:4096'da dinler (konteyner içi loopback
+#   dış dünyaya kapalı olduğundan bind 0.0.0.0'dır; dış sınır port
+#   eşlemesiyle verilir).
+# - checkpoint volume: adlandırılmış `hermes-checkpoints` volume'ü
+#   /workspace/.hermes altına bağlanır (varsayılan checkpoint_dir dizini).
+# - config mount: ./hermes.toml salt-okunur bağlanır. DOSYA YOKSA Compose
+#   o yerde dizin oluşturur (klasik tuzak) — bu yüzden servis `hermes.toml`
+#   yolunu mounts içinde tutar ve dokümantasyon cp adımını zorunlu kılar.
+#
+# Auth: HERMES_API_TOKEN .env üzerinden geçilebilir (set edilmezse sunucu
+# DEV modunda açılır — auth yok). Provider geçişi: HERMES_PROVIDER_BASE_URL /
+# HERMES_PROVIDER_API_KEY / HERMES_PROVIDER_MODELS env'leri veya config
+# dosyasındaki api_key_env'in işaret ettiği anahtar env'i (.env ile).
+
+services:
+  hermes-serve:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hermes-agent:local
+    container_name: hermes-serve
+    init: true
+    stop_grace_period: 10s
+    restart: unless-stopped
+    command: ["serve", "--bind", "0.0.0.0:4096"]
+    ports:
+      - "127.0.0.1:4096:4096"
+    volumes:
+      - hermes-checkpoints:/workspace/.hermes
+      - ./hermes.toml:/workspace/hermes.toml:ro
+    environment:
+      # Boş bırakılan değerler env'e BOŞ dize olarak geçer; kod bunları
+      # "set değil" sayar (trim+empty filtresi). TOKEN'ı .env'de doldurun.
+      HERMES_API_TOKEN: ${HERMES_API_TOKEN:-}
+      HERMES_PROVIDER_BASE_URL: ${HERMES_PROVIDER_BASE_URL:-}
+      HERMES_PROVIDER_API_KEY: ${HERMES_PROVIDER_API_KEY:-}
+      HERMES_PROVIDER_MODELS: ${HERMES_PROVIDER_MODELS:-}
+      # config api_key_env'in işaret ettiği anahtar (örnek adı; .env'de
+      # değerini verin, adını hermes.toml'dan değiştirebilirsiniz).
+      HERMES_GLM_API_KEY: ${HERMES_GLM_API_KEY:-}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS http://127.0.0.1:4096/healthz || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  hermes-checkpoints:
