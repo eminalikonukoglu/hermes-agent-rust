@@ -78,15 +78,15 @@
 
 **Sahip:** `BENCHMARKS.md`, `RELEASE-NOTES-v1.0.md` (yeni), `CONTRIBUTING.md` (yeni), `SECURITY.md` (yeni), `hermes.toml.example` (yeni kök dosya; diğer oturumun `hermes.toml`'undan bağımsız), `docs/community/` (yeni), `scripts/bench-compare.ps1` cilası (K'ye dokunmadan)
 
-- [ ] **BENCHMARKS.md final bakışı**: §7 tablolarının bütünlüğü (debug/release etiketleri, makine bağlamı), **"bilinen sınırlar"** bölümü (I/O etkisi, checkpoint p95/p99, tek-CGU LTO yenilemesi entegratör penceresinde), base-hermes karşılaştırma bölümü iskeleti (protokol adımları; sayılar manuel koşumla gelir)
-- [ ] `scripts/bench-compare.ps1` cilası: tablo üretiminin kenar durumları (eksik taraf, boş sütun) + kullanım doc'u
-- [ ] **`RELEASE-NOTES-v1.0.md`**: fazların özeti (0→4), öne çıkan özellikler (kullanıcı diliyle), bilinen sınırlar, yükseltme notları (0.1.0 → 1.0.0)
-- [ ] **`CONTRIBUTING.md`**: geliştirme ortamı kurulumu (`scripts/dev-env.ps1`, GNU toolchain), test/clippy/fmt kuralları, commit formatı (`phase<N>(<harf>):`), PR akışı önerisi
-- [ ] **`SECURITY.md`**: sorumlu ifşa (kontakt + SLA beklentisi), desteklenen sürümler, güvenlik modeli özeti (deny-by-default, allowlist'ler, audit zinciri — Phase 4 G teslimlerine referans)
-- [ ] **`hermes.toml.example`**: tam yorumlu örnek konfigürasyon (mock provider varsayılan; OpenAI-uyumlu uca geçiş satırları yorumlu; `api_key_env` ADİ-alır sözleşmesi; kendi bağımsız örneğin — başka dosyadan kopya değil)
-- [ ] **`docs/community/`**: issue template önerileri (bug/feature/security-report) + PR şablonu taslağı (integratör `.github/`'e taşır)
-- [ ] **Launch checklist** (`docs/launch-checklist.md`): v1.0 öncesi manuel adımlar (tag, binary yükleme, Docker Hub, duyuru metni taslağı)
-- [ ] Hepsinin tutarlılık denetimi: RELEASE-NOTES ↔ README Durum ↔ BENCHMARKS sayıları çelişmez (README/CHANGELOG entegratörde güncellenir)
+- [x] **BENCHMARKS.md final bakışı**: §7 tablolarının bütünlüğü (debug/release etiketleri, makine bağlamı), **"bilinen sınırlar"** bölümü (I/O etkisi, checkpoint p95/p99, tek-CGU LTO yenilemesi entegratör penceresinde), base-hermes karşılaştırma bölümü iskeleti (protokol adımları; sayılar manuel koşumla gelir)
+- [x] `scripts/bench-compare.ps1` cilası: tablo üretiminin kenar durumları (eksik taraf, boş sütun) + kullanım doc'u
+- [x] **`RELEASE-NOTES-v1.0.md`**: fazların özeti (0→4), öne çıkan özellikler (kullanıcı diliyle), bilinen sınırlar, yükseltme notları (0.1.0 → 1.0.0)
+- [x] **`CONTRIBUTING.md`**: geliştirme ortamı kurulumu (`scripts/dev-env.ps1`, GNU toolchain), test/clippy/fmt kuralları, commit formatı (`phase<N>(<harf>):`), PR akışı önerisi
+- [x] **`SECURITY.md`**: sorumlu ifşa (kontakt + SLA beklentisi), desteklenen sürümler, güvenlik modeli özeti (deny-by-default, allowlist'ler, audit zinciri — Phase 4 G teslimlerine referans)
+- [x] **`hermes.toml.example`**: tam yorumlu örnek konfigürasyon (mock provider varsayılan; OpenAI-uyumlu uca geçiş satırları yorumlu; `api_key_env` ADİ-alır sözleşmesi; kendi bağımsız örneğin — başka dosyadan kopya değil)
+- [x] **`docs/community/`**: issue template önerileri (bug/feature/security-report) + PR şablonu taslağı (integratör `.github/`'e taşır)
+- [x] **Launch checklist** (`docs/launch-checklist.md`): v1.0 öncesi manuel adımlar (tag, binary yükleme, Docker Hub, duyuru metni taslağı)
+- [x] Hepsinin tutarlılık denetimi: RELEASE-NOTES ↔ README Durum ↔ BENCHMARKS sayıları çelişmez (README/CHANGELOG entegratörde güncellenir)
 
 ---
 
