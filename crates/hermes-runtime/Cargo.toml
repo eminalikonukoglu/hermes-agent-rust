@@ -56,7 +56,7 @@ uuid = { workspace = true }
 # - futures: mock provider'ın EventStream'i (ADR 0002 kutulanmış stream kuralı)
 # - toml: RuntimeConfig (PLAN §18 "Configuration: TOML")
 futures = "0.3"
-toml = "0.9"
+toml = "1.2"
 
 # API sunucusu (hermes serve): OpenAI-uyumlu router + auth (PLAN §2).
 hermes-api = { workspace = true }
@@ -93,7 +93,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 # Criterion mikro-bench'ler (benches/*.rs; harness=false). Sürüm crate-local
 # pin (workspace tablosunda yok). CI dostu ölçek: bench dosyaları
 # sample_size(10) + 1 sn measurement_time ile yapılandırılır.
-criterion = "0.5"
+criterion = "0.8"
 
 # Senaryo 7 sözleşme testleri: gerçek `CompatibleTransport`'ın arıza
 # eşlemesi (5xx, bağlantı reddi, asılı istek, yarı-yanıt) wiremock ile
