@@ -83,6 +83,18 @@ hermes-providers = { path = "../hermes-providers" }
 # Sürüm sabit `=` pin (crate-local bağımlılık disiplini).
 memory-stats = "=1.2.0"
 
+# `hermes plugin` alt komutları (faz 5 L): lib-tarafı dispatch
+# (`hermes-plugins::cli`) tek çağrı noktasıyla bağlanır. Crate-local path
+# pin — workspace tablosunda satırı yok (entegratör kararı; root DOKUNULMAZ).
+# `plugin-cli` feature'ı faz 5(l) merge'iyle birlikte varsayılana alınır;
+# o zamana kadar plugin alt komutları yalın stub döner (derlemeyi kırMAZ).
+hermes-plugins = { path = "../hermes-plugins", optional = true }
+
+[features]
+# Plugin CLI wiring: `hermes-plugins::cli` dispatch'i bağlanır. Faz 5(l)
+# merge'i sonrası entegratör `default = ["plugin-cli"]` yapar.
+plugin-cli = ["dep:hermes-plugins"]
+
 [dev-dependencies]
 # `hermes serve` entegrasyon testleri: gerçek HTTP üzerinden healthz/auth/
 # completions doğrulaması (loopback + ephemeral port; harici ağ YOK).

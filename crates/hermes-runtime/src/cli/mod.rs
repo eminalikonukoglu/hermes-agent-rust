@@ -168,6 +168,16 @@ pub enum Command {
     /// Çevrimdışı ortam tanılama: config/env/checkpoint/OS raporu + en kötü
     /// kaleme göre exit kodu (Phase 5 N). Ağ erişimi YAPMAZ.
     Doctor,
+    /// Plugin yönetimi (`list|install|info|remove|new`): argümanlar birebir
+    /// `hermes-plugins::cli::dispatch`'e iletilir (faz 5 L sözleşmesi;
+    /// tek çağrı noktası). `--help` bu alt komutta L'nin kullanım özetine
+    /// düşer (trailing argüman aktarımı).
+    Plugin {
+        /// Dispatch'e iletilen ham argümanlar: `list`, `install <kaynak>
+        /// [--force]`, `info <ad>`, `remove <ad>`, `new <ad> [...]`.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 /// CLI çalıştırır: parse → config → komut → exit kodu.
@@ -276,6 +286,62 @@ async fn dispatch(cli: &Cli) -> anyhow::Result<i32> {
         // Doctor dispatch() başında ele alınır (config'siz çalışmalıdır);
         // savunmacı kalem: buraya düşerse beklenmedik durum → iç hata (5).
         &Command::Doctor => Err(anyhow::anyhow!("doctor erken dönüş dışında çalıştırıldı")),
+        // Plugin: L'nin dispatch'i kendi exit sözleşmesini taşır (2/5) —
+        // kod doğrudan döner (friendly katmana girmez).
+        Command::Plugin { args } => cmd_plugin(args).await,
+    }
+}
+
+/// `hermes plugin ...`: L'nin `hermes-plugins::cli` dispatch'ine **tek
+/// çağrı noktası** (faz 5 N×L koordinasyon sözleşmesi).
+///
+/// - `plugin-cli` feature'ı açıkken: argümanlar birebir L'nin
+///   `dispatch`'ine iletilir; registry dizini `HERMES_PLUGIN_DIR` env'i
+///   doluysa o, değilse `<cwd>/.hermes/plugins` (komuta özgü `--registry`
+///   bayrağı L tarafından env'i geçersiz kılar). Çıktı stdout'a; hata
+///   metni stderr'a + L'nin [`hermes_plugins::cli::CliError::exit_code`]
+///   koduyla çıkar (2 kullanım / 5 operasyonel — friendly katmana girmez).
+/// - Feature kapalıyken (faz 5(l) merge öncesi): yalın stub — mesajla
+///   birlikte iç hata (5) döner; derleme kırılmaz.
+async fn cmd_plugin(args: &[String]) -> anyhow::Result<i32> {
+    #[cfg(feature = "plugin-cli")]
+    {
+        let dir = std::env::var("HERMES_PLUGIN_DIR").ok();
+        let env = hermes_plugins::cli::CliEnv::new(resolve_plugin_registry_dir(dir.as_deref()));
+        let mut out = std::io::stdout().lock();
+        match hermes_plugins::cli::dispatch(args, &env, &mut out).await {
+            Ok(()) => Ok(EXIT_OK),
+            Err(err) => {
+                let code = err.exit_code();
+                eprintln!("hata: {err}");
+                Ok(code)
+            }
+        }
+    }
+    #[cfg(not(feature = "plugin-cli"))]
+    {
+        let _ = args;
+        eprintln!(
+            "hata: plugin alt komutları bu derlemede etkin değil — \
+             phase5(l) merge'i sonrası `--features plugin-cli` ile derleyin"
+        );
+        Ok(EXIT_INTERNAL)
+    }
+}
+
+/// Plugin registry dizini için varsayılan çözümleme: `HERMES_PLUGIN_DIR`
+/// env'i doluysa o; yoksa taban dizin altındaki `.hermes/plugins`.
+///
+/// `env_value`: env değeri (`None` = tanımlı değil); testlerde enjeksiyon
+/// için parametrelidir.
+#[must_use]
+pub fn resolve_plugin_registry_dir(env_value: Option<&str>) -> std::path::PathBuf {
+    match env_value.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => std::env::current_dir()
+            .unwrap_or_else(|_| std::path::PathBuf::from("."))
+            .join(".hermes")
+            .join("plugins"),
     }
 }
 
