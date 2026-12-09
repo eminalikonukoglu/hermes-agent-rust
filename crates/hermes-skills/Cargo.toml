@@ -32,7 +32,7 @@ winapi-util = "=0.1.11"
 # 3.13.0: windows-sys ^0.52 (klasik import decl) + fastrand isim üretimi.
 # Not: workspace'te mio/tokio windows-sys ^0.61 istediği için 0.61 grafikte
 # kalır; tempfile'ın <0.62 aralığı onu seçeceğinden sürüm sabitlenmelidir.
-tempfile = { version = "=3.13.0", default-features = false }
+tempfile = { version = "=3.27.0", default-features = false }
 anyhow = { workspace = true }
 
 [lints]
