@@ -48,7 +48,10 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+# v1.0.0 — Phase 5 lansman sürümü (RELEASE-NOTES-v1.0.md + launch-checklist
+# §0 ile hizalı; tek-nokta lockstep sürüm, semver sözleşmesi
+# docs/release-ci-taslak.md §3'te).
+version = "1.0.0"
 license = "MIT OR Apache-2.0"
 rust-version = "1.85"
 authors = ["HERMES RUST contributors"]

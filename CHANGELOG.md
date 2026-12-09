@@ -3,6 +3,77 @@
 Format: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) temelli;
 projede SemVer kullanılır. Tüm kayıtlar PLAN.md fazlarına referanslıdır.
 
+## [1.0.0] - 2026-12-09
+
+### Added — Phase 5 kampanyası (2026-12-09, 5 paralel iş akışı)
+
+- **Release altyapısı + Docker** (`scripts/`, `packaging/`, kök): uçtan uca
+  `release.ps1` boru hattı (clean → build → test → smoke → package → checksum →
+  özet; her adım dosya-loglu, hatada dur), `packaging/windows/package.ps1`
+  (zip + `.sha256` yan dosya), multi-stage `Dockerfile` (rust:1-bookworm
+  builder → debian-slim runtime) + `.dockerignore` + `docker-compose.yml`
+  (gerçek daemon ile `docker build --check` + `compose config` doğrulandı),
+  **release smoke suit'i** (5 e2e offline test; release ikilisi
+  `--version`/`run`(mock)/`models`/`bench --brief`/`serve` loopback; ikili
+  yoksa SKIP deseni) (`crates/hermes-runtime/tests/release_smoke.rs`),
+  Docker reçetesi (`docs/18-docker.md`), 3-OS release CI taslağı
+  (`docs/release-ci-taslak.md`; `.github/workflows/release.yml` olarak
+  yerleştirildi).
+- **Plugin SDK + örnekler** (`hermes-plugins`, `examples/`): `hermes-plugins::sdk`
+  (ABI v0 tel zarf üreticileri, `ManifestBuilder`, şablon üreteci) +
+  `hermes-plugins::cli` lib-tarafı dispatch (`list/install/info/remove/new`;
+  `new` offline template üreteci), **3 örnek plugin** — `echo` (minimal),
+  `greeter` (ambient-yetkisiz log kanalı), `text-utils` (argüman doğrulama +
+  hata sözleşmesi; artifact'ler ≤14 KiB commitli), compat testleri örnek
+  ikililerini gerçek host'ta tool çağrısıyla doğrular,
+  SDK walkthrough (`docs/17-plugin-sdk.md`).
+- **Public beta CLI kalitesi** (`hermes-runtime`): CLI lib'e taşındı
+  (`hermes_runtime::cli`; bin ince shim), **`hermes doctor`** (tamamen offline
+  ortam tanılama: config şeması, `api_key_env` ADLı env denetimi — değer
+  asla basılmaz, checkpoint dizini yazılabilirlik probu; raporun en kötü
+  kalemine göre exit), `--version` zenginleştirme (profil + opsiyonel build
+  bilgisi), **exit kod sözleşmesi 0/2/3/4/5** (sınıflandırıcı +
+  `friendly_report` + her kod için test), ilk-açılış yönlendirme, `hermes
+  plugin …` alt komutları `hermes-plugins::cli`'ye bağlı (feature
+  `plugin-cli`, varsayılan açık), tutarlı help cilası.
+- **Tutorial + kullanıcı belgeleri** (`docs/`): `quickstart.md` (gerçek CLI
+  çıktısıyla doğrulanmış), `tutorial-agent-loop.md` (faz makinesi, bütçe
+  ledger'ı, steer, iptal semantiği + senaryo 10 ölçüleri), `tutorial-tools.md`
+  (executor hattı, risk/onay politikası, audit, CAS örnek akışı),
+  `tutorial-multiagent.md` (TaskDAG, kira gözcüsü, optimistic locking),
+  `tutorial-plugins.md` (SDK walkthrough), `configuration.md` (tam
+  `hermes.toml` referansı; `api_key_env` ADİ-alır sözleşmesi),
+  `troubleshooting.md` + `faq.md`.
+- **Lansman kiti** (kök + `docs/community/`): `RELEASE-NOTES-v1.0.md`
+  (faz özetleri kullanıcı diliyle; sayılar yalnız BENCHMARKS'ten),
+  `CONTRIBUTING.md` (dev-env kurulumu, `*>` dosya-log disiplini, commit
+  formatı), `SECURITY.md` (sorumlu ifşa + güvenlik modeli: deny-by-default,
+  allowlist'ler, SHA-256 audit zinciri), bağımsız `hermes.toml.example`
+  (alanlar `RuntimeConfig` ile doğrulandı), community şablonları
+  (`.github/ISSUE_TEMPLATE/` + `.github/PULL_REQUEST_TEMPLATE.md`'e
+  yerleştirildi; güvenlik bildirimi bilinçli olarak private advisory),
+  launch checklist (`docs/launch-checklist.md`).
+- **Benchmark karşılaştırma hattı cilası** (`scripts/bench-compare.ps1`):
+  üç latent hata onarıldı (UTF-8 BOM → PS 5.1 ANSI sayıp Türkçe dizgelerde
+  çöküyordu; tek-tırnak kaçışı parse hatasıydı; `Write-Error` EAP-Stop
+  altında belgelenen çıkış kodlarını engelliyordu) + PS 5.1 `[decimal]`
+  JSON parite paritesi + 10/10 kenar durum testi; `BENCHMARKS.md` final bakışı
+  (§7.7 bilinen sınırlar + §8 base-hermes protokol iskeleti).
+- **Sürüm:** workspace `0.1.0` → **`1.0.0`** (tek-nokta lockstep; semver
+  sözleşmesi `docs/release-ci-taslak.md` §3'te).
+- **CI:** nightly benchmark workflow'u (`bench-nightly.yml`; criterion
+  artifact'li), 3-OS release-LTO wasm link kanıtı (`release-link-proof.yml`),
+  release workflow'u (`release.yml`; v* tag + manuel kuru koşum).
+
+### Notlar
+
+- Bu sürümün baz çizgisi Phase 4 birleşimidir (1586 test); Phase 5 ile
+  workspace **1673 test / 0 hata**; clippy `-D warnings` + fmt temiz;
+  `wasm`/`otlp`/`email`/`plugin-cli` feature spot-check'leri yeşil.
+- Benchmark sayıları yerel Windows-GNU koşumlarındandır (makine bağlamı
+  BENCHMARKS.md §7'de); base-hermes (Python) karşılaştırma koşumu manuel
+  protokol adımlarıyla yapılacaktır (§8 iskeleti hazır).
+
 ## [Unreleased]
 
 ### Added — Phase 4 kampanyası (2026-12-08, 5 paralel iş akışı)

@@ -1,6 +1,7 @@
 # hermes-agent-rust
 
-Rust ile yazılan bir agent projesi. (Başlangıç iskeleti — geliştirme sürüyor.)
+**A native runtime for autonomous AI agents.** High-performance. Modular.
+Extensible. Built in Rust. *(v1.0 — 1673 test / 0 hata; testler offline koşar.)*
 
 > **Ana plan:** [PLAN.md](PLAN.md) — HERMES RUST master planı (vizyon, mimari, yol haritası, benchmark protokolü). Uygulama bu plana göre yürütülür.
 
@@ -11,33 +12,38 @@ Rust ile yazılan bir agent projesi. (Başlangıç iskeleti — geliştirme sür
 
 ## Features
 
-Kodda bugün çalışan yetenekler (benchmark iddiası yok — ölçüm protokolü
-[BENCHMARKS.md](BENCHMARKS.md)'de, sonuçlar henüz TBD):
+Kodda bugün çalışan yetenekler (ölçüm protokolü ve sayılar:
+[BENCHMARKS.md](BENCHMARKS.md) §7'de):
 
 - **Kanonik mesaj modeli** — sağlayıcı-bağımsız `Message`/`ContentBlock`/`ToolCall`
   tipleri ve `ModelProvider` + `Tool` temel trait'leri (`crates/hermes-core`).
-- **OpenAI-uyumlu provider adaptörü** — genel endpoint adapter'ı: wire katmanı,
-  elle çözülen SSE ayrıştırıcı, streaming normalize (chunk-boundary, keepalive),
-  secret redaction (`crates/hermes-provider-compatible`,
-  `crates/hermes-provider-openai`).
-- **Agent loop iskeleti** — TurnPhase state machine, bütçe sayaçları,
-  iptal/interrupt portları (`crates/hermes-agent`, `crates/hermes-state`).
-- **Tool altyapısı** — registry, JSON şema doğrulama, policy engine, audit
-  (`crates/hermes-tools`); dosya sistemi tool'ları (allowlist'li,
-  `crates/hermes-tool-filesystem`) ve çoklu-backend terminal
-  (`crates/hermes-tool-terminal`).
-- **SQLite kalıcılık** — session/turn kayıtları (`crates/hermes-storage`).
-- **Context engine** — bağlam bütçesi ve sıkıştırma iskeleti (`crates/hermes-context`).
-- **Skills registry** — agentskills.io uyumlu SKILL.md ayrıştırma, HARDLINE
-  manifest doğrulama, byte-stable index, içerik-adresli sürüm deposu ve
-  fail-closed rollback (`crates/hermes-skills`).
-- **Learning loop iskeleti** — outcome değerlendirme (kural tabanlı tekrar
-  sinyalleri), skill taslağı üretimi, dry-run doğrulama, **onay kapılı**
-  registry yazımı ve geri alınabilir yama (`crates/hermes-learning`).
-- **Scheduler** — TaskDAG, admission control, bounded queue, cancel scope
-  (`crates/hermes-scheduler`).
-- **Gözlemlenebilirlik** — isimli sayaçlar, ring-buffer latency histogramları
-  (p50/p95/p99), JSON snapshot ve tracing kurulumu (`crates/hermes-observability`).
+- **Provider adaptörleri + yönlendirme** — OpenAI-uyumlu, Anthropic, Google ve
+  OpenRouter adaptörleri; SSE streaming, fallback zinciri, idempotency dedupe
+  (`crates/hermes-provider-*`).
+- **Agent loop + multi-agent** — TurnPhase state machine, bütçe ledger'ı,
+  checkpoint/restore, iptal semantiği; TaskDAG orkestrasyonu, kira gözcüsü +
+  optimistic locking (`crates/hermes-agent`, `hermes-state`, `hermes-scheduler`).
+- **Tool altyapısı** — registry, JSON şema doğrulama, risk/onay politikası,
+  tamper-evident SHA-256 audit zinciri; dosya sistemi (allowlist), terminal,
+  web (deny-by-default), CDP browser, MCP client+server; paylaşımlı yazmalarda
+  CAS (`crates/hermes-tools`, `hermes-tool-*`).
+- **SQLite kalıcılık + dayanıklılık** — session/turn kayıtları, fault injection +
+  crash recovery testleri, 1000-session profili (`crates/hermes-storage`).
+- **Learning loop** — outcome değerlendirme, skill taslağı üretimi, review fork +
+  curator + lifecycle, onay kapılı registry yazımı ve geri alınabilir yama
+  (`crates/hermes-learning`).
+- **Gateway + mesaj platformları** — Telegram/Discord (Resume + Ed25519
+  Interactions)/Slack/Matrix/WhatsApp/email (SMTP+IMAP) adaptörleri + webhook/
+  REST/WS; API server `/v1/responses` + RBAC; ACP; voice STT/TTS
+  (`crates/hermes-gateway`, `hermes-api`, `hermes-voice`).
+- **WASM plugin sistemi + SDK** — wasmtime host (fuel muhasebesi, izin modeli,
+  async köprü), plugin SDK + `hermes plugin` CLI + örnek plugin'ler
+  (`crates/hermes-plugins`, [docs/17-plugin-sdk.md](docs/17-plugin-sdk.md)).
+- **Gözlemlenebilirlik** — p50/p95/p99 metrikler, JSON snapshot, tracing, OTLP
+  taşıyıcılar (feature `otlp`) (`crates/hermes-observability`).
+- **CLI UX** — `run`/`serve`/`models`/`bench`/`doctor`/`plugin`; exit kod
+  sözleşmesi (0/2/3/4/5), offline ortam tanılama
+  ([docs/quickstart.md](docs/quickstart.md)).
 
 ## Architecture
 
@@ -68,14 +74,22 @@ güvenlik: [SECURITY.md](SECURITY.md) · sürüm notları: [CHANGELOG.md](CHANGE
 ```bash
 git clone https://github.com/eminalikonukoglu/hermes-agent-rust.git
 cd hermes-agent-rust
-cargo build
+cargo build --release -p hermes-runtime
 ```
+
+Beş dakikada ilk agent: **[docs/quickstart.md](docs/quickstart.md)** ·
+Docker: [docs/18-docker.md](docs/18-docker.md) ·
+Paketleme: `packaging/windows/` + `scripts/release.ps1`.
 
 ## Çalıştırma
 
 ```bash
-cargo run
+cargo run -p hermes-runtime --bin hermes -- run "Merhaba"
+cargo run -p hermes-runtime --bin hermes -- serve --bind 127.0.0.1:8080
 ```
+
+Tam komut referansı ve `hermes.toml` alan tabloları:
+[docs/configuration.md](docs/configuration.md). Ortam tanılama: `hermes doctor`.
 
 ## Test
 
@@ -83,9 +97,17 @@ cargo run
 cargo test
 ```
 
+## Dokümantasyon
+
+- **Başlangıç:** [docs/quickstart.md](docs/quickstart.md) · [docs/tutorial-agent-loop.md](docs/tutorial-agent-loop.md)
+- **Yetenekler:** [docs/tutorial-tools.md](docs/tutorial-tools.md) · [docs/tutorial-multiagent.md](docs/tutorial-multiagent.md) · [docs/tutorial-plugins.md](docs/tutorial-plugins.md) · [docs/17-plugin-sdk.md](docs/17-plugin-sdk.md)
+- **Yapılandırma:** [docs/configuration.md](docs/configuration.md) · [hermes.toml.example](hermes.toml.example)
+- **Sorun giderme:** [docs/troubleshooting.md](docs/troubleshooting.md) · [docs/faq.md](docs/faq.md)
+- **Katkı/Güvenlik/Lansman:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [RELEASE-NOTES-v1.0.md](RELEASE-NOTES-v1.0.md) · [docs/launch-checklist.md](docs/launch-checklist.md)
+
 ## Durum
 
-> Son güncelleme: 2026-12-08 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
+> Son güncelleme: 2026-12-09 · Detaylı plan: [PLAN.md](PLAN.md) §15 (fazlar) ve §22 (ilk 7 gün)
 
 - [x] Phase 0 — Teknik tasarım: 11/11 doküman merge'li (envanter, mimari, 10 modül tasarımı, ADR 0001–0007)
 - [x] Phase 1 — `hermes-core` ortak tip/trait sözleşmeleri (merge'li)
@@ -98,6 +120,7 @@ cargo test
 - [x] Phase 2 — Memory engine, browser CDP, MCP client+server, provider routing/fallback *(merge'li)*
 - [x] Phase 3 — Gateway platform adaptörleri (Telegram/Discord/Slack/Matrix/WhatsApp + webhook/REST/WS), WASM host (wasmtime), learning loop tamamı, cron scheduler, multi-agent kira gözcüsü + optimistic locking, `/v1/responses` + RBAC, ACP cancel, voice STT/TTS *(5 iş akışlı kampanya, merge'li)*
 - [x] Phase 4 — Production optimizasyonu: release benchmark yenilemesi (1 saat longrun 6700 turn/0 hata, sızıntı yok), senaryo 6/7/10, base-hermes karşılaştırma protokolü, security audit (audit hash zinciri + secret redaction + kotalar), 10K kural stresi, storage fault injection + crash recovery, OTLP taşıyıcıları (protobuf pivotu), WASM async köprü + gerçek wasm32 plugin hattı, tools CAS + Discord Resume/Interactions + email adapter + idempotency *(5 iş akışlı kampanya, merge'li — `EKSIKLER-FAZ4.md`)*
+- [x] Phase 5 — v1.0 lansmanı: release altyapısı (`scripts/release.ps1` + `packaging/windows/` + Docker üçlüsü + release smoke suit'i), plugin SDK + `hermes plugin` CLI + 3 örnek plugin (gerçek host'ta doğrulanır), `hermes doctor` + exit kod sözleşmesi + help cilası, quickstart + 4 tutorial + configuration/troubleshooting/FAQ, lansman kiti (RELEASE-NOTES, CONTRIBUTING, SECURITY, community şablonları, launch checklist), nightly bench + release-LTO link kanıtı CI'ları *(5 iş akışlı kampanya, merge'li — `EKSIKLER-FAZ5.md`; workspace 1.0.0, 1673 test)*
 
 ## Lisans
 

@@ -92,8 +92,16 @@
 
 ---
 
-## Entegrasyon (entegratör yapar)
+## Entegrasyon (entegratör yapar) — **KAPANDI (2026-12-09)**
 
-- Merge sırası: bitirme sırasına göre; her merge sonrası ilgili crate'lerin testleri main'de doğrulanır.
-- Kapanışta: tam workspace test + clippy -D warnings + fmt + feature spot-check'leri (wasm/email/otlp) + Cargo.lock + sürüm numarası kararı (0.1.0 → 1.0.0 önerisi) + PLAN/ROADMAP/README/CHANGELOG güncellemesi + push.
-- Zamanlama notu: N ile L'nin plugin CLI koordinasyonu — L lib'i önce/paralel bitirir, N wiring'i hizalar; çakışma yalnız `bin/hermes.rs`'in tek çağrı noktasında.
+- [x] Merge sırası: bitirme sırasına göre — **M `13946e8` → O `5742a07` → K `8ce1ef8` → L `2ad47f3` → N `3245d9c`** (5 merge, çakışmasız; sahiplik diff denetimi temiz: kimsenin yasak dosyasına dokunuşu yok).
+- [x] `plugin-cli` feature'ı varsayılana alındı (`crates/hermes-runtime/Cargo.toml` `default = ["plugin-cli"]`; N'nin wiring'i L'nin gerçek `hermes-plugins::cli` dispatch'iyle aktif).
+- [x] Tam workspace test: **1673 / 0 hata** (baz 1586 + Phase 5'in ~87 testi); clippy `--workspace --all-targets -D warnings` temiz; `cargo fmt --all --check` temiz.
+- [x] Feature spot-check'leri: `hermes-plugins --features wasm` **112**, `hermes-observability --features otlp` **46**, `hermes-gateway --features email` **190** — hepsi yeşil.
+- [x] Topluluk şablonları `.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md` + `.github/PULL_REQUEST_TEMPLATE.md`'e taşındı (git mv; security-report şablonu bilinçli olarak docs/community'de kaldı — private advisory).
+- [x] `.github/workflows/release.yml` yerleştirildi (K'nin taslağı + manuel kuru-koşum tetikleyicisi); nightly bench + 3-OS release-LTO wasm link kanıtı workflow'ları önceden ekliydi (`a4bd6d2`).
+- [x] Sürüm kararı: workspace **`0.1.0` → `1.0.0`** (tek-nokta lockstep; `Cargo.lock` `cargo update --workspace` ile senkron — bağımlılık sürümü değişikliği yok, yalnız üye sürümleri + `hermes-plugins` bağımlılık satırı).
+- [x] PLAN §15 / ROADMAP faz tablosu + kilometre taşları / README (Features gerçek kapsam + doc index + Durum) / CHANGELOG `[1.0.0] - 2026-12-09` güncellemeleri.
+- [x] Geri kalan entegratör işleri (bilinçli erteleme, ayrı pencere): tek-CGU release §7 etiket yenilemesi, `benchmarks/` veri taşıma, base-hermes (Python) manuel karşılaştırma koşumu (§8 protokolü hazır), M'nin quickstart/troubleshooting çıktı alıntılarının N sonrası CLI davranışıyla tek-commit hizalaması.
+
+- Zamanlama notu: N ile L'nin plugin CLI koordinasyonu — L lib'i önce/paralel bitirir, N wiring'i hizalar; çakışma yalnız `bin/hermes.rs`'in tek çağrı noktasında. *(Sonuç: N'nin feature-kapısı deseni sorunsuz işledi; hizalama gerekmedi.)*

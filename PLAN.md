@@ -809,13 +809,17 @@ Sonradan eklenmez — ilk günden tasarlanır.
 
 ### Phase 5 — Public Launch (2–3 hafta) — *v1.0 hedefi*
 
-- Public beta.
-- Release binaries.
-- Docker images.
-- Plugin SDK.
-- Tutorials.
-- Benchmark report.
-- Community launch.
+- Public beta. *(2026-12-09: CLI beta kalite kapısı — `hermes doctor`, exit kod sözleşmesi 0/2/3/4/5, friendly errors, help cilası)*
+- Release binaries. *(2026-12-09: `scripts/release.ps1` + `packaging/windows/package.ps1` + release smoke suit'i; `docs/release-ci-taslak.md` + `.github/workflows/release.yml`)*
+- Docker images. *(2026-12-09: multi-stage `Dockerfile` + compose + `docs/18-docker.md`; docker build --check doğrulamalı)*
+- Plugin SDK. *(2026-12-09: `hermes-plugins::sdk` + `::cli` + `hermes plugin` alt komutları + `examples/` 3 örnek + `docs/17-plugin-sdk.md`)*
+- Tutorials. *(2026-12-09: quickstart, agent-loop, tools, multi-agent, plugins, configuration, troubleshooting, FAQ)*
+- Benchmark report. *(BENCHMARKS.md §7 release ölçümleri + §7.7 bilinen sınırlar; §8 base-hermes protokol iskeleti — sayılar manuel koşumla gelir)*
+- Community launch. *(2026-12-09: RELEASE-NOTES-v1.0, CONTRIBUTING, SECURITY, community şablonları, launch checklist; workspace 1.0.0)*
+
+> Phase 5 kampanya kapanışı: 5 iş akışlı paralel düzen (K/L/M/N/O), merge'li —
+> `EKSIKLER-FAZ5.md` panosu. Workspace **1673 test / 0 hata**, clippy
+> `-D warnings` + fmt temiz.
 
 Bu takvim feature parity ve güvenlik testlerini atlamadan ilerlemek için bir planlama tahminidir; bütün messaging ve provider entegrasyonlarını tek geliştiricinin bu sürede tamamlaması garanti değildir.
 

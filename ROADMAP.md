@@ -20,7 +20,7 @@
 | **Phase 2** — Full Agent Runtime | Learning loop iskeleti + outcome evaluator + onay kapılı skill üretimi (`hermes-learning`), observability (metrik p50/p95/p99, tracing, snapshot) (`hermes-observability`) | ✅ | `phase2/*` kampanyasının 10 dalı merge'li (2026-12-05): memory engine ✅, browser (CDP) ✅, MCP ✅, provider routing/fallback ✅; tam workspace 1202 test |
 | **Phase 3** — Advanced Agent Ecosystem | Multi-agent, scheduler ileri işler, learning loop tamamı (review fork, curator, CLI), WASM plugins, gateway + messaging adapter'ları, API server, ACP, voice | ✅ | 5 iş akışlı kampanya merge'li (2026-12-08): gateway platform adaptörleri (Telegram/Discord/Slack/Matrix/WhatsApp + webhook/REST/WS) ✅, learning loop tamamı (review fork + curator + lifecycle) ✅, cron + at-most-once job store ✅, kira gözcüsü + optimistic locking ✅, `/v1/responses` + RBAC ✅, ACP session/cancel ✅, gerçek WASM host (wasmtime 51) ✅, voice STT/TTS HTTP backend'leri ✅, ilk benchmark raporu ✅ (`EKSIKLER.md` panosu; 5 dal, ~25 commit, ~11 bin satır) |
 | **Phase 4** — Production Optimization | Profiling, performance optimizasyonu, security audit, stress/fault injection, benchmark karşılaştırma, OTLP/telemetri taşıyıcıları, documentation | ✅ | 5 iş akışlı kampanya merge'li (2026-12-08): release benchmark yenilemesi + senaryo 6/7/10 (longrun 6700 turn/0 hata; fallback 10/10; iptal p50 0.085 ms) ✅, `hermes-bench-compare/v1` protokolü + `hermes bench --compare` ✅, audit hash zinciri + secret redaction + resource kotaları ✅, 10K kural stresi ✅, storage fault injection + crash recovery ✅, OTLP taşıyıcıları (doğrudan protobuf pivotu; head-sampling, batch drop/block) ✅, WASM async köprüsü + gerçek wasm32 örnek plugin + compat matrisi ✅, tools CAS + Discord Resume/Interactions (Ed25519) ✅, email adapter + idempotency dedupe ✅ (`EKSIKLER-FAZ4.md` panosu; 5 dal, ~33 commit) |
-| **Phase 5** — Public Launch | Public beta, release binaries, Docker, plugin SDK, tutorials, benchmark raporu, community | ⬜ | v1.0 hedefi |
+| **Phase 5** — Public Launch | Public beta, release binaries, Docker, plugin SDK, tutorials, benchmark raporu, community | ✅ | 5 iş akışlı kampanya merge'li (2026-12-09): release altyapısı (`release.ps1` + `packaging/windows/` + Dockerfile/compose + release smoke suit'i) ✅, plugin SDK + `hermes plugin` CLI + 3 örnek plugin ✅, `hermes doctor` + exit kod sözleşmesi + CLI lib taşıması ✅, quickstart + 4 tutorial + configuration/troubleshooting/FAQ ✅, lansman kiti (RELEASE-NOTES/CONTRIBUTING/SECURITY/`hermes.toml.example`/community şablonları/launch checklist) ✅, workspace 1.0.0 · 1673 test (`EKSIKLER-FAZ5.md` panosu) |
 
 ## Kilometre taşları (PLAN §22 ile hizalı)
 
@@ -31,7 +31,7 @@
 - [x] Phase 2 kapanışı — memory engine, browser, MCP, provider routing/fallback
 - [x] Phase 3 — multi-agent + tam learning loop + gateway/API/plugin ekosistemi *(2026-12-08: 5 iş akışı merge'li; gerçek WASM host, cron, platform adaptörleri, `/v1/responses`, ilk benchmark raporu)*
 - [x] Phase 4 — ölçülebilir optimizasyon + benchmark karşılaştırması *(2026-12-08: release bench yenilemesi, senaryo 6/7/10, security audit + stres + fault injection, OTLP, WASM derinleştirme, tools CAS; 5 iş akışı merge'li)*
-- [ ] Phase 5 — v1.0 lansmanı
+- [x] Phase 5 — v1.0 lansmanı *(2026-12-09: 5 iş akışlı kampanya merge'li; release altyapısı + Docker, plugin SDK + örnekler, doctor + CLI UX + exit kod sözleşmesi, tutorial'lar + lansman kiti; workspace 1.0.0, 1673 test)*
 
 ## Kural hatırlatmaları
 
