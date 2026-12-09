@@ -1,0 +1,58 @@
+HERMES RUST — Windows kurulum notu
+===================================
+
+Paket içeriği
+-------------
+- hermes.exe              : `hermes` CLI ikilisi (release derlemesi)
+- hermes.toml.example     : örnek çalışma zamanı yapılandırması
+- MANIFEST.txt            : dosya listesi (boyut + SHA-256)
+- SHA256SUMS.txt          : bütünlük doğrulama dosyası
+- LICENSE                 : proje lisansı (MIT OR Apache-2.0)
+- INSTALL.txt             : bu dosya
+
+Kurulum (3 adım)
+----------------
+1) Zip'i bir klasöre çıkarın (ör. C:\Tools\hermes).
+2) İkiliyi doğrulayın:
+
+     .\hermes.exe --version        # sürümü basar
+     .\hermes.exe models           # aktif provider/model yüzeyi
+
+   (İlk çalıştırmada Windows Defender SmartScreen uyarı çıkarsa
+   "Daha fazla bilgi > Yine de çalıştır" ile onaylanır.)
+
+3) Yapılandırma:
+
+     Copy-Item hermes.toml.example hermes.toml
+     # hermes.toml'u düzenleyin: model / base_url / api_key_env
+
+   api_key_env alanı anahtarın DEĞERİNİ değil, anahtarı TUTAN ortam
+   değişkeninin ADINI alır:
+
+     $env:HERMES_GLM_API_KEY = "<anahtarınız>"   # adını config'ten eşleştirin
+
+İlk koşum
+---------
+- Config dosyası YOKSA hermes offline mock provider ile çalışır:
+
+     .\hermes.exe run "ilk görev"
+
+- API sunucusu (OpenAI-uyumlu uçlar):
+
+     .\hermes.exe serve            # varsayılan 127.0.0.1:4096
+     # farklı port: .\hermes.exe serve --bind 127.0.0.1:4097
+
+Bütünlük doğrulaması (opsiyonel)
+--------------------------------
+    Get-Content SHA256SUMS.txt | ForEach-Object {
+        $parts = $_ -split '  ', 2
+        $actual = (Get-FileHash $parts[1].Trim() -Algorithm SHA256).Hash.ToLower()
+        if ($actual -ne $parts[0]) { Write-Warning "uymadı: $($parts[1])" }
+    }
+
+Sorun giderme
+-------------
+- "vcruntime eksik" benzeri hata: bu derleme GNU (MinGW) zinciriyledir ve
+  MSVC çalışma zamanı DLL'i BEKLEMEZ; sorun yaşıyorsanız lisans dosyasındaki
+  depo bağlantısından sorun bildirin.
+- Port çakışması (4096 dolu): `--bind 127.0.0.1:<boş-port>` kullanın.
