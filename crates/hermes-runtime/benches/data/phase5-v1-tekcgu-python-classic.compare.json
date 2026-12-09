@@ -1,0 +1,56 @@
+{
+  "schema": "hermes-bench-compare/v1",
+  "side": "python",
+  "generated_at_utc": "2026-12-09T14:29:38Z",
+  "profile": "CPython 3.14.6, default",
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cores": 28
+  },
+  "notes": "ortam: scripts/py/requirements-pybench.txt (minimal import zinciri; kurulum ölçüm yolu dışıdır, ölçülen tüm yollar ağsızdır); yuk: toplam 439 süreç, python.x5 adet (koşum başı örneği; bu süreç pid 35096); interpreter: CPython 3.14.6 (default derleme, GIL açık); HERMES_HOME: geçici profil (kullanıcı gerçek ~/.hermes'ine yazılmadı); HERMES_DISABLE_LAZY_INSTALLS=1 (geç kurulum alt süreçleri engelli); dag_orchestration ölçülmedi: base-hermes'te DAG/dalga zamanlayıcı yok (bkz. betik docstring eşleme tablosu); SQLite journal_mode=DELETE (3.50.4 WAL-reset uyarısı; embedded runtime eski); base-hermes salt-okunur import: 7.8 s keşif, örnek dışı",
+  "scenarios": [
+    {
+      "id": "tool_dispatch",
+      "unit": "ms/op",
+      "samples": 100,
+      "p50": 1.7621000006329268,
+      "p95": 2.6385000091977417,
+      "p99": 3.5422999935690314,
+      "mean": 1.893132999248337,
+      "lower_is_better": true
+    },
+    {
+      "id": "queue_tool_calls",
+      "unit": "ms/op",
+      "samples": 1000,
+      "p50": 20.983199996408075,
+      "p95": 23.687100008828565,
+      "p99": 24.88519999315031,
+      "mean": 21.09195829957025,
+      "lower_is_better": false,
+      "throughput_ops_per_sec": 471.42642038038315
+    },
+    {
+      "id": "queue_messages",
+      "unit": "ms/batch",
+      "samples": 10,
+      "p50": 6.117699987953529,
+      "p95": 6.406799977412447,
+      "p99": 6.406799977412447,
+      "mean": 6.155060004675761,
+      "lower_is_better": false,
+      "throughput_ops_per_sec": 162442.3533355908
+    },
+    {
+      "id": "memory_recall",
+      "unit": "ms/op",
+      "samples": 200,
+      "p50": 0.6951999966986477,
+      "p95": 1.1391000007279217,
+      "p99": 1.4505000144708902,
+      "mean": 0.8023334994504694,
+      "lower_is_better": true
+    }
+  ]
+}

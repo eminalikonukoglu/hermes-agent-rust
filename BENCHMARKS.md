@@ -122,16 +122,16 @@ regresyon takibi içindir.
 iş akışında üretildi (debug etiketli; sürümlenebilir artefakt:
 `crates/hermes-storage/tests/data/scenario4-persistence-debug.json`). Senaryo
 8'in tohumu (hibrit retrieval) klasik beşlide ölçülür; tam karma-yük profili
-(senaryo 9: browser + terminal) henüz yayınlanmadı. Karşılaştırma tablosu
-(HERMES RUST ↔ Python Hermes) Python tarafı ölçümü gelene kadar
-**doldurulmaz** — aşağıdaki iskelet bilinçli olarak boştur; protokol adımları
-§8'dedir:
+(senaryo 9: browser + terminal) henüz yayınlanmadı. Klasik beşlinin
+Python (base-hermes) karşılaştırması §8.1'de yayınlandı; aşağıdaki
+kullanıcı-dilli iskelet, orada karşılanmayan metrikler (Idle RAM, cold start,
+error rate, 1h stabilite) iki tarafta da ölçülmedikçe boş kalır:
 
 | Metrik | Yön | HERMES RUST | Referans | Fark |
 | --- | --- | --- | --- | --- |
 | Idle RAM | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
-| Tool dispatch (p50) | düşük iyi | §5 tablosu | ölçülmedi | ölçülmedi |
-| Throughput (tasks/sec) | yüksek iyi | §5 tablosu | ölçülmedi | ölçülmedi |
+| Tool dispatch (p50) | düşük iyi | §7.1 (0.002 ms) | §8.1 (1.762 ms) | ×979 (RUST avantajlı) |
+| Throughput (tasks/sec) | yüksek iyi | §7.1 (~558K/s) | §8.1 (~471/s) | ×1183 (RUST avantajlı) |
 | Cold start (ms) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
 | Error rate (%) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
 | 1h stabilite (latency drift) | düşük iyi | ölçülmedi | ölçülmedi | ölçülmedi |
@@ -260,10 +260,10 @@ v1.0.0 kümesinde `phase5-v1-tekcgu-classic.compare.json` (+ fault/cancel/
 longrun koşumlarının JSON/MD çıktıları); Phase 4 kümesinde
 `phase4-f-classic/fallback/cancel.compare.json`. `profile: "release"`
 etiketli; `notes` alanı boşken şemaya göre atlanır
-(`skip_serializing_if`). Python (base-hermes) tarafı ölçümü gelene kadar
-karşılaştırma tablosu **doldurulmaz** — §5'teki iskelet disiplini aynen
-geçerlidir; `hermes bench --compare RUST.json PYTHON.json` hattı hazırdır
-(docs/16 §3).
+(`skip_serializing_if`). Python (base-hermes) tarafı ölçümü §8.1'de
+yayınlandı (klasik beşli karşılıkları; `phase5-v1-tekcgu-python-classic
+.compare.json`); `hermes bench --compare RUST.json PYTHON.json` hattı bu
+koşumla uçtan uca doğrulandı (docs/16 §3).
 
 ### 7.7 Bilinen sınırlar (okuma rehberi)
 
@@ -305,13 +305,11 @@ tablodaki hücre bu sınırlar okunmadan tek başına alıntılanmaz (§1.6):
 
 ---
 
-## 8. base-hermes karşılaştırma — protokol iskeleti (sayılar manuel koşumla gelir)
+## 8. base-hermes karşılaştırma — protokol (adım listesi + yayınlanan ilk küme)
 
-Bu bölüm **bilinçli olarak sayısızdır**: Python (base-hermes) tarafı ölçümü
-manuel koşumla üretilir ve gelene kadar hiçbir karşılaştırma hücresi
-doldurulmaz (§1.6 tablo disiplini; uydurma sayı YOK). Normatif metrik
-kimlikleri, şema ve Python tarafı adımları docs/16 §3'tedir; buradaki iskelet
-operatöre **sırayı** sabitler:
+Bu bölüm karşılaştırma protokolünün **operatör sırasını** sabitler ve
+§8.1'de ilk yayınlanan Python koşumunu taşır. Normatif metrik kimlikleri,
+şema ve Python tarafı adımları docs/16 §3'tedir.
 
 1. **Adil koşum önşartı (§1.1):** aynı makine, aynı güç planı, benzer arka
    plan yükü; her iki taraf için koşum öncesi yük dürüstlük notu toplanır
@@ -324,7 +322,10 @@ operatöre **sırayı** sabitler:
    senaryolar koşulur; ham örneklerden nearest-rank p50/p95/p99 hesaplanır ve
    `hermes-bench-compare/v1` şemasına (`side: "python"`, `machine`,
    `profile: "CPython <sürüm>, default"`, `notes`) dökülür (docs/16 §3.5).
-   Çıktı `crates/hermes-runtime/benches/data/` altına sürümlenir.
+   Çıktı `crates/hermes-runtime/benches/data/` altına sürümlenir. Koşum
+   betiği: `scripts/py/bench_python_side.py` (base-hermes'i salt-okunur
+   import eder; offline disiplin + Rust↔Python eşleme tablosu betik
+   docstring'indedir).
 4. **Tablo üretimi (iki bağımsız gerçekleme, çapraz kontrol):**
    `scripts/bench-compare.ps1 -Rust <rust>.json -Python <python>.json -Out <tablo>.md`
    veya `hermes bench --compare <rust>.json <python>.json` (docs/16 §3.6).
@@ -335,6 +336,81 @@ operatöre **sırayı** sabitler:
    eşleşir. Fark katı tek yön raporlar: latency'de `python_p50/rust_p50`,
    throughput'ta `rust/python`; `>1` = RUST avantajlı.
 
-Karşılaştırma tablosunun yer tutucusu §5 sonundadır (iskelet; `ölçülmedi`
-hücreleri). İlk Python koşumu geldiğinde tablo §8.1 olarak buraya, protokol
-JSON'ları `benches/data/`'ya eklenir ve bu bölüm "yayınlandı" durumuna alınır.
+### 8.1 Yayınlanan ilk karşılaştırma — klasik beşli karşılıkları (2026-12-09 koşumu)
+
+**Koşum ortamı:** Rust ve Python aynı makinede (Windows / x86_64 · 28
+mantıksal çekirdek · paylaşımlı masaüstü) ayrı pencerelerde ölçüldü. Rust
+tarafı §7'nin v1.0.0 tek-CGU release kümesidir (2026-12-09T12:46:23Z).
+Python tarafı: **CPython 3.14.6, default** (GIL açık) · koşum zamanı
+2026-12-09T14:29:38Z · offline (bench/echo aracı, yerel SQLite, gerçek ağ
+yok; ölçülen hiçbir senaryo hattı ağ erişimi yapmaz).
+
+**Yük dürüstlük notu:** Python koşumu başında süreç örneği: toplam 439
+süreç, 5 python süreci (koşum süreci dâhil) — paylaşımlı masaüstünün sıradan
+arka plan yükü (tarayıcı/IDE/AV); derleme yükü yok. §7.7-3'ün "paylaşımlı
+makine, yöneltilmiş oranlar" uyarısı bu tablo için aynen geçerlidir: oranlar
+yönlendiricidir, mutlak sayılar makineden makineye oynar.
+
+**Python tarafı ölçüm noktaları (karşılık eşlemesi):** `tool_dispatch` =
+`tools.calls.handle_function_call` tam hattı (arg coercion → alias → Tool
+Search bridge → middleware → guard → registry dispatch; mock echo'nun
+karşılığı olarak registry'e kayıtlı `bench_echo` aracı); `queue_tool_calls` =
+aynı hatta 10 worker-thread üzerinden paylaşılan 1.000 çağrı
+(base-hermes'in kendi eşzamanlı tool executor'u da thread havuzuyla koşar);
+`queue_messages` = json.dumps/loads + `asyncio.Queue(64)` pompası (Rust
+tarafının serde_json + bounded mpsc(64) pump'ının yığın-ilkel karşılığı;
+gateway platform pompası ağ bağlantısı ister → kullanılmadı);
+`memory_recall` = `persistence/sqlite` FTS5 `search_messages` (200 tohum
+mesaj + 200 sorgu; Rust'ın bellek-içi SQLite FTS5 retrieval'ının
+karşılığı). Eşleme tablosu ve offline disiplin
+`scripts/py/bench_python_side.py` docstring'indedir.
+
+**Ortam dürüstlük notu:** base-hermes bu makinede PM ortamıyla kurulmamıştı;
+betik yalnız ölçülenecek modüllerin import zincirini kapatan **minimal pip
+seti** kullandı (`scripts/py/requirements-pybench.txt`; sürümler base-hermes
+`uv.lock` pinlerinden). Kurulum, ölçümün değil inşanın parçasıdır (Rust
+tarafında cargo'nun crates.io erişimiyle aynı statüde); ölçülen hiçbir yol
+ağa çıkmaz. Tam PM ortamıyla yeniden ölçüm yapılırsa etiket
+`CPython 3.14.6, PM venv` olarak yenilenir.
+
+**Protokol artefaktları (sürümlü):**
+`crates/hermes-runtime/benches/data/phase5-v1-tekcgu-classic.compare.json`
+(rust) + `phase5-v1-tekcgu-python-classic.compare.json` (python; ham
+örnekler `phase5-v1-tekcgu-python-classic.raw.json`) + tablo
+`phase5-v1-tekcgu-compare-table.md` (`scripts/bench-compare.ps1` çıktısı).
+Çapraz kontrol: `hermes bench --compare` (Rust okuyucusu) Python
+dosyasını aynı doğrulama kurallarıyla kabul etti ve özdeş sayıları
+üretti (docs/16 §3.6 iki-gerçekleme kuralı).
+
+| Metrik | Birim | Yön | RUST p50 | RUST p95 | PYTHON p50 | PYTHON p95 | Fark katı |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| tool_dispatch | ms/op | ↓ (düşük iyi) | 0.002 | 0.002 | 1.762 | 2.639 | 978.944 |
+| queue_tool_calls | ms/op | ↑ (yüksek iyi) | 0.010 | 0.022 | 20.983 | 23.687 | 1183.057 |
+| queue_messages | ms/batch | ↑ (yüksek iyi) | 0.632 | 0.790 | 6.118 | 6.407 | 9.565 |
+| memory_recall | ms/op | ↓ (düşük iyi) | 0.409 | 0.829 | 0.695 | 1.139 | 1.700 |
+| dag_orchestration | ms/cycle | ↓ (düşük iyi) | 0.186 | 0.215 | ölçülmedi | ölçülmedi | ölçülmedi |
+
+> **dag_orchestration (Python) ölçülmedi:** base-hermes'te DAG/dalga
+> zamanlayıcı bileşeni yoktur; mevcut orkestrasyon gerçeklemesi
+> (`delegate_task` alt ajan sürüsü) her düğümü tam model çağrısına açar ve
+> birim olarak karşılaştırılamaz (ms/cycle ≠ dakika/batch). Kendi
+> yazdığımız bir dalga koşucusunu ölçmek base-hermes'i değil betiği ölçer
+> diye tercih edilmedi; kısmi karşılaştırma docs/16 §3.3 gereği geçerlidir.
+
+> **queue_tool_calls GIL notu:** Python tarafında 10 worker-thread
+> çekişmesi per-call p50'yi tekil dispatch'in ~12 katına çıkarır
+> (1.76 → 20.98 ms) ve toplam throughput'u tek-iplik sıralı koşumun bile
+> altına indirir (~471 op/s). Bu, ölçülen gerçek davranıştır:
+> base-hermes'in eşzamanlı tool yürütmesi de GIL altındaki thread
+> havuzudur. "10 paralel agent" senaryosunun Python karşılığı ölçeklenmez —
+> tabloyu okurken bu yön unutulmamalıdır.
+
+> **memory_recall kapsam notu:** iki taraf aynı SQLite FTS5 ailesini
+> kullanır ama hedef veri farklıdır (Rust: memory episode motoru; Python:
+> oturum mesaj arama). ×1,7 kat, "farklı motorların FTS5 retrieval
+> maliyeti" olarak okunmalıdır; birebir aynı veri modelinin kıyası
+> DEĞİLDİR.
+
+> **queue_messages kapsam notu:** ölçülen birim yığın ilkelidir
+> (serileştir + bounded kanal + ayrıştır); üstüne platform/gateway
+> protokolü binmez. ×9,6 kat motor-ilişkisiz yığın farkıdır.

@@ -17,6 +17,8 @@ Thumbs.db
 # Agent worktree yerelleri: crate-local CARGO_HOME + `*>` log disiplini
 # artıkları (yanlışlıkla commit'lenmemeli)
 /.cargo-home/
+# Python (base-hermes) ölçüm betiğinin izole venv'i (scripts/py/)
+/.venv-pybench/
 *.log
 
 # Paralel geliştirme worktree'leri
