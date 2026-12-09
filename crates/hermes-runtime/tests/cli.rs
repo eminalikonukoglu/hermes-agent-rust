@@ -121,17 +121,19 @@ fn run_with_explicit_config_honours_max_iterations() {
 
 #[test]
 fn serve_reports_bind_failure_with_context() {
-    // `hermes serve` artık gerçek sunucudur: geçersiz adres exit 1 + Türkçe
-    // bağlam verir (eski stub davranışı kalktı; olumlu yol `tests/serve.rs`
+    // `hermes serve` artık gerçek sunucudur: geçersiz adres Türkçe bağlam
+    // verir (eski stub davranışı kalktı; olumlu yol `tests/serve.rs`
     // içinde in-process doğrulanır).
+    // Phase 5 N exit sözleşmesi: adres/port bağlama kullanım hatasıdır → 2
+    // (eski genel hata kodu 1 sözleşmeyle değiştirildi).
     let cwd = temp_cwd("serve-bind-fail");
 
     let (stdout, stderr, code) = run_binary(&cwd, &["serve", "--bind", "999.999.999.999:1"]);
 
     assert_eq!(
         code,
-        Some(1),
-        "geçersiz adres exit 1 olmalı. stdout: {stdout}"
+        Some(2),
+        "geçersiz adres exit 2 (kullanım) olmalı. stdout: {stdout}"
     );
     assert!(
         stderr.contains("dinlenemedi"),

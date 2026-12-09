@@ -26,8 +26,10 @@
 //! `hermes` ikilisi (`src/bin/hermes.rs`) bu crate'ten üretilir:
 //! `hermes run "görev"` tek turn'i offline (mock provider) çalıştırır;
 //! `hermes serve` OpenAI-uyumlu API'yi (varsayılan `127.0.0.1:4096`) açar.
+//! CLI yüzeyi (help/hata/exit kod sözleşmesi, doctor) [`cli`] modülündedir.
 
 pub mod checkpoint;
+pub mod cli;
 pub mod config;
 pub mod context;
 pub mod gateway;
