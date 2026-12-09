@@ -52,14 +52,14 @@
 **Sahip:** `docs/` (yalnız YENİ dosyalar; mevcut doc'lara dokunma)
 
 - [x] Docs taraması: mevcut 01-18 doc'ları + README §16 hedef görünümü; tutorial'ların gerçeğe (API adları, komut çıktıları) dayanması için kod taraması
-- [ ] **`docs/quickstart.md`**: 5 dakikada ilk agent — kurulum (binary/kaynak), ilk `hermes.toml.example` satırları, `run`, `serve`, doğrulama
-- [ ] **`docs/tutorial-agent-loop.md`**: turn döngüsü, bütçe, checkpoint/restore, iptal (Phase 4 senaryo 10 verileriyle destekle)
+- [x] **`docs/quickstart.md`**: 5 dakikada ilk agent — kurulum (binary/kaynak), ilk `hermes.toml.example` satırları, `run`, `serve`, doğrulama
+- [x] **`docs/tutorial-agent-loop.md`**: turn döngüsü, bütçe, checkpoint/restore, iptal (Phase 4 senaryo 10 verileriyle destekle)
 - [x] **`docs/tutorial-tools.md`**: tool kaydı + policy/audit + paylaşımlı yazma CAS'i (J'nin `SharedWriteGate` sözleşmesi örneğiyle)
 - [x] **`docs/tutorial-plugins.md`**: L'nin SDK'sına walkthrough (L bitmeden iskelet yaz; API adları son kontrolde hizala)
 - [x] **`docs/tutorial-multiagent.md`**: TaskDAG orkestrasyonu, kira gözcüsü, optimistic locking (Phase 3/4 API'leriyle çalışan örnek akış)
 - [x] **`docs/configuration.md`**: tam `hermes.toml` referansı (her alan + env karşılığı + varsayılan; `api_key_env` ADİ-alır-değeri-değil sözleşmesi vurgusu; kaynak: runtime config struct'ları)
 - [x] **`docs/troubleshooting.md`** + **`docs/faq.md`**: yaygın hatalar (GNU toolchain, port çakışması, offline mock modu, checkpoint kilitlenmesi), SSS
-- [ ] Tutorial'ların tutarlılık denetimi: komut/çıktı örnekleri gerçek `hermes --help` çıktısıyla hizalanır (N'nin help cilasıyla koordinasyon notu)
+- [x] Tutorial'ların tutarlılık denetimi: komut/çıktı örnekleri gerçek `hermes --help` çıktısıyla hizalanır (N'nin help cilasıyla koordinasyon notu) — *M notu: quickstart/agent-loop çıktıları `hermes.exe --help` + config'siz `run` + `serve` smoke koşumuyla (2026-12-09, worktree debug build) doğrulandı; `doctor` ve `plugin` alt komutları bugün `unrecognized subcommand` — N/L wiring'iyle "planlanan komut" notları finalde teyit edilir*
 
 ## N — Public beta kalite kapısı (CLI UX) (`phase5/n-beta-quality`)
 
