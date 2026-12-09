@@ -1,0 +1,28 @@
+# base-hermes ölçüm betiğinin minimal import-zinciri bağımlılıkları.
+#
+# Amaç: `scripts/py/bench_python_side.py` yalnızca ölçeceği modüllerin
+# (tools.calls, persistence.sqlite) import zincirini kapatmak için gereken
+# tekerlekleri kurar. Sürümler base-hermes `uv.lock` pinlerinden alınmıştır.
+# TAM bir geliştirme ortamı değildir; tam ortam için:
+#   python -m pm.build_env --source . --out .venv --group dev --group test
+# Kurulum ağ erişimi gerektirir; ölçülen hiçbir yol ağa çıkmaz.
+ruamel.yaml==0.18.16
+ruamel-yaml-clib==0.2.15
+PyYAML==6.0.3
+python-dotenv==1.2.4
+tzdata==2025.3
+requests==2.34.2
+httpx==0.28.1
+packaging==26.3
+snowballstemmer==3.1.1
+anyio==4.15.1
+certifi==2026.10.19
+idna==3.20
+urllib3==2.8.0
+charset-normalizer==3.5.2
+sniffio==1.3.1
+psutil==7.2.2
+pydantic==2.14.1
+pydantic-core==2.50.1
+annotated-types==0.8.0
+typing-extensions==4.16.0
