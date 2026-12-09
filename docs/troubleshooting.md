@@ -105,6 +105,14 @@ Serve'i ağa açacaksanız `HERMES_API_TOKEN` set edin — set edilmediğinde
 sunucu **dev modu (auth YOK)** ile çalışır ve bunu başlangıç raporunda
 yazar.
 
+### `config okunamadı (<yol>): …` / `config ayrıştırılamadı (<yol>): …`
+
+`--config` (veya `-c`) **verildiyse dosya zorunludur** — bulunamazsa yukarıdaki
+biçimde hata verir. `--config` verilmediğinde çalışma dizinindeki
+`hermes.toml` denenir; **yoksa hata değil**, varsayılan profil (offline mock)
+kullanılır. Ayrıştırma hatasında (`config ayrıştırılamadı …`) TOML söz
+dizimini kontrol edin; bilinmeyen alanlar hata değildir (yoksayılır).
+
 ### `hermes serve` mock modunda kalıyor
 
 Serve backend seçimi **yalnız env'e** bakar (config dosyasını okumaz):
