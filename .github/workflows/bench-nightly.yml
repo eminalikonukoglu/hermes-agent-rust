@@ -1,0 +1,46 @@
+# Nightly benchmark koşumu — PLAN §21.5: benchmarksız performans iddiası yok.
+# Amaç: makro/mikro bench'lerde geriye gidiş (regression) sinyali toplamak.
+# NOT: CI runner'ları gürültülüdür; mutlak sayı BENCHMARKS.md'ye yazılmaz
+# (o tablolar yerel, etiketli koşumlardan gelir — docs/16 koşum pencere
+# protokolü). Bu workflow yalnız trend sinyali üretir.
+#
+# Başlangıçta bilgi amaçlı (continue-on-error); birkaç gece boyunca stabilliği
+# doğrulanınca zorunlu yapılacak.
+name: Nightly Bench
+
+on:
+  schedule:
+    # Her gece 04:00 UTC — standart CI trafiğinin sakin saati.
+    - cron: '0 4 * * *'
+  # Elle tetikleyip tablo/karşılaştırma hatasını test edebilmek için.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bench:
+    name: cargo bench (criterion, ubuntu)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Criterion bench'leri sample_size(10) + 1 sn ölçüm penceresiyle
+      # CI-dostu ölçekte yazıldı (bkz. crates/hermes-runtime/Cargo.toml
+      # yorumu). Dört bench hedefi de tek çağrıda koşar.
+      - run: cargo bench -p hermes-runtime
+      # Criterion çıktısını (target/criterion) trend incelemesi için sakla.
+      # Karşılaştırma protokolü ayrıdır: hermes bench --compare +
+      # scripts/bench-compare.ps1 (docs/16).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: criterion-${{ github.run_id }}
+          path: target/criterion
+          retention-days: 14
+          if-no-files-found: warn

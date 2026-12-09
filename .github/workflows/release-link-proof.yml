@@ -1,0 +1,63 @@
+# Release-LTO wasm bağlantı kanıtı — 3 OS.
+#
+# Yerel makinede MSVC linker yok; release profili (root Cargo.toml:
+# thin-LTO + codegen-units=1) yalnızca GNU zinciriyle yerelde koşuluyor.
+# Bu workflow, release profiliyle derlenen ve wasmtime'ı GERÇEKTEN
+# bağlayan (test ikilisi) ürünün üç işletim sisteminde de link
+# edilebildiğini kanıtlar:
+#   1) workspace release build → hermes ikilisi bağlanır + çalışır.
+#   2) hermes-plugins --features wasm release testleri → wasmtime
+#      object'leri test ikilisine bağlanır ve host davranışı doğrulanır.
+#
+# NOT: `hermes` ikilisi henüz hermes-plugins'a bağımlı değil (plugin CLI
+# wiring'i Phase 5/N'de). O wiring main'e indiğinde 2. adımın çıktısı
+# binary düzeyine taşınmalı (bu dosyadaki yorum güncellenir).
+#
+# Başlangıçta bilgi amaçlı (continue-on-error); üç OS'ta birer kez yeşil
+# koşu görülünce zorunlu yapılacak.
+name: Release Link Proof
+
+on:
+  schedule:
+    # Haftalık (Pazar 03:00 UTC) — release derimi pahalı, haftalık yeter.
+    - cron: '0 3 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Feature'lı derlemlerde incremental derlemeye güvenme önerisi
+  # (Phase 4 agent notu): feature bayrağı değişince incremental cache
+  # yanılgıya düşebilir.
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  link-proof:
+    name: release link (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # 1) Varsayılan feature'larla workspace release derimi: hermes
+      #    ikilisinin thin-LTO + tek-CGU profilde bağlandığını kanıtlar.
+      - run: cargo build --release --workspace --locked
+      # windows-runner'da ikili .exe uzantılıdır; tek bash adımı halleder.
+      - name: hermes --version (ikili çalışıyor mu?)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN="target/release/hermes.exe"; else BIN="target/release/hermes"; fi
+          "$BIN" --version
+      # 2) wasmtime bağlantı kanıtı: release profilde wasm feature'ı
+      #    açılmış test ikilisi gerçekten link edilir (sadece `check`
+      #    yeterli DEĞİL — link kanıtı binary istemez) ve I'nin compat
+      #    matrisi (Phase 4) davranışsal olarak koşulur.
+      - run: cargo test --release -p hermes-plugins --features wasm --locked
