@@ -31,9 +31,10 @@
 - [ ] `BENCHMARKS.md`: son koşum penceresinde yenilenen sayılar (varsa)
       bağlanır; §8 karşılaştırma tablosu hâlâ Python tarafı yoksa boş
       kalır (uydurma sayı YOK).
-- [ ] Test sayısı: RELEASE-NOTES/README'de sayı kullanılacaksa güncel
-      workspace koşumundan alınır (Phase 4 birleşimi baz: 1.586; Phase 5
-      merge'leriyle artar).
+- [x] Test sayısı: RELEASE-NOTES/README'de sayı kullanılacaksa güncel
+      workspace koşumundan alınır (v1.0.0 entegrasyonu: **1.673** — Phase 4
+      birleşimi 1.586 baz + Phase 5'in ~87 testi; README/RELEASE-NOTES
+      güncellendi).
 
 ## 2. Etiketleme (tag)
 

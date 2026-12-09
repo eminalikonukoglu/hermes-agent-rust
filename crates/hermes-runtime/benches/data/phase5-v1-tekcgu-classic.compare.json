@@ -1,0 +1,65 @@
+{
+  "schema": "hermes-bench-compare/v1",
+  "side": "rust",
+  "generated_at_utc": "2026-12-09T12:46:23Z",
+  "profile": "release",
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cores": 28
+  },
+  "scenarios": [
+    {
+      "id": "tool_dispatch",
+      "unit": "ms/op",
+      "samples": 100,
+      "p50": 0.0018,
+      "p95": 0.002,
+      "p99": 0.0063,
+      "mean": 0.02408799999999987,
+      "lower_is_better": true
+    },
+    {
+      "id": "queue_tool_calls",
+      "unit": "ms/op",
+      "samples": 1000,
+      "p50": 0.0097,
+      "p95": 0.022099999999999998,
+      "p99": 0.0771,
+      "mean": 0.012684800000000008,
+      "throughput_ops_per_sec": 557724.4841048522,
+      "lower_is_better": false
+    },
+    {
+      "id": "queue_messages",
+      "unit": "ms/batch",
+      "samples": 10,
+      "p50": 0.6317999999999999,
+      "p95": 0.7898999999999999,
+      "p99": 0.7898999999999999,
+      "mean": 0.6435000000000001,
+      "throughput_ops_per_sec": 1553832.5279301398,
+      "lower_is_better": false
+    },
+    {
+      "id": "memory_recall",
+      "unit": "ms/op",
+      "samples": 200,
+      "p50": 0.40890000000000004,
+      "p95": 0.829,
+      "p99": 1.0207,
+      "mean": 0.5087335,
+      "lower_is_better": true
+    },
+    {
+      "id": "dag_orchestration",
+      "unit": "ms/cycle",
+      "samples": 50,
+      "p50": 0.18560000000000001,
+      "p95": 0.2155,
+      "p99": 0.3449,
+      "mean": 0.19188000000000005,
+      "lower_is_better": true
+    }
+  ]
+}

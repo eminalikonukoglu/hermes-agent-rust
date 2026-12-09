@@ -115,20 +115,20 @@ topluluk şablonları, lansman kontrol listesi).
 ## 4. Performans: ölçülmüş olan (yalnız protokol sayıları)
 
 Kaynak: [BENCHMARKS.md](BENCHMARKS.md) §7 (release profili, tek makine,
-offline; koşum 2026-12-08; protokol ayrıntıları ve **bilinen sınırlar** için
-o belgeye bakın — özellikle §7.7):
+offline; **v1.0.0 tek-CGU yenileme kümesi**, koşum 2026-12-09; protokol
+ayrıntıları ve **bilinen sınırlar** için o belgeye bakın — özellikle §7.7):
 
 | Ölçüm | Değer |
 | --- | --- |
-| Tek tool çağrısı (tam executor hattı, p50) | 0.005 ms/op |
-| Toplu tool akışı | ~438.000 tool call/s |
-| Toplu mesaj akışı (1.000 küçük JSON) | ~1.497.000 mesaj/s |
-| Hibrit memory recall (p50) | 0.379 ms/op |
-| 110 düğümlük DAG döngüsü (p50) | 0.180 ms/cycle |
-| Criterion: echo tool çağrısı (medyan) | 1.980 µs/call |
-| 1 saat kesintisiz koşum | 6.700 turn / **0 hata**; turn p50 ~3 ms |
-| Bellek (1 saat) | working set 6,9 → 7,4 MB (+0,543 MB/saat; plato) |
-| İptal gecikmesi (p50) | 0.085 ms |
+| Tek tool çağrısı (tam executor hattı, p50) | 0.002 ms/op |
+| Toplu tool akışı | ~558.000 tool call/s |
+| Toplu mesaj akışı (1.000 küçük JSON) | ~1.554.000 mesaj/s |
+| Hibrit memory recall (p50) | 0.409 ms/op |
+| 110 düğümlük DAG döngüsü (p50) | 0.186 ms/cycle |
+| Criterion: echo tool çağrısı (medyan, bench profili) | 3.903 µs/call *(CGU16 kümesine göre yavaş — bkz. BENCHMARKS §7.2 dürüst yön notu)* |
+| 1 saat kesintisiz koşum | 7.012 turn / **0 hata**; turn p50 ~2,3 ms |
+| Bellek (1 saat) | working set 7,4 → 7,9 MB (+0,543 MB/saat; plato) |
+| İptal gecikmesi (p50) | 0.056 ms |
 | Provider timeout/fallback kurtarma | 10/10 koşum |
 
 Yorum disiplini: sayılar mock provider/tool ile **motor masrafını** ölçer;

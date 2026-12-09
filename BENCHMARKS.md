@@ -143,64 +143,68 @@ iş akışında üretildi (debug etiketli; sürümlenebilir artefakt:
 7. Lock contention → 8. Cache effectiveness → 9. Memory layout →
 10. Backpressure ve bounded queues.
 
-## 7. Sonuçlar — Phase 4 "F" release kümesi (PLAN §13 senaryo 1–3/5 + 6/7/10)
+## 7. Sonuçlar — v1.0.0 tek-CGU release kümesi (Phase 4 F kümesinin yenilemesi; PLAN §13 senaryo 1–3/5 + 6/7/10)
 
 **Koşu ortamı:** Windows / x86_64 · 28 mantıksal çekirdek · Rust 1.100.1
 (`stable-x86_64-pc-windows-gnu`) · **profil: release** (opt-level 3,
-`lto="thin"`; koşum binary'si `codegen-units=16` env override ile derlendi —
-yürütme duvarı notu BENCHMARKS §7 başına ve docs/16 §5'e taşınır) · koşum
-zamanı 2026-12-08T13:06–13:32Z · tek makine, offline (mock provider/tool,
+`lto="thin"`, `codegen-units=1` — kök profilinin kendisi; **env override
+YOK**: bu küme lansman binary'sinin gerçek derleme seçenekleriyle ölçüldü) ·
+koşum zamanı 2026-12-09T12:46–13:57Z · tek makine, offline (mock provider/tool,
 bellek-içi SQLite, gerçek ağ yok).
 
-**Yük dürüstlük notu:** her koşumun başında gözlenen `cargo,rustc` süreç
-sayısı 3–4 idi ve bunlar düşük CPU'lu (atil/bekleyen) süreçlerdi — ölçüm
-pencerelerinde fiilî derleme yükü yoktu. Criterion koşumunda tek seferlik
-transient arıza (1. deneme 1,1 dk'da sessiz ölüm) sonrası 2. deneme
-tamamlandı; derleme artımlıdır, ölçüme karışmaz.
+**Yük dürüstlük notu:** pencerede tek koşum yürütüldü; klasik beşli başında
+`cargo,rustc` süreç sayısı **0** örneklendi (fiilî derleme yükü yok).
+Criterion ve longrun başında ayrı süreç örneği alınmadı; longrun arka plan
+kabuğunda yalnızken diğer kabuklarda yalnız hafif dosya okuma yapıldı.
 
 **Komutlar:** `hermes bench [--fault|--cancel|--longrun] --json/--markdown/
---compare-json` (release binary, `target\release\hermes.exe`) +
+--compare-json` (release binary, `target\release\hermes.exe`, v1.0.0) +
 `cargo bench -p hermes-runtime`. Ham çıktılar
-`crates/hermes-runtime/benches/data/phase4-f-*.json/.md` (+ `.compare.json`
-protokol tarafı, `hermes-bench-compare/v1`) altında sürümlenir.
+`crates/hermes-runtime/benches/data/phase5-v1-tekcgu-*.json/.md`
+(+ `.compare.json` protokol tarafı, `hermes-bench-compare/v1`) altında
+sürümlenir. Önceki küme (Phase 4 F; `codegen-units=16` env override'lı):
+`phase4-f-*` dosyaları kanıt olarak korunur; aşağıdaki tablolar yenilenen
+kümenin sayılarını taşır.
 
-### 7.1 Klasik beşli (CLI, release; koşum 2026-12-08T13:06:51Z)
+### 7.1 Klasik beşli (CLI, release; koşum 2026-12-09T12:46:23Z)
 
 | Senaryo | Operasyon | Örnek | p50 | p95 | p99 |
 | --- | --- | --- | --- | --- | --- |
-| tool_dispatch (§13-1) | tek tool çağrısı, tam executor hattı (ms/op) | 100 | 0.005 | 0.005 | 0.019 |
-| queue_tool_calls (§13-2) | paylaşımlı tool kuyruğu, 10 paralel agent (ms/op) | 1000 | 0.014 | 0.027 | 0.085 |
-| queue_messages (§13-5) | 1.000 küçük JSON mesaj pompası (ms/batch) | 10 | 0.661 | 0.716 | 0.716 |
-| memory_recall (§13-8 tohumu) | hibrit retrieval, bellek-içi SQLite (ms/op) | 200 | 0.379 | 0.767 | 0.847 |
-| dag_orchestration (§13-3 tohumu) | 110 düğümlük DAG döngüsü (ms/cycle) | 50 | 0.180 | 0.189 | 0.291 |
+| tool_dispatch (§13-1) | tek tool çağrısı, tam executor hattı (ms/op) | 100 | 0.002 | 0.002 | 0.006 |
+| queue_tool_calls (§13-2) | paylaşımlı tool kuyruğu, 10 paralel agent (ms/op) | 1000 | 0.010 | 0.022 | 0.077 |
+| queue_messages (§13-5) | 1.000 küçük JSON mesaj pompası (ms/batch) | 10 | 0.632 | 0.790 | 0.790 |
+| memory_recall (§13-8 tohumu) | hibrit retrieval, bellek-içi SQLite (ms/op) | 200 | 0.409 | 0.829 | 1.021 |
+| dag_orchestration (§13-3 tohumu) | 110 düğümlük DAG döngüsü (ms/cycle) | 50 | 0.186 | 0.215 | 0.345 |
 
-**Toplu akış throughput'u (aynı koşudan):** queue_tool_calls ~438.000
-tool call/s (§5 debug koşusu ~305.000 → ×1,44); queue_messages ~1.497.000
-mesaj/s (§5 ~347.000 → ×4,31). Debug→release oranları yönelticidir; profiller
-farklı derleme seçenekleri taşır.
+**Toplu akış throughput'u (aynı koşudan):** queue_tool_calls ~558.000
+tool call/s (CGU16 kümesi ~438.000 → ×1,27); queue_messages ~1.554.000
+mesaj/s (CGU16 ~1.497.000 → ×1,04).
 
 ### 7.2 Criterion mikro-bench (bench profili, opt-level 3; medyan değerler)
 
-| Bench | time (medyan) | §5 debug medyanı | Oran |
+| Bench | time (medyan) | CGU16 kümesi (Phase 4) | Değişim |
 | --- | --- | --- | --- |
-| tool_dispatch/echo_call | 1.980 µs/call | 11.85 µs | ×6,0 |
-| queue_tool_calls/agent_batch_100 | 185.6 µs/100 çağrı | 1.002 ms | ×5,4 |
-| queue_messages/pump_1000 | 639.0 µs/1000 mesaj | 3.466 ms | ×5,4 |
-| memory_recall/hybrid_retrieve | 737.2 µs/query | 1.802 ms | ×2,4 |
-| dag_orchestration/wave_cycle_100_plus_chain_10 | 207.6 µs/cycle | 661.6 µs | ×3,2 |
+| tool_dispatch/echo_call | 3.903 µs/call | 1.980 µs | ×1,97 yavaş |
+| queue_tool_calls/agent_batch_100 | 350.3 µs/100 çağrı | 185.6 µs | ×1,89 yavaş |
+| queue_messages/pump_1000 | 957.4 µs/1000 mesaj | 639.0 µs | ×1,50 yavaş |
+| memory_recall/hybrid_retrieve | 1.3132 ms/query | 737.2 µs | ×1,78 yavaş |
+| dag_orchestration/wave_cycle_100_plus_chain_10 | 299.8 µs/cycle | 207.6 µs | ×1,44 yavaş |
 
-Örneklem: sample_size 10, warm-up 300 ms, measurement 1 s. Outlier
-istatistikleri: her bench'te ≤2/10 mild; tek "high severe" outlier istatistiğidir,
-regresyon değildir (baseline karşılaştırması profiller arası olduğundan
-yöneltici okunur — criterion summary
-`benches/data/phase4-f-criterion-summary.txt`).
+Örneklem: sample_size 10, warm-up 300 ms, measurement 1 s (ham tam log:
+`benches/data/phase5-v1-tekcgu-criterion-full.log`). **Dürüst yön notu:**
+tek-CGU, CLI release binary'sini hızlandırırken (§7.1) criterion *bench
+profili* medyanlarını CGU16 kümesine göre tekdüze yavaşlattı (×1,4–2,0).
+Bu ölçülen bir yön değişimidir: "tek-CGU her yerde hızlı" iddiası
+YOKTUR. İki profil farklı derleme seçenekleri taşır; kullanıcı-dilli
+tablolar CLI ölçümüdür (§7.1), criterion tablosu regresyon takibidir
+(§7.7-4/5).
 
-### 7.3 Senaryo 7 — provider timeout + fallback zinciri (koşum 13:07:08Z; 10 koşum/durum)
+### 7.3 Senaryo 7 — provider timeout + fallback zinciri (koşum 2026-12-09T12:46:43Z; 10 koşum/durum)
 
 | Durum | Tespit p50 (ms) | Failover p50 (ms) | Deneme (p50) | Kurtaran koşum |
 | --- | --- | --- | --- | --- |
-| timeout (asılı birincil hedef; istemci bütçesi 250 ms → `Timeout` sınıfı) | 259.532 | 253.194 | 2.0 | 10/10 |
-| server_5xx (anlık 5xx → `Server` sınıfı; bir sonraki hedefe geçiş) | 0.000 | 0.001 | 2.0 | 10/10 |
+| timeout (asılı birincil hedef; istemci bütçesi 250 ms → `Timeout` sınıfı) | 253.435 | 253.768 | 2.0 | 10/10 |
+| server_5xx (anlık 5xx → `Server` sınıfı; bir sonraki hedefe geçiş) | 0.001 | 0.001 | 2.0 | 10/10 |
 | network_refused (bağlantı reddi → `Network` sınıfı) | 0.000 | 0.001 | 2.0 | 10/10 |
 | half_stream (akış açıldı, olaylar aktı, bağlantı koptu) | 0.001 | 0.001 | 1.0 | 0/10 (failover yok sözleşmesi) |
 
@@ -211,50 +215,51 @@ yöneltici okunur — criterion summary
 > (5xx→Server, bağlantı reddi→Network, asılı istek→istemci bütçesi,
 > yarı-yanıt→hata öğesi).
 
-### 7.4 Senaryo 10 — iptal + kurtarma (koşum 13:07:35Z; 5 probe, asılı 5 sn, iptal anı 100 ms)
+### 7.4 Senaryo 10 — iptal + kurtarma (koşum 2026-12-09T12:46:48Z; 5 probe, asılı 5 sn, iptal anı 100 ms)
 
 | Metrik | Değer |
 | --- | --- |
-| İptal gecikmesi p50/p95/p99 (ms) | 0.085 / 0.243 / 0.243 |
+| İptal gecikmesi p50/p95/p99 (ms) | 0.056 / 0.124 / 0.124 |
 | TurnCancelled event (5/5 probe) | true ×5 |
-| Checkpoint yeniden yükleme (ms) | 7.267 (başarılı) |
-| Restart tamamlanma (ms) | 6.194 (tamamlandı) |
+| Checkpoint yeniden yükleme (ms) | 7.143 (başarılı) |
+| Restart tamamlanma (ms) | 7.971 (tamamlandı) |
 
 ### 7.5 Senaryo 6 — uzun koşu stabilitesi
 
-**Tam koşum (1 saat, 3600 sn / 500 ms tick; koşum başlangıcı
-2026-12-08T14:35:31Z; ~60,1 dk; koşum öncesi 5 `cargo,rustc` süreci —
-tümü CPU≈0 atil, fiilî derleme yükü YOK: sessiz pencere):**
+**Tam koşum (1 saat, 3600 sn / 500 ms tick; 2026-12-09 ~12:58–13:57Z;
+longrun tek arka plan kabuğunda yalnız yürütüldü — sessiz pencere):**
 
 | Metrik | Değer (1 saat) | Pilot (300 sn) |
 | --- | --- | --- |
-| Örnek / turn tamamlandı/hata | 6700 · 6700/0 | 447 · 447/0 |
-| Turn gecikmesi p50 (ms) | 2.983 | 164.119 |
-| Turn gecikmesi p95 (ms) | 299.381 | 1.289.922 |
-| Turn gecikmesi p99 (ms) | 707.217 | 1.995.863 |
-| İlk yarı p50 → ikinci yarı p50 (ms) | 3.350 → 2.997 | 237.183 → 86.262 |
-| Latency drift (iki-yarı p50, %) | −10.531 | −63.631 |
-| Working set ilk/son/max (MB) | 6.9 / 7.4 / 7.4 | 6.9 / 6.9 / 6.9 |
-| Working set büyüme (MB/saat) | +0.543 | +0.468 |
+| Örnek / turn tamamlandı/hata | 7012 · 7012/0 | 584 · 584/0 |
+| Turn gecikmesi p50 (ms) | 2.258 | 2.592 |
+| Turn gecikmesi p95 (ms) | 398.529 | 533.070 |
+| Turn gecikmesi p99 (ms) | 631.607 | 666.599 |
+| İlk yarı p50 → ikinci yarı p50 (ms) | 2.283 → 2.260 | 2.630 → 2.572 |
+| Latency drift (iki-yarı p50, %) | −0.981 | −2.209 |
+| Working set ilk/son/max (MB) | 7.4 / 7.9 / 8.0 | 7.5 / 7.5 / 7.5 |
+| Working set büyüme (MB/saat) | +0.543 | +0.609 |
 | Checkpoint yazım hatası | 0 | 0 |
 
-> **Okuma:** steady-state turn p50 ~3 ms (pilotun 164 ms'lik p50'si ilk
-> turların ısınma etkisiydi; 1 saatlik pencerede ısınma örnekler içinde
-> erir). Kuyruk (p95 ~0,3 sn, p99 ~0,7 sn) checkpoint dosya yazımlarının
-> dosya-sistemi/AV etkileşimini taşır; turn başına yeni checkpoint dosyası
-> yazılır (`longrun-N` oturumları) — kalıcılık bütünlüğü için kasıtlıdır.
-> **Bellek: working set 6,9 → 7,4 MB (+0,543 MB/saat; 6.700 turda
-> plato) — sızıntı sinyali YOK.** Drift −%10,5: ikinci yarı p50 birinci
-> yarıdan hafif düşük (ısınma sonrası oturma); regressif büyüme sinyali YOK.
-> Hiçbir tur hata ile kapanmadı ve checkpoint hatası üretmedi — 1 saat
-> kesintisiz çalışma sözleşmesi sağlanır.
+> **Okuma:** steady-state turn p50 ~2,3 ms — CGU16 kümesindeki ~3,0 ms'den
+> düşük; pilotun ısınma p50'si bu kümede görünmüyor (pilot 2,6 ms ile
+> başladı, tam koşum 2,3 ms'ye oturdu). Kuyruk (p95 ~0,4 sn, p99 ~0,6 sn)
+> checkpoint dosya yazımlarının dosya-sistemi/AV etkileşimini taşır; turn
+> başına yeni checkpoint dosyası yazılır (`longrun-N` oturumları) —
+> kalıcılık bütünlüğü için kasıtlıdır. **Bellek: working set 7,4 → 7,9 MB
+> (+0,543 MB/saat; plato) — sızıntı sinyali YOK.** Drift **−%0,98**
+> (CGU16 kümesinde −%10,5 idi; bu kümede ilk/ikinci yarı p50 neredeyse
+> özdeş — daha sıkı stabilite). 7012 turun tamamı hatasız kapandı ve
+> checkpoint hatası üretmedi — 1 saat kesintisiz çalışma sözleşmesi
+> v1.0.0 binary'siyle de sağlanır.
 
 ### 7.6 Karşılaştırma protokolü (`hermes-bench-compare/v1`)
 
 Rust tarafı protokol JSON'ları her koşumla üretildi (`--compare-json`):
-`phase4-f-classic.compare.json`, `phase4-f-fallback.compare.json`,
-`phase4-f-cancel.compare.json` (+ longrun pilot/tam koşum). `profile:
-"release"` etiketli; `notes` alanı boşken şemaya göre atlanır
+v1.0.0 kümesinde `phase5-v1-tekcgu-classic.compare.json` (+ fault/cancel/
+longrun koşumlarının JSON/MD çıktıları); Phase 4 kümesinde
+`phase4-f-classic/fallback/cancel.compare.json`. `profile: "release"`
+etiketli; `notes` alanı boşken şemaya göre atlanır
 (`skip_serializing_if`). Python (base-hermes) tarafı ölçümü gelene kadar
 karşılaştırma tablosu **doldurulmaz** — §5'teki iskelet disiplini aynen
 geçerlidir; `hermes bench --compare RUST.json PYTHON.json` hattı hazırdır
@@ -276,12 +281,14 @@ tablodaki hücre bu sınırlar okunmadan tek başına alıntılanmaz (§1.6):
    çekirdekli paylaşımlı bir Windows makinesidir; mutlak sayılar koşudan
    koşua oynar. Bu yüzden §5 (debug) ↔ §7 (release) karşılaştırmaları **oran
    olarak yönelticidir**; profiller farklı derleme seçenekleri taşır (§7.1).
-4. **Ölçüm binary'si tek-CGU notu:** §7 koşumları `codegen-units=16` env
-   override ile derlenen binary ile yapıldı; `lto="thin"` + varsayılan CGU
-   sayısıyla yenileme entegratör release penceresine kalmıştır (docs/16 §5
-   duvar notu). Binary üretim seçimi ile çalışma zamanı davranışı arasındaki
-   yön **ölçülmeden söylenmez**; yenileme koşusu geldiğinde §7 başlığı
-   güncellenir.
+4. **Ölçüm binary'si tek-CGU yenilemesi yapıldı (2026-12-09):** §7 tabloları
+   artık lansman profilinin gerçek derleme seçenekleriyle (override'sız,
+   `codegen-units=1`) ölçüldü. Sonuç profille ayrışır: CLI release binary'si
+   hızlandı (§7.1), criterion bench profili CGU16 kümesine göre tekdüze
+   yavaşladı (§7.2 — dürüst yön notu orada). "Tek-CGU her yerde hızlı"
+   iddiası YOKTUR; tabloların taşıdığı etiket bu kümenin kendisidir.
+   Phase 4'ün CGU16 kümesi `phase4-f-*` dosyalarında karşılaştırma bazlarıyla
+   korunur.
 5. **Criterion örneklemesi küçük:** `sample_size 10` — criterion tablosu
    regresyon takibi içindir; yayın protokolü CLI tablosudur (§4).
 6. **Policy karar yolu O(kural):** G'nin 10K-kural stresi doğrusal taramanın

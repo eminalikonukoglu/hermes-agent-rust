@@ -1,0 +1,156 @@
+{
+  "schema": "hermes-fallback-report/v1",
+  "meta": {
+    "generated_at_epoch_ms": 1796820403441,
+    "generated_at_utc": "2026-12-09T12:46:43Z",
+    "os": "windows",
+    "arch": "x86_64",
+    "profile": "release",
+    "parallelism": 28,
+    "protocol": "nearest-rank p50/p95/p99; ortalamalar yalnız referans (PLAN §13/§21.5)"
+  },
+  "params": {
+    "runs_per_case": 10,
+    "timeout_hold_ms": 5000,
+    "timeout_budget_ms": 250
+  },
+  "healthy_baseline_ms": 0.0003,
+  "cases": [
+    {
+      "fault": "timeout",
+      "description": "asılı birincil hedef; istemci bütçesi aşımı → Timeout sınıfı",
+      "fault_detection_ms": 253.43490000000003,
+      "failover_ms": 253.7683,
+      "attempts_p50": 2.0,
+      "recovered_runs": 10,
+      "runs": 10,
+      "samples_detection": [
+        251.6937,
+        264.7924,
+        261.1025,
+        253.43490000000003,
+        265.08759999999995,
+        251.2919,
+        251.51250000000002,
+        261.6823,
+        250.9921,
+        264.0297
+      ],
+      "samples_failover": [
+        266.755,
+        253.7683,
+        260.5461,
+        250.92249999999999,
+        250.93290000000002,
+        263.6947,
+        254.0865,
+        265.92470000000003,
+        251.6989,
+        251.1183
+      ],
+      "stream_events_before_error": null
+    },
+    {
+      "fault": "server_5xx",
+      "description": "anlık 5xx yanıtı → Server sınıfı; bir sonraki hedefe geçiş",
+      "fault_detection_ms": 0.0005,
+      "failover_ms": 0.0009,
+      "attempts_p50": 2.0,
+      "recovered_runs": 10,
+      "runs": 10,
+      "samples_detection": [
+        0.0012,
+        0.0006,
+        0.0005,
+        0.0005,
+        0.0005,
+        0.0006,
+        0.0005,
+        0.0005,
+        0.0005,
+        0.00039999999999999996
+      ],
+      "samples_failover": [
+        0.0015999999999999999,
+        0.0011,
+        0.0011,
+        0.001,
+        0.0011,
+        0.0009,
+        0.0009,
+        0.0009,
+        0.0009,
+        0.0009
+      ],
+      "stream_events_before_error": null
+    },
+    {
+      "fault": "network_refused",
+      "description": "bağlantı reddi → Network sınıfı; bir sonraki hedefe geçiş",
+      "fault_detection_ms": 0.00039999999999999996,
+      "failover_ms": 0.0012,
+      "attempts_p50": 2.0,
+      "recovered_runs": 10,
+      "runs": 10,
+      "samples_detection": [
+        0.0006,
+        0.0006,
+        0.00039999999999999996,
+        0.0005,
+        0.00039999999999999996,
+        0.0005,
+        0.00039999999999999996,
+        0.00039999999999999996,
+        0.00039999999999999996,
+        0.00039999999999999996
+      ],
+      "samples_failover": [
+        0.0029000000000000002,
+        0.0014,
+        0.0012,
+        0.0011,
+        0.0012,
+        0.0012,
+        0.0012,
+        0.0011,
+        0.0012,
+        0.0011
+      ],
+      "stream_events_before_error": null
+    },
+    {
+      "fault": "half_stream",
+      "description": "akış açıldı, olaylar aktı, bağlantı koptu (orta-akış failover yok)",
+      "fault_detection_ms": 0.0007999999999999999,
+      "failover_ms": 0.0007999999999999999,
+      "attempts_p50": 1.0,
+      "recovered_runs": 0,
+      "runs": 10,
+      "samples_detection": [
+        0.0049,
+        0.0009,
+        0.0007,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007,
+        0.0007999999999999999,
+        0.0007
+      ],
+      "samples_failover": [
+        0.0015,
+        0.0009,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0007999999999999999,
+        0.0009,
+        0.0007999999999999999
+      ],
+      "stream_events_before_error": 3.0
+    }
+  ]
+}

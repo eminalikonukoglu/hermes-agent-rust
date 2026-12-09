@@ -43,7 +43,7 @@ max_iterations = 8
 #   "auto" (varsayılan): onay istekleri otomatik onaylanır; YÜKSEK riskli
 #                         çağrılarda operatöre stderr uyarısı basılır.
 #   "deny"             : tüm onay istekleri reddedilir (güvenli mod).
-# CLI: --approval-mode auto|deny   Env: HERMES_APPROVAL_MODE
+# CLI: --approval auto|deny   Env: HERMES_APPROVAL_MODE
 # approval_mode = "auto"
 
 # system_prompt: model'e gönderilen sistem istemini ezer; verilmeyince
