@@ -61,18 +61,20 @@
 - [ ] **`docs/troubleshooting.md`** + **`docs/faq.md`**: yaygın hatalar (GNU toolchain, port çakışması, offline mock modu, checkpoint kilitlenmesi), SSS
 - [ ] Tutorial'ların tutarlılık denetimi: komut/çıktı örnekleri gerçek `hermes --help` çıktısıyla hizalanır (N'nin help cilasıyla koordinasyon notu)
 
-## N — Public beta kalite kapısı (CLI UX) (`phase5/n-beta-quality`)
+## N — Public beta kalite kapısı (CLI UX) (`phase5/n-beta-quality`) — **TAMAM**
 
 **Sahip:** `crates/hermes-runtime` (bin/hermes.rs + CLI modülleri + yeni testler; bench alanına dokunma)
 
-- [ ] Mevcut CLI yüzey taraması: tüm alt komutlar, hata yolları, exit kodları envanteri
-- [ ] **`hermes doctor`**: ortam tanılama — config dosyası bulunurluğu + şema kontrolü, model/base_url ayarlı mı, `api_key_env` adlı env tanımlı mı, checkpoint dizini yazılabilir mi, toolchain/OS bilgisi; **OFFLINE** (ağ erişimi yok); insaflu "tamam/uyarı/hata" raporu
-- [ ] **`--version` zenginleştirme**: crate sürümü + profil (debug/release) + opsiyonel build tarihi/commit (build-script env; yoksa atlanır)
-- [ ] **Hata mesajları cilası**: kullanıcı-dostu ipuçları — config yoksa quickstart'a yönlendirme, provider env eksikse env ADINI söyleme, port çakışmasında `--bind` önerisi; mevcut hata türlerini sarmalayan tek `friendly_error` katmanı
-- [ ] **Exit kod sözleşmesi**: 0 başarı / 2 kullanım / 3 config / 4 provider / 5 iç hata — doc + her kod için test
-- [ ] **Plugin alt komutlarının bağlanması**: `hermes plugin list|install|info|remove|new` — L'nin `hermes-plugins::cli` dispatch'ini `bin/hermes.rs`'e bağla (tek çağrı noktası; koordinasyon: L lib'i bitirmeden wiring iskeletini koy, sonra hizala)
-- [ ] Help cilası: tüm alt komutlarda tutarlı `--help` metinleri (kısa/uzun açıklamalar, örnekler)
-- [ ] İlk-açılış deneyimi: config bulunamadığında dostça yönlendirme mesajı + `doctor` önerisi; offline testler (doctor çıktı snapshot'ları, exit kodları, error sarmalayıcı) + clippy + fmt
+- [x] Mevcut CLI yüzey taraması: tüm alt komutlar, hata yolları, exit kodları envanteri (CLI lib'e taşındı: `hermes_runtime::cli`; bin ince shim)
+- [x] **`hermes doctor`**: ortam tanılama — config dosyası bulunurluğu + şema kontrolü, model/base_url ayarlı mı, `api_key_env` adlı env tanımlı mı (değer ASLA basılmaz), checkpoint dizini yazılabilir mi, toolchain/OS bilgisi; **OFFLINE** (ağ erişimi yok); insaflu "tamam/uyarı/hata" raporu; exit kodu en kötü kaleme göre (env enjeksiyonuyla deterministik snapshot testli: `tests/doctor.rs`)
+- [x] **`--version` zenginleştirme**: crate sürümü + profil (debug/release) + opsiyonel build tarihi/commit (build-time env `HERMES_BUILD_COMMIT`/`HERMES_BUILD_DATE`; yoksa atlanır — derlemeyi kırmaz; `option_env!`, build.rs yok)
+- [x] **Hata mesajları cilası**: kullanıcı-dostu ipuçları — config yoksa quickstart'a yönlendirme, provider env eksikse env ADINI söyleme, port çakışmasında `--bind` önerisi; mevcut hata türlerini sarmalayan tek `friendly_error` katmanı (`cli::errors::friendly_report`)
+- [x] **Exit kod sözleşmesi**: 0 başarı / 2 kullanım / 3 config / 4 provider / 5 iç hata — doc (`cli::errors` modül doc'u + kök `--help` kapanış bloğu) + her kod için test; eski genel hata kodu 1 sözleşmeyle değiştirildi (`tests/cli.rs` hizalandı)
+- [x] **Plugin alt komutlarının bağlanması**: `hermes plugin list|install|info|remove|new` — L'nin `hermes-plugins::cli` dispatch'i `bin/hermes.rs`'e bağlandı (tek çağrı noktası `cli::cmd_plugin`; clap trailing_var_arg aktarımı; `HERMES_PLUGIN_DIR` varsayılan dizin çözümlemesi; L'nin exit kod sözleşmesi 2/5 doğrudan geçerli). **Not:** `plugin-cli` feature'ı faz 5(l) merge'ine kadar KAPALI — feature'sız derlemede yalın stub döner, derleme kırılmaz; entegratör L merge'inde `default = ["plugin-cli"]` yapar (feature-açık koşum 12 testle yerelde doğrulandı)
+- [x] Help cilası: tüm alt komutlarda tutarlı `--help` metinleri (kök help'e exit kod tablosu; run/serve/models/bench/doctor/plugin'e `Örnekler:` blokları; her komut help'i testli)
+- [x] İlk-açılış deneyimi: config bulunamadığında dostça yönlendirme mesajı (`FIRST_RUN_HINT`, stderr'a — stdout temiz kalır) + `doctor` önerisi; offline testler (doctor çıktı snapshot'ları, exit kodları, error sarmalayıcı) + clippy + fmt
+
+**Test envanteri:** `tests/cli_ux.rs` (19) + `tests/doctor.rs` (10) + `tests/plugin_cli.rs` (12, feature-gated) + `tests/cli.rs` (16, mevcut — exit-2 hizalı); crate toplam 1586+ tabanına ~57 yeni UX testi.
 
 ## O — Lansman kiti + benchmark final (`phase5/o-launch-kit`)
 
