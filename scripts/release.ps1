@@ -6,9 +6,9 @@
 
 .DESCRIPTION
     Yayın öncesi tek komutluk doğrulama hattı (EKSIKLER-FAZ5 §K). Her adım
-    kendi log dosyasına yazılır (target/release-pipeline/logs/<adım>.log) ve
-    bir adım başarısız olursa boru hattı o anda durur, hatanın son 30 satırı
-    ekrana basılır.
+    kendi log dosyasına yazılır (release-pipeline-logs/<adım>.log — repo
+    kökünde, `*.log` zaten .gitignore'da) ve bir adım başarısız olursa boru
+    hattı o anda durur, hatanın son 30 satırı ekrana basılır.
 
     *> LOG DİSİPLİNİ: betik, TÜM uzun cargo komutlarını `*> dosya` ile
     DOSYAYA yönlendirir; pipe'a (| Select-String vb.) BAĞLAMAZ. Oturum turu
@@ -72,7 +72,12 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$LogDir = Join-Path $RepoRoot "target\release-pipeline\logs"
+# Log dizini target/ DIŞINDA olmalı: clean adımı `cargo clean` tüm target/
+# sildiğinde, o adımın kendi `*>` yönlendirmesiyle AÇIK tuttuğu log dosyasını
+# da silmeye çalışır → Windows os error 32 (dosya başka işlem tarafından
+# kullanılıyor) ve boru hattı clean'de ölür. Repo kökündeki ayrı dizin
+# (`*.log` .gitignore'da) hem temizlikten muaf hem sürüm kontrolü dışıdır.
+$LogDir = Join-Path $RepoRoot "release-pipeline-logs"
 
 function Write-Fail([string]$Message, [int]$Code) {
     # Bilinçli tercih: Write-Error KULLANILMAZ — betik $ErrorActionPreference
