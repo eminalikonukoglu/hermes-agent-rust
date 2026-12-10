@@ -6,6 +6,27 @@
 > taslağındadır (docs/release-ci-taslak.md). Her adımın sonunda ✷ işaretli
 > üretimler lansman arşivine (release notes + checksums + digest) eklenir.
 
+## v1.0.0 koşum kaydı (2026-12-10)
+
+- CI: run #45 (`48482494747`) ve #46 (`48484535663`) **completed
+  successfully** — fmt/clippy/MSRV/test matrisi (ubuntu+macos+windows) yeşil.
+- Release: run #3 (`48482561677`) **completed successfully** — ubuntu/macos/
+  windows matrix build+smoke+paket+artifact ✷. Bu run'dan önce CI #44 ve
+  release #1-2; Linux clippy `trim_split_whitespace` ve platform-borcu
+  testler yüzünden kırmızıydı (fix `47fe4ab`, `a62b836`).
+- Tag `v1.0.0` → `a62b836`. Not: etiket, **herhangi bir artifact/GitHub
+  Release yayımlanmadan önce** iki kez (3. ve 4. koşumlar arasında) yeni
+  HEAD'e taşındı; "tag açıldıktan sonra commit değişmez" ilkesi yayımlanan
+  etiket için geçerlidir ve ihlal edilmedi.
+- `scripts/release.ps1` tam temiz koşumu ✷ (lokal Windows-GNU): clean 1s →
+  build 222s → test 1465s (**1673/0**) → smoke 173s (release ikilisiyle
+  5/5, SKIP yok) → package 3s → `target\dist\hermes-1.0.0-windows-x86_64.zip`
+  (6,1 MB) + `.sha256`. Adım logları `release-pipeline-logs\` altında
+  (target/ dışına taşındı: cargo clean açık log'u silme çarpışması —
+  `f9dad74`).
+- Kalan manuel: GitHub Release oluşturma (artifact'ler release run
+  sayfasından indirilir), Docker Hub push + digest, loopback smoke compose.
+
 ## 0. Ön şartlar (hepsi yeşil olmadan başlamaz)
 
 - [ ] Phase 5 iş akışlarının tamamı main'e merge'li (K release/Docker,
