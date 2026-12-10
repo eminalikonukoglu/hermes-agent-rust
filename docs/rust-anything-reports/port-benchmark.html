@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"/>
+<title>rust-anything Port Karşılaştırma Raporu</title>
+<style>
+ :root { color-scheme: dark; }
+ body { background:#12151d; color:#dbe2ee; font-family:'Segoe UI',system-ui,sans-serif; margin:0; padding:28px; }
+ h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:19px; margin:30px 0 10px; border-bottom:1px solid #2a3040; padding-bottom:6px; }
+ .sub { color:#8b95a8; font-size:13px; margin-bottom:20px; }
+ .cards { display:flex; gap:14px; flex-wrap:wrap; }
+ .card { background:#1a1f2b; border:1px solid #2a3040; border-radius:10px; padding:14px 18px; min-width:200px; flex:1; }
+ .card-title { color:#8b95a8; font-size:13px; letter-spacing:1px; text-transform:uppercase; }
+ .big { font-size:28px; font-weight:700; margin:4px 0; }
+ .muted { color:#8b95a8; font-size:12px; }
+ .good { color:#4ade80; } .bad { color:#f87171; }
+ table { border-collapse:collapse; width:100%; font-size:13px; }
+ th, td { border:1px solid #2a3040; padding:7px 10px; text-align:left; }
+ th { background:#1a1f2b; color:#aab3c5; font-weight:600; }
+ .panel { background:#1a1f2b; border:1px solid #2a3040; border-radius:10px; padding:14px; margin-top:8px; }
+ .note { background:#20242f; border-left:3px solid #fbbf24; padding:10px 14px; font-size:13px; margin-top:10px; border-radius:0 8px 8px 0; }
+ .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+ @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+ hr { border:none; border-top:1px solid #2a3040; margin:8px 0; }
+</style></head><body>
+<h1>rust-anything Port Karşılaştırma Raporu</h1>
+<div class="sub">2026-12-10 08:45 — 6 kiyas alani · 3 unit · üretici: scripts/rust-anything-report.ps1 (otomatik)</div>
+<div class="cards"><div class='card'><div class='card-title'>urls</div><div class='big'>255/255</div><div class='muted'>vaka eşleşmesi</div><hr/><div>Kapsam: <b>100%</b> (29/29 satır)</div><div>Held-out: <b></b> giriş ( sn)</div><div>Gate: <b>19/19</b> kontrol</div><div>Boyut: <b>185</b> Rust / <b>52</b> Python</div><div>Hız: <b>3.42x geo (2.66x–4.60x)</b></div></div><div class='card'><div class='card-title'>text</div><div class='big'>970/970</div><div class='muted'>vaka eşleşmesi</div><hr/><div>Kapsam: <b>100%</b> (40/40 satır)</div><div>Held-out: <b></b> giriş ( sn)</div><div>Gate: <b>19/19</b> kontrol</div><div>Boyut: <b>88</b> Rust / <b>78</b> Python</div><div>Hız: <b>0.62x geo (0.39x–1.07x)</b></div></div><div class='card'><div class='card-title'>env</div><div class='big'>600/600</div><div class='muted'>vaka eşleşmesi</div><hr/><div>Kapsam: <b>100%</b> (41/41 satır)</div><div>Held-out: <b></b> giriş ( sn)</div><div>Gate: <b>19/19</b> kontrol</div><div>Boyut: <b>241</b> Rust / <b>66</b> Python</div><div>Hız: <b>0.88x geo (0.35x–4.83x)</b></div></div></div>
+
+<h2>1. Radar — 6 kiyas alani (0–100 normalize)</h2>
+<div class="panel"><svg viewBox="0 0 560 520" xmlns="http://www.w3.org/2000/svg" style="max-width:560px;width:100%;font-family:inherit">
+<polygon points="280,234 309.4,251 309.4,285 280,302 250.6,285 250.6,251" fill="none" stroke="#3a4155" stroke-width="1"/>
+<text x="284" y="231" fill="#5b6478" font-size="10">20</text>
+<polygon points="280,200 338.9,234 338.9,302 280,336 221.1,302 221.1,234" fill="none" stroke="#3a4155" stroke-width="1"/>
+<text x="284" y="197" fill="#5b6478" font-size="10">40</text>
+<polygon points="280,166 368.3,217 368.3,319 280,370 191.7,319 191.7,217" fill="none" stroke="#3a4155" stroke-width="1"/>
+<text x="284" y="163" fill="#5b6478" font-size="10">60</text>
+<polygon points="280,132 397.8,200 397.8,336 280,404 162.2,336 162.2,200" fill="none" stroke="#3a4155" stroke-width="1"/>
+<text x="284" y="129" fill="#5b6478" font-size="10">80</text>
+<polygon points="280,98 427.2,183 427.2,353 280,438 132.8,353 132.8,183" fill="none" stroke="#3a4155" stroke-width="1"/>
+<text x="284" y="95" fill="#5b6478" font-size="10">100</text>
+<line x1="280" y1="268" x2="280" y2="98" stroke="#3a4155"/>
+<line x1="280" y1="268" x2="427.2" y2="183" stroke="#3a4155"/>
+<line x1="280" y1="268" x2="427.2" y2="353" stroke="#3a4155"/>
+<line x1="280" y1="268" x2="280" y2="438" stroke="#3a4155"/>
+<line x1="280" y1="268" x2="132.8" y2="353" stroke="#3a4155"/>
+<line x1="280" y1="268" x2="132.8" y2="183" stroke="#3a4155"/>
+<polygon points="280.0,98 427.2,183.0 280,268.0 280.0,438 238.8,291.8 154.1,195.3" fill="#4ade80" fill-opacity="0.14" stroke="#4ade80" stroke-width="2"/>
+<circle cx="280.0" cy="98" r="3" fill="#4ade80"/>
+<circle cx="427.2" cy="183.0" r="3" fill="#4ade80"/>
+<circle cx="280" cy="268.0" r="3" fill="#4ade80"/>
+<circle cx="280.0" cy="438" r="3" fill="#4ade80"/>
+<circle cx="238.8" cy="291.8" r="3" fill="#4ade80"/>
+<circle cx="154.1" cy="195.3" r="3" fill="#4ade80"/>
+<polygon points="280.0,98 427.2,183.0 280,268.0 280.0,438 149,343.7 257.2,254.8" fill="#60a5fa" fill-opacity="0.14" stroke="#60a5fa" stroke-width="2"/>
+<circle cx="280.0" cy="98" r="3" fill="#60a5fa"/>
+<circle cx="427.2" cy="183.0" r="3" fill="#60a5fa"/>
+<circle cx="280" cy="268.0" r="3" fill="#60a5fa"/>
+<circle cx="280.0" cy="438" r="3" fill="#60a5fa"/>
+<circle cx="149" cy="343.7" r="3" fill="#60a5fa"/>
+<circle cx="257.2" cy="254.8" r="3" fill="#60a5fa"/>
+<polygon points="280.0,98 427.2,183.0 280,268.0 280.0,438 240.2,291 247.6,249.3" fill="#fbbf24" fill-opacity="0.14" stroke="#fbbf24" stroke-width="2"/>
+<circle cx="280.0" cy="98" r="3" fill="#fbbf24"/>
+<circle cx="427.2" cy="183.0" r="3" fill="#fbbf24"/>
+<circle cx="280" cy="268.0" r="3" fill="#fbbf24"/>
+<circle cx="280.0" cy="438" r="3" fill="#fbbf24"/>
+<circle cx="240.2" cy="291" r="3" fill="#fbbf24"/>
+<circle cx="247.6" cy="249.3" r="3" fill="#fbbf24"/>
+<text x="280" y="78" text-anchor="middle" fill="#aab3c5" font-size="12">Doğruluk (vaka)</text>
+<text x="451.5" y="173" text-anchor="start" fill="#aab3c5" font-size="12">Kapsam</text>
+<text x="451.5" y="363" text-anchor="start" fill="#aab3c5" font-size="12">Held-out</text>
+<text x="280" y="458" text-anchor="middle" fill="#aab3c5" font-size="12">Statik kalite</text>
+<text x="108.5" y="363" text-anchor="end" fill="#aab3c5" font-size="12">Kod ekonomisi</text>
+<text x="108.5" y="173" text-anchor="end" fill="#aab3c5" font-size="12">Hız (bridge dahil)</text>
+<rect x="8" y="6" width="10" height="10" rx="2" fill="#4ade80"/>
+<text x="24" y="16" fill="#dbe2ee" font-size="12">urls</text>
+<rect x="8" y="24" width="10" height="10" rx="2" fill="#60a5fa"/>
+<text x="24" y="34" fill="#dbe2ee" font-size="12">text</text>
+<rect x="8" y="42" width="10" height="10" rx="2" fill="#fbbf24"/>
+<text x="24" y="52" fill="#dbe2ee" font-size="12">env</text>
+</svg>
+</div>
+<div class="note"><b>Okuma:</b> Hız ekseni bridge dahil gerçek ölçüm; <span class="bad">1.00x çizgisinin altı = PyO3/FFI çağrı vergisi</span> baskın demektir (nanosaniye ölçekli mikro fonksiyonlarda Rust marshal maliyeti Python'un C-implementasyonunu geçemez). Kod ekonomisi ekseni bilinçli dürüst: daha fazla satır = daha düşük puan.</div>
+
+<h2>2. Fonksiyon bazlı hız — orijinal vs Rust (bridge dahil)</h2>
+<div class="panel"><svg viewBox="0 0 720 408" xmlns="http://www.w3.org/2000/svg" style="width:100%;font-family:inherit">
+<line x1="218" y1="24" x2="218" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="218" y="390" fill="#5b6478" font-size="11" text-anchor="middle">0x</text>
+<line x1="299.2" y1="24" x2="299.2" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="299.2" y="390" fill="#5b6478" font-size="11" text-anchor="middle">1x</text>
+<line x1="380.4" y1="24" x2="380.4" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="380.4" y="390" fill="#5b6478" font-size="11" text-anchor="middle">2x</text>
+<line x1="461.6" y1="24" x2="461.6" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="461.6" y="390" fill="#5b6478" font-size="11" text-anchor="middle">3x</text>
+<line x1="542.8" y1="24" x2="542.8" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="542.8" y="390" fill="#5b6478" font-size="11" text-anchor="middle">4x</text>
+<line x1="624" y1="24" x2="624" y2="374" stroke="#3a4155" stroke-dasharray="3,4"/>
+<text x="624" y="390" fill="#5b6478" font-size="11" text-anchor="middle">5x</text>
+<text x="8" y="38" fill="#dbe2ee" font-size="12" font-weight="bold">urls</text>
+<text x="8" y="47" fill="#aab3c5" font-size="11">base_url_hostname <tspan fill="#5b6478">(47 vaka)</tspan></text>
+<rect x="218" y="34" width="291" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="515" y="47" fill="#4ade80" font-size="11">3.58x</text>
+<text x="8" y="73" fill="#aab3c5" font-size="11">base_url_path <tspan fill="#5b6478">(40 vaka)</tspan></text>
+<rect x="218" y="60" width="296" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="520" y="73" fill="#4ade80" font-size="11">3.65x</text>
+<text x="8" y="99" fill="#aab3c5" font-size="11">base_url_origin <tspan fill="#5b6478">(50 vaka)</tspan></text>
+<rect x="218" y="86" width="216" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="440" y="99" fill="#4ade80" font-size="11">2.66x</text>
+<text x="8" y="125" fill="#aab3c5" font-size="11">same_base_url_origin <tspan fill="#5b6478">(58 vaka)</tspan></text>
+<rect x="218" y="112" width="373" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="597" y="125" fill="#4ade80" font-size="11">4.60x</text>
+<text x="8" y="151" fill="#aab3c5" font-size="11">base_url_host_matches <tspan fill="#5b6478">(60 vaka)</tspan></text>
+<rect x="218" y="138" width="238" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="462" y="151" fill="#4ade80" font-size="11">2.93x</text>
+<text x="8" y="168" fill="#dbe2ee" font-size="12" font-weight="bold">text</text>
+<text x="8" y="177" fill="#aab3c5" font-size="11">strip_ansi <tspan fill="#5b6478">(248 vaka)</tspan></text>
+<rect x="218" y="164" width="67" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="291" y="177" fill="#f87171" font-size="11">0.82x</text>
+<text x="8" y="203" fill="#aab3c5" font-size="11">sanitize_display_text <tspan fill="#5b6478">(234 vaka)</tspan></text>
+<rect x="218" y="190" width="31" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="255" y="203" fill="#f87171" font-size="11">0.39x</text>
+<text x="8" y="229" fill="#aab3c5" font-size="11">strip_unicode_tags <tspan fill="#5b6478">(234 vaka)</tspan></text>
+<rect x="218" y="216" width="33" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="257" y="229" fill="#f87171" font-size="11">0.41x</text>
+<text x="8" y="255" fill="#aab3c5" font-size="11">strip_tool_metadata_text <tspan fill="#5b6478">(229 vaka)</tspan></text>
+<rect x="218" y="242" width="53" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="277" y="255" fill="#f87171" font-size="11">0.65x</text>
+<text x="8" y="281" fill="#aab3c5" font-size="11">strip_unicode_tags_deep <tspan fill="#5b6478">(25 vaka)</tspan></text>
+<rect x="218" y="268" width="87" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="311" y="281" fill="#4ade80" font-size="11">1.07x</text>
+<text x="8" y="298" fill="#dbe2ee" font-size="12" font-weight="bold">env</text>
+<text x="8" y="307" fill="#aab3c5" font-size="11">is_truthy_value <tspan fill="#5b6478">(95 vaka)</tspan></text>
+<rect x="218" y="294" width="28" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="252" y="307" fill="#f87171" font-size="11">0.35x</text>
+<text x="8" y="333" fill="#aab3c5" font-size="11">normalize_proxy_url <tspan fill="#5b6478">(231 vaka)</tspan></text>
+<rect x="218" y="320" width="33" height="16" rx="3" fill="#f87171" fill-opacity="0.85"/>
+<text x="257" y="333" fill="#f87171" font-size="11">0.40x</text>
+<text x="8" y="359" fill="#aab3c5" font-size="11">sanitize_no_proxy_entries <tspan fill="#5b6478">(274 vaka)</tspan></text>
+<rect x="218" y="346" width="392" height="16" rx="3" fill="#4ade80" fill-opacity="0.85"/>
+<text x="616" y="359" fill="#4ade80" font-size="11">4.83x</text>
+</svg>
+</div>
+
+<h2>3. Held-out dayanıklılık</h2>
+<div class="panel"><svg viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;font-family:inherit">
+<text x="8" y="18" fill="#dbe2ee" font-size="13" font-weight="bold">Held-out dayanıklılık (taze + bozulmuş giriş)</text>
+<rect x="60" y="250" width="90" height="0" fill="#4ade80" fill-opacity="0.8"/>
+<rect x="60" y="250" width="90" height="0" fill="#60a5fa" fill-opacity="0.8"/>
+<text x="105" y="242" fill="#dbe2ee" font-size="12" text-anchor="middle"></text>
+<text x="105" y="266" fill="#aab3c5" font-size="12" text-anchor="middle">urls</text>
+<text x="105" y="282" fill="#5b6478" font-size="10" text-anchor="middle"> sn ölçüm</text>
+<rect x="184" y="250" width="90" height="0" fill="#4ade80" fill-opacity="0.8"/>
+<rect x="184" y="250" width="90" height="0" fill="#60a5fa" fill-opacity="0.8"/>
+<text x="229" y="242" fill="#dbe2ee" font-size="12" text-anchor="middle"></text>
+<text x="229" y="266" fill="#aab3c5" font-size="12" text-anchor="middle">text</text>
+<text x="229" y="282" fill="#5b6478" font-size="10" text-anchor="middle"> sn ölçüm</text>
+<rect x="308" y="250" width="90" height="0" fill="#4ade80" fill-opacity="0.8"/>
+<rect x="308" y="250" width="90" height="0" fill="#60a5fa" fill-opacity="0.8"/>
+<text x="353" y="242" fill="#dbe2ee" font-size="12" text-anchor="middle"></text>
+<text x="353" y="266" fill="#aab3c5" font-size="12" text-anchor="middle">env</text>
+<text x="353" y="282" fill="#5b6478" font-size="10" text-anchor="middle"> sn ölçüm</text>
+<rect x="60" y="246" width="338" height="1" fill="#3a4155"/>
+</svg>
+</div>
+
+<h2>4. Karşılaştırma tablosu</h2>
+<table><tr><th>Unit</th><th>Vaka</th><th>Kapsam</th><th>Held-out</th><th>Statik</th><th>Kod ekonomisi</th><th>Hız (geo)</th><th>Gate</th></tr><tr><td>urls</td><td>255/255</td><td>100%</td><td></td><td>7/7</td><td>28%</td><td>3.42x</td><td class='good'>19/19</td></tr>
+<tr><td>text</td><td>970/970</td><td>100%</td><td></td><td>7/7</td><td>89%</td><td>0.62x</td><td class='good'>19/19</td></tr>
+<tr><td>env</td><td>600/600</td><td>100%</td><td></td><td>7/7</td><td>27%</td><td>0.88x</td><td class='good'>19/19</td></tr>
+</table>
+
+<h2>5. Kazanç / kaybet</h2>
+<table><tr><th>Unit</th><th style="color:#4ade80">Rust'ın kazandığı</th><th style="color:#f87171">Rust'ın kaybettiği</th><th>Boyut oranı</th></tr><tr><td><b>urls</b></td><td class='good'>base_url_hostname (3.58x), base_url_path (3.65x), base_url_origin (2.66x), same_base_url_origin (4.60x), base_url_host_matches (2.93x)</td><td class='bad'>—</td><td>185 / 52 satır (3.6x)</td></tr>
+<tr><td><b>text</b></td><td class='good'>strip_unicode_tags_deep (1.07x)</td><td class='bad'>strip_ansi (0.82x), sanitize_display_text (0.39x), strip_unicode_tags (0.41x), strip_tool_metadata_text (0.65x)</td><td>88 / 78 satır (1.1x)</td></tr>
+<tr><td><b>env</b></td><td class='good'>sanitize_no_proxy_entries (4.83x)</td><td class='bad'>is_truthy_value (0.35x), normalize_proxy_url (0.40x)</td><td>241 / 66 satır (3.7x)</td></tr>
+</table>
+<div class="note"><b>Sonuç okuması:</b> Hız, fonksiyonun <i>iş yükü ağırlığına</i> bağlı — URL çözümleme gibi Python'da pahalı işlerde Rust 2.7–4.8x kazanırken; tek-tek mikro string/idiot dance işlerinde bridge çağrı maliyeti (~hundreds ns) Rust'ı 0.35–0.8x bandına düşürüyor. <b>Toplu (batch) kullanımda</b> bridge vergisi amorti edilir: tek çağrıda çok iş yapan API'ler tasarlanırsa kazanç tarafına geçilir.</div>
+
+</body></html>
