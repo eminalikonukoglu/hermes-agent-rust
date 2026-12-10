@@ -119,7 +119,6 @@ fn rss_private_bytes() -> u64 {
         for line in text.lines() {
             if let Some(rest) = line.strip_prefix("VmRSS:") {
                 let kb: u64 = rest
-                    .trim()
                     .split_whitespace()
                     .next()
                     .expect("VmRSS kB değeri yok")
@@ -139,7 +138,6 @@ fn rss_private_bytes() -> u64 {
             .expect("RSS örneği alınamadı (ps)");
         let text = String::from_utf8_lossy(&output.stdout);
         let kb: u64 = text
-            .trim()
             .split_whitespace()
             .last()
             .expect("ps RSS çıktısı boş")
