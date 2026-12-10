@@ -24,8 +24,15 @@
   (6,1 MB) + `.sha256`. Adım logları `release-pipeline-logs\` altında
   (target/ dışına taşındı: cargo clean açık log'u silme çarpışması —
   `f9dad74`).
-- Kalan manuel: GitHub Release oluşturma (artifact'ler release run
-  sayfasından indirilir), Docker Hub push + digest, loopback smoke compose.
+- Docker (K'nin "gerçek build koşulmadı" kalem kapandı): `docker build -t
+  hermes-agent:local .` ✷ (156 MB, linux-gnu release) + §3 smoke beş adımı
+  ✷: `--version` → `hermes 1.0.0 (profil=release)`, `run "duman gorevi"`
+  → MOCK/turn tamamlandı (config'siz mock profil), `models` → mock/offline,
+  `serve` + `curl http://127.0.0.1:4097/healthz` → `{"ok":true}`,
+  `bench --brief` → gerçek release sayıları. Loglar `docker-smoke-*.log`.
+- Kalan manuel (kimlik/onay gerektirir): GitHub Release oluşturma
+  (artifact'ler release run sayfasından indirilir), Docker Hub push +
+  digest kaydı.
 
 ## 0. Ön şartlar (hepsi yeşil olmadan başlamaz)
 
