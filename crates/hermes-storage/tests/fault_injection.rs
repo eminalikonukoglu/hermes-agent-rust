@@ -195,19 +195,60 @@ async fn readonly_db_file_fails_closed_at_open() {
             .unwrap();
     }
 
-    // Dosyayı salt-okunur yap (Windows özniteliği).
-    let set_readonly = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-Command",
-            &format!("(Get-Item '{}').IsReadOnly = $true", db.display()),
-        ])
-        .output()
-        .unwrap();
+    // Dosyayı salt-okunur yap — platform-duyarlı: Windows'ta öznitelik
+    // (PowerShell), Unix'te chmod 0444. Amaç aynı: yazma yasaklı dosya.
+    // NOT: chmod'un yazı yasağı kök kullanıcıyı da bağlar mı? Bağlamaz —
+    // root (ör. yerel docker doğrulaması) izin denetimini atlar; o ortamda
+    // sözleşme bu araçla ifade edilemez, test açıkça notla atlanır (CI
+    // runner'ları non-root'tur; gerçek sözleşme orada koşar).
+    #[cfg(not(windows))]
+    {
+        let uid_line = std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|status| {
+                status
+                    .lines()
+                    .find(|l| l.starts_with("Uid:"))
+                    .map(|l| l.to_owned())
+            });
+        if let Some(line) = uid_line {
+            let first_uid = line
+                .split_whitespace()
+                .nth(1)
+                .and_then(|u| u.parse::<u32>().ok())
+                .unwrap_or(1);
+            if first_uid == 0 {
+                eprintln!(
+                    "readonly_db_file_fails_closed_at_open: root altında chmod yazı yasağı ifade edilemez; test atlandı"
+                );
+                return;
+            }
+        }
+    }
+    #[cfg(windows)]
+    let set_readonly = {
+        std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!("(Get-Item '{}').IsReadOnly = $true", db.display()),
+            ])
+            .output()
+            .unwrap()
+    };
+    #[cfg(windows)]
     assert!(
         set_readonly.status.success(),
         "readonly özniteliği koyulamadı"
     );
+    #[cfg(not(windows))]
+    {
+        std::fs::set_permissions(
+            &db,
+            <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o444),
+        )
+        .expect("readonly mod koyulamadı");
+    }
 
     // Açılış fail-closed: ya açılış doğrudan reddedilir ya da SQLite
     // dosyayı salt-okunur bağlantıyla açar — o durumda fail-closed sözleşmesi

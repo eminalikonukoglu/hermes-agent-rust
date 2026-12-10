@@ -27,7 +27,10 @@ async fn telegram_sends_to_bot_api_send_message() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/botSECRET-TOKEN/sendMessage"))
-        .and(header("user-agent", "hermes-gateway/0.1.0"))
+        .and(header(
+            "user-agent",
+            concat!("hermes-gateway/", env!("CARGO_PKG_VERSION")),
+        ))
         .and(body_partial_json(serde_json::json!({
             "chat_id": "42",
             "text": "merhaba telegram"

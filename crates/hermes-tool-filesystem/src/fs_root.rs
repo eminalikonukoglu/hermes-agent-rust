@@ -178,24 +178,66 @@ mod tests {
         let dir = TempDir::new();
         let root = must(FsRoot::new(dir.path()));
 
-        for evil in ["../dış", "a/../../dış", "..", "..\\..\\x"] {
-            match root.resolve(evil) {
-                Err(PathError::OutsideRoot(reason)) => assert_eq!(reason, evil),
-                other => panic!("OutsideRoot bekleniyordu ({evil}), geldi: {other:?}"),
+        // Yol ayırıcı semantiği platforma göredir: POSIX'te ters-bölü
+        // (\) yol ayırıcı DEĞİL, geçerli dosya-adı karakteridir. Windows
+        // ayağı ayırıcı olarak kabul eder ve kaçışı reddeder; POSIX ayağı
+        // aynı dizgeyi kök-içi tek bileşen olarak çözer (Ok) — iki sözleşme
+        // de kasıtlıdır (bkz. docs/14 fs_root sözleşmesi).
+        #[cfg(windows)]
+        {
+            for evil in ["../dış", "a/../../dış", "..", "..\\..\\x"] {
+                match root.resolve(evil) {
+                    Err(PathError::OutsideRoot(reason)) => assert_eq!(reason, evil),
+                    other => panic!("OutsideRoot bekleniyordu ({evil}), geldi: {other:?}"),
+                }
             }
         }
+        #[cfg(not(windows))]
+        {
+            for evil in ["../dış", "a/../../dış", ".."] {
+                match root.resolve(evil) {
+                    Err(PathError::OutsideRoot(reason)) => assert_eq!(reason, evil),
+                    other => panic!("OutsideRoot bekleniyordu ({evil}), geldi: {other:?}"),
+                }
+            }
+            // POSIX'te ters-bölü içeren dizge kök-içi meşru bir addır.
+            let backslashed = must(root.resolve("..\\..\\x"));
+            assert!(backslashed.starts_with(must(fs::canonicalize(dir.path()))));
+        }
 
-        // "a/.." köke döner (sınır dışına çıkmaz) → kök kendisi dönmeli.
+        // "a/.." köke döner (sınır dışına çıkmaz) → kök içinde kalmalı.
+        // Windows'ta canonicalize `..`'yi leksik çöker (köke eşit); POSIX'te
+        // `a` mevcut değilse kuyruk korunur (`resolve_supports_not_yet_
+        // existing_targets` sözleşmesi). Taşıyıcı özellik: kök içinde kalmak.
+        assert!(must(root.resolve("a/..")).starts_with(must(fs::canonicalize(dir.path()))));
+        #[cfg(windows)]
         assert_eq!(
             must(root.resolve("a/..")),
-            must(fs::canonicalize(dir.path()))
+            must(fs::canonicalize(dir.path())),
+            "Windows'ta `a/..` köke leksik çöker"
         );
 
-        // Mutlak yollar (Windows sürücüsü dahil) reddedilir.
-        for absolute in ["/etc/passwd", "C:\\Windows", "\\\\sunucu\\paylas"] {
-            match root.resolve(absolute) {
-                Err(PathError::Absolute(reason)) => assert_eq!(reason, absolute),
-                other => panic!("Absolute bekleniyordu ({absolute}), geldi: {other:?}"),
+        // Mutlak yollar platform semantiğiyle reddedilir: POSIX'te yalnız
+        // '/'-başlangıçlı yollar mutlaktır; sürücü-harfi/UNC dizgeleri orada
+        // göreli addır ve kök içinde çözülür (Ok).
+        #[cfg(windows)]
+        {
+            for absolute in ["/etc/passwd", "C:\\Windows", "\\\\sunucu\\paylas"] {
+                match root.resolve(absolute) {
+                    Err(PathError::Absolute(reason)) => assert_eq!(reason, absolute),
+                    other => panic!("Absolute bekleniyordu ({absolute}), geldi: {other:?}"),
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            match root.resolve("/etc/passwd") {
+                Err(PathError::Absolute(reason)) => assert_eq!(reason, "/etc/passwd"),
+                other => panic!("Absolute bekleniyordu (/etc/passwd), geldi: {other:?}"),
+            }
+            for posix_relative in ["C:\\Windows", "\\\\sunucu\\paylas"] {
+                let resolved = must(root.resolve(posix_relative));
+                assert!(resolved.starts_with(must(fs::canonicalize(dir.path()))));
             }
         }
 

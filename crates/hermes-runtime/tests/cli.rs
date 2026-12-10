@@ -164,7 +164,12 @@ fn version_and_help_are_wired() {
 
     let (stdout, _, code) = run_binary(&cwd, &["--version"]);
     assert_eq!(code, Some(0));
-    assert!(stdout.contains("hermes 0.1.0"), "sürüm basılmalı: {stdout}");
+    // Sürüm dinamik doğrulanır (sürüm yükseltmelerinde test kırılmasın):
+    // --version çıktısı "hermes <sürüm> (profil=…)" biçimindedir.
+    assert!(
+        stdout.contains(concat!("hermes ", env!("CARGO_PKG_VERSION"))),
+        "sürüm basılmalı: {stdout}"
+    );
 
     let (help, _, code) = run_binary(&cwd, &["--help"]);
     assert_eq!(code, Some(0));

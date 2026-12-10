@@ -201,7 +201,9 @@ async fn absolute_path_argument_is_rejected() {
         &ApprovedSet::new(),
         &AutoApprove,
         "list_dir",
-        json!({"path": "C:\\Windows"}),
+        // Mutlak yol platform semantiğine göredir: POSIX'te sürücü-harfi
+        // mutlaklık taşımaz; her platformda gerçekten mutlak bir örnek kullan.
+        json!({"path": if cfg!(windows) { "C:\\Windows" } else { "/etc/passwd" }}),
         ctx(),
     )
     .await

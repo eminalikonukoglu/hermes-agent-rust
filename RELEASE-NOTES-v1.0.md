@@ -1,7 +1,6 @@
 # HERMES RUST — Sürüm Notları v1.0
 
-> **Hedef sürüm:** 1.0.0 · **Tarih:** lansman günü doldurulur (şablon:
-> 2026-12-XX) · **Kaynak:** [CHANGELOG.md](CHANGELOG.md) (teknik kayıt),
+> **Sürüm:** 1.0.0 · **Tarih:** 2026-12-09 (tag `v1.0.0` push'lı) · **Kaynak:** [CHANGELOG.md](CHANGELOG.md) (teknik kayıt),
 > [BENCHMARKS.md](BENCHMARKS.md) (ölçüm protokolü), faz panoları
 > (EKSIKLER*.md), PLAN §15.
 >

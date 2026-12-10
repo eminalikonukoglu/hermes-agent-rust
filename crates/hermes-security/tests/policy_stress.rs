@@ -88,7 +88,11 @@ fn percentile_us(samples: &[u128], pct: f64) -> u64 {
     u64::try_from(sorted[idx]).unwrap_or(u64::MAX)
 }
 
-/// Test sürecinin Windows özel belleğini (bayt) dış örnekler.
+/// Test sürecinin özel belleğini (bayt) dış örnekler — platform-duyarlı:
+/// Windows'ta PowerShell `PrivateMemorySize64`; Unix'te `/proc/self/status`
+/// `VmRSS` (kB → bayt). G'ün 10K-kural stresi RSS gözlemi iki platformda da
+/// aynı sözleşmeyi örnekler.
+#[cfg(windows)]
 fn rss_private_bytes() -> u64 {
     let output = std::process::Command::new("powershell")
         .args([
@@ -103,6 +107,46 @@ fn rss_private_bytes() -> u64 {
         .expect("RSS örneği alınamadı (powershell)");
     let text = String::from_utf8_lossy(&output.stdout);
     text.trim().parse::<u64>().unwrap_or(0)
+}
+
+#[cfg(not(windows))]
+fn rss_private_bytes() -> u64 {
+    // Linux: /proc/self/status VmRSS (kB → bayt).
+    #[cfg(target_os = "linux")]
+    {
+        let text = std::fs::read_to_string("/proc/self/status")
+            .expect("RSS örneği alınamadı (/proc/self/status)");
+        for line in text.lines() {
+            if let Some(rest) = line.strip_prefix("VmRSS:") {
+                let kb: u64 = rest
+                    .trim()
+                    .split_whitespace()
+                    .next()
+                    .expect("VmRSS kB değeri yok")
+                    .parse()
+                    .expect("VmRSS kB sayısal değil");
+                return kb.saturating_mul(1024);
+            }
+        }
+        panic!("/proc/self/status içinde VmRSS yok");
+    }
+    // Diğer Unix (macOS dahil): ps -o rss= çıktısı kB cinsindendir.
+    #[cfg(not(target_os = "linux"))]
+    {
+        let output = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+            .output()
+            .expect("RSS örneği alınamadı (ps)");
+        let text = String::from_utf8_lossy(&output.stdout);
+        let kb: u64 = text
+            .trim()
+            .split_whitespace()
+            .last()
+            .expect("ps RSS çıktısı boş")
+            .parse()
+            .expect("ps RSS kB sayısal değil");
+        kb.saturating_mul(1024)
+    }
 }
 
 #[test]

@@ -195,6 +195,11 @@ fn resolve_cwd_inner(
 ///
 /// cmd.exe kendi komut satırı ayrıştırıcısına sahip olduğu için argümanların
 /// yeniden tırnaklanması bozulur; bu durumda argümanlar `raw_arg` ile ham geçilir.
+///
+/// Windows'a özgüdür (`raw_arg`/`creation_flags` yalnız Windows spawn yolunda
+/// çağrılır); diğer platformlarda derlemeye girmez (CI Linux ayağındaki
+/// dead_code bulgusunun düzeltmesi).
+#[cfg(windows)]
 fn is_cmd_program(program: &str) -> bool {
     let lower = program.to_ascii_lowercase();
     lower == "cmd" || lower == "cmd.exe" || lower.ends_with(r"\cmd.exe")

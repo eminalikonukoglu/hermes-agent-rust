@@ -199,6 +199,7 @@ Risk sınıfları ve politika detayları: [tutorial-tools.md](tutorial-tools.md)
 | `HERMES_WEB_DOMAINS` | runtime | Virgülle ayrık izinli alan adları; doluysa `DomainGate`, boşsa egress tamamen kapalı (`DenyAllGate`). |
 | `HERMES_CDP_PORT` | runtime | Browser CDP keşif portu; varsayılan `9222`. Geçersiz değer açık hatadır. |
 | `HERMES_BROWSER_CMD` | runtime | CDP uyumlu tarayıcı başlatma komutu; set değilse tool'lar kayıtlıdır ama süreç başlatılmaz, çağrılar keşif anında kibarca hata verir. |
+| `HERMES_PLUGIN_DIR` | runtime (`hermes plugin …`) | Plugin registry dizini; boşsa `<çalışma dizini>/.hermes/plugins` kullanılır. Çok-kullanıcılı/taşınabilir kurulumlarda açıkça ayarlayın (`hermes doctor` da bu çözümlemeyi raporlar). |
 
 Env tablosunun `serve` tarafındaki tam davranış sözleşmesi
 `crates/hermes-runtime/src/serve.rs` modül dokümanındadır.
