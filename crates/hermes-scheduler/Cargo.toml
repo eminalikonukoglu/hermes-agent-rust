@@ -17,7 +17,7 @@ tracing = { workspace = true }
 # kenar durumları). `=` pini: crate-local bağımlılık konvansiyonu (bkz.
 # hermes-skills tempfile notu) — sürüm sürprizlerini ve lock çakışmalarını
 # entegratör öncesi sabitler.
-chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["std", "clock"] }
 chrono-tz = { version = "=0.10.4", default-features = false, features = ["case-insensitive"] }
 
 [dev-dependencies]
