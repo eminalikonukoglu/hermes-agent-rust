@@ -21,7 +21,7 @@ async-trait = { workspace = true }
 # 3) Sürüm 0.43, hermes-storage'ın rusqlite sürümüyle kasıtlı aynıdır:
 #    libsqlite3-sys 0.40 ortak çıkarım ile çift C derlemesi önlenir. Workspace
 #    tablosuna taşıma ayrı PR konusudur; kök Cargo.toml'a dokunulmaz.
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
