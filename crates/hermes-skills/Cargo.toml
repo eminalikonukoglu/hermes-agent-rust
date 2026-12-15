@@ -15,7 +15,7 @@ serde_json = { workspace = true }
 serde_yaml = "0.9"
 sha2 = "0.11"
 thiserror = { workspace = true }
-walkdir = "2"
+walkdir = "3"
 
 # windows-sys 0.52.x sabitleme pini (Windows/GNU linker zinciri): walkdir ve
 # same-file'in winapi-util bağımlılığı ≥0.1.9'da windows-sys ^0.61 çekiyor;
